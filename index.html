@@ -392,9 +392,9 @@ const maxima=u=>Math.round(Math.max(0,...(u||[]).filter(x=>x.reps>0&&x.reps<=12)
 
 /* ---------- treinos prontos ---------- */
 const PRONTOS=[
- {nome:'Começando',desc:'3 vezes por semana, corpo todo. Alterne A e B.',series:3,reps:'12',dias:[['Corpo todo A',['Leg press','Supino com halteres','Puxada frontal','Desenvolvimento','Abdominal']],['Corpo todo B',['Agachamento goblet','Flexão de braço','Remada unilateral','Mesa flexora','Prancha']]]},
+ {nome:'Começando',desc:'3 vezes por semana, corpo todo. Alterne A e B.',series:3,reps:'12',dias:[['Corpo todo A',['Leg press','Supino com halteres','Puxada frontal','Desenvolvimento','Rosca direta','Elevação pélvica','Abdominal']],['Corpo todo B',['Agachamento goblet','Flexão de braço','Remada unilateral','Mesa flexora','Tríceps na polia','Panturrilha em pé','Prancha']]]},
  {nome:'Ganhar massa',desc:'4 vezes por semana, parte de cima e de baixo.',series:4,reps:'8-12',dias:[['Superiores 1',['Supino reto','Remada curvada','Desenvolvimento','Rosca direta','Tríceps na polia']],['Pernas 1',['Agachamento livre','Stiff','Leg press','Panturrilha em pé','Abdominal']],['Superiores 2',['Puxada frontal','Supino com halteres','Elevação lateral','Rosca martelo','Tríceps francês']],['Pernas 2',['Elevação pélvica','Cadeira extensora','Mesa flexora','Afundo','Panturrilha em pé']]]},
- {nome:'Em casa',desc:'3 vezes por semana, sem aparelhos.',series:3,reps:'15',dias:[['Casa A',['Agachamento sem peso','Flexão de braço','Afundo','Flexão diamante','Prancha']],['Casa B',['Elevação pélvica','Flexão pike','Superman no chão','Abdominal bicicleta','Elevação de pernas']]]}
+ {nome:'Em casa',desc:'3 vezes por semana, sem aparelhos.',series:3,reps:'15',dias:[['Casa A',['Agachamento sem peso','Flexão de braço','Afundo','Flexão diamante','Rosca com mochila','Panturrilha em pé','Prancha']],['Casa B',['Elevação pélvica','Flexão pike','Superman no chão','Ponte com calcanhares (posterior)','Abdominal bicicleta','Elevação de pernas']]]}
 ];
 const telaProntos=()=>`<h2 style="margin:4px 2px 10px">Treinos prontos</h2>${PRONTOS.map((p,i)=>`<div class="card"><h2>${p.nome}</h2><div class="mut">${p.desc}</div>${p.dias.map(([n,l])=>`<div class="list"><div><b>${n}</b><div class="mut">${l.join(', ')}</div></div></div>`).join('')}${bt('usarPronto','Usar este treino','ac wide',i)}</div>`).join('')}${bt('voltar','Voltar','wide')}`;
 
@@ -954,7 +954,7 @@ Formato: {"nome":"Peito e tríceps","ex":[{"nome":"Supino reto","series":3,"reps
 const MUSCULOS=['Peito','Costas','Ombros','Bíceps','Tríceps','Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen'];
 /* a ordem importa: o primeiro padrão que bater vale */
 const PADROES=[['Panturrilha',/panturrilha|g[eê]meos/],['Posterior',/flexora|stiff|posterior|terra romeno/],['Glúteos',/gl[uú]teo|p[eé]lvica|hip thrust|abdu[cç]|coice|terra/],
-['Quadríceps',/agachamento|leg ?press|extensora|afundo|avan[cç]o|passada|hack|b[uú]lgaro/],['Abdômen',/abdom|prancha|obl[ií]quo|eleva[cç][aã]o de pernas|infra/],
+['Quadríceps',/agachamento|leg ?press|extensora|afundo|avan[cç]o|passada|hack|b[uú]lgaro/],['Abdômen',/abd[oô]m|prancha|obl[ií]quo|eleva[cç][aã]o de pernas|infra/],
 ['Tríceps',/tr[ií]ceps|franc[eê]s|testa|mergulho|diamante|paralela/],['Ombros',/desenvolvimento|eleva[cç][aã]o (lateral|frontal)|ombro|pike|arnold|encolhimento|crucifixo inverso/],
 ['Costas',/remada|puxada|barra fixa|pulldown|pull ?up|serrote|superman|lombar|costas/],['Bíceps',/rosca|b[ií]ceps/],['Peito',/supino|crucifixo|flex[aã]o|peito|peck|voador|crossover/]];
 const musculoDe=e=>e.m||PADROES.find(p=>p[1].test(String(e.nome).toLowerCase()))?.[0]||'';
@@ -2708,6 +2708,9 @@ const BANCO_EX=[
 ['Glúteos','Elevação pélvica','',''],['Glúteos','Abdução de quadril com elástico','Elásticos',''],['Glúteos','Agachamento búlgaro','Banco','jq'],['Glúteos','Coice de glúteo','',''],['Glúteos','Abdução de quadril deitado','',''],
 ['Panturrilha','Panturrilha em pé','',''],['Panturrilha','Panturrilha sentado','Halteres,Banco',''],
 ['Abdômen','Abdominal','',''],['Abdômen','Prancha','','o'],['Abdômen','Elevação de pernas','','lq'],['Abdômen','Abdominal bicicleta','','']];
+/* reserva: sem aparelho, em pé ou sentado e leves para as juntas; só entram quando não sobra outro para o músculo */
+const RESERVA=[['Peito','Aperto de palmas no peito (isometria)','',''],['Tríceps','Tríceps com toalha (isometria)','',''],['Costas','Remada com toalha (isometria)','',''],
+['Abdômen','Abdômen contraído em pé (isometria)','',''],['Quadríceps','Extensora sem peso, sentado','',''],['Posterior','Calcanhar no chão, puxando (posterior, isometria)','','']];
 /* o que é cada exercício, em palavras simples */
 const DICA={
 'Supino reto':'Deitado no banco, empurra a barra para cima','Supino com halteres':'Deitado no banco, empurra um peso em cada mão','Supino inclinado com halteres':'Igual ao supino, com o banco inclinado','Crucifixo na polia':'Em pé, junta os braços na frente puxando os cabos','Crucifixo com halteres':'Deitado, abre e fecha os braços com um peso em cada mão','Supino com elástico':'Empurra o elástico para a frente','Flexão de braço':'Mãos no chão, desce o peito e empurra','Flexão de braço inclinada':'Flexão com as mãos no banco ou na mesa: mais fácil','Flexão de braço com pés elevados':'Flexão com os pés no banco: mais difícil',
@@ -2718,6 +2721,12 @@ const DICA={
 'Agachamento livre':'Barra nas costas, agacha e levanta','Leg press':'Sentado na máquina, empurra o peso com os pés','Agachamento goblet':'Segura um peso no peito, agacha e levanta','Cadeira extensora':'Sentado na máquina, estica as pernas','Agachamento sem peso':'Agacha como se fosse sentar e levanta','Afundo':'Um passo à frente e desce o joelho de trás','Agachamento na parede (isométrico)':'Costas na parede, fica parado agachado',
 'Mesa flexora':'Deitado na máquina, dobra as pernas','Stiff':'Pernas quase retas, desce o peso inclinando o tronco','Flexora com elástico':'Dobra o joelho puxando o elástico','Ponte com calcanhares (posterior)':'Deitado, levanta o quadril apoiando só os calcanhares',
 'Elevação pélvica':'Costas apoiadas, levanta o quadril','Abdução de quadril com elástico':'Abre as pernas contra o elástico','Agachamento búlgaro':'Pé de trás no banco, agacha com a perna da frente','Coice de glúteo':'De quatro, chuta a perna para trás e para cima','Abdução de quadril deitado':'Deitado de lado, levanta a perna de cima',
+'Aperto de palmas no peito (isometria)':'Junta as mãos na frente do peito e aperta forte, sem mexer',
+'Tríceps com toalha (isometria)':'Segura uma toalha atrás das costas e tenta esticar os braços',
+'Remada com toalha (isometria)':'Sentado, puxa as pontas da toalha para os lados, juntando as costas',
+'Abdômen contraído em pé (isometria)':'Em pé, encolhe e endurece a barriga, respirando',
+'Extensora sem peso, sentado':'Sentado na cadeira, estica o joelho e segura um instante',
+'Calcanhar no chão, puxando (posterior, isometria)':'Sentado, finca o calcanhar no chão e puxa para trás',
 'Panturrilha em pé':'Em pé, sobe na ponta dos pés','Panturrilha sentado':'Sentado, peso no joelho, sobe a ponta do pé',
 'Abdominal':'Deitado, tira os ombros do chão','Prancha':'Apoiado nos braços, fica parado com o corpo reto','Elevação de pernas':'Deitado, levanta as pernas','Abdominal bicicleta':'Deitado, pedala no ar encostando cotovelo no joelho'};
 /* para quem ainda não sabe os nomes: deixar de fora por tipo de movimento */
@@ -2733,8 +2742,8 @@ abcd:[['Dia A - peito e tríceps',['Peito','Peito','Tríceps','Peito','Tríceps'
 ul:[['Superior 1',['Peito','Costas','Ombros','Bíceps','Tríceps','Peito','Costas','Ombros','Abdômen']],['Inferior 1',['Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Quadríceps','Posterior','Glúteos','Abdômen']],['Superior 2',['Costas','Peito','Ombros','Tríceps','Bíceps','Costas','Peito','Ombros','Abdômen']],['Inferior 2',['Glúteos','Quadríceps','Posterior','Panturrilha','Abdômen','Glúteos','Quadríceps','Posterior','Abdômen']]]};
 const DIVNOMES=[['auto','Pode sugerir'],['todo','Corpo todo'],['ab','AB'],['abc','ABC'],['abcd','ABCD'],['ul','Superior e inferior']];
 const FOCOQ=[['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
-const Q_PASSOS=['onde','aparelhos','objetivo','ritmo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
-const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,ritmo:'auto',foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
+const Q_PASSOS=['onde','aparelhos','objetivo','ritmo','descanso','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
+const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,ritmo:'auto',descanso:'auto',foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
   /* prioridades em ordem (até 3); vazio = corpo equilibrado */
   r.foco=[].concat(r.foco||[]).filter(x=>x!=='eq');return r};
 const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
@@ -2758,7 +2767,9 @@ function montaPlano(r){
   if(r.nivel==='volta'){series=Math.min(series,3);if(reps==='4-6')reps='6-8'}
   if(r.ritmo==='leve'){reps=r.objetivo==='Força'?'10-12':'15-20';desc=45}
   if(r.ritmo==='pesado'){reps=['nunca','volta'].includes(r.nivel)?'8-10':r.objetivo==='Força'?'4-6':'6-8';desc=Math.max(desc,120)}
+  if(r.descanso&&r.descanso!=='auto')desc=+r.descanso;
   const pool=possiveis(r).filter(x=>!evitado(r,x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
+  MUSCULOS.filter(m=>!pool.some(x=>x[0]===m)).forEach(m=>pool.push(...RESERVA.filter(x=>x[0]===m&&!evitado(r,x[1]))));
   const plano=dias.map(([nome,slots])=>{
     /* o 1º do ranking ganha até dois exercícios a mais no dia que trabalha aquele músculo, o 2º e o 3º ganham um */
     const extras=prio.flatMap((ms,i)=>ms.filter(m=>slots.includes(m)).concat(ms.filter(m=>slots.includes(m))).slice(0,i?1:2));
@@ -2778,7 +2789,28 @@ function montaPlano(r){
     ex.sort((a,b)=>posto(a.m)-posto(b.m));
     return {nome,ex};
   }).filter(d=>d.ex.length);
-  return {tipo,dias:plano,faltou:[...faltou]};
+  const semNada=cobre(plano,pool,dias,qtd,{series,reps,desc});
+  return {tipo,dias:plano,faltou:semNada};
+}
+/* passa o plano a limpo: músculo que ficou de fora entra no dia que mais combina, no lugar de um repetido ou a mais */
+const DE_BAIXO=['Quadríceps','Posterior','Glúteos','Panturrilha'];
+function cobre(plano,pool,dias,qtd,dose){
+  const semNada=[];
+  for(const m of MUSCULOS){
+    if(plano.some(d=>d.ex.some(e=>e.m===m)))continue;
+    const c=pool.find(x=>x[0]===m);
+    if(!c||!plano.length){semNada.push(m);continue}
+    const baixo=DE_BAIXO.includes(m),nota=d=>{
+      const slots=dias.find(x=>x[0]===d.nome)?.[1]||[];
+      return (slots.includes(m)?100:0)+d.ex.filter(e=>DE_BAIXO.includes(e.m)===baixo).length*4-d.ex.length*3};
+    const dia=[...plano].sort((a,b)=>nota(b)-nota(a))[0];
+    const vezes=x=>plano.reduce((t,d)=>t+d.ex.filter(e=>e.m===x).length,0);
+    const novo={nome:c[1],series:dose.series,reps:/Prancha|isom/.test(c[1])?'30s':dose.reps,desc:dose.desc,kg:0,m};
+    let i=-1;
+    if(dia.ex.length>=qtd)for(let k=dia.ex.length-1;k>0;k--)if(vezes(dia.ex[k].m)>1){i=k;break}
+    if(i<0)dia.ex.push(novo);else dia.ex[i]=novo;
+  }
+  return semNada;
 }
 const opc=(campo,v,texto,marcado)=>`<button class="dose${marcado?' done':''}" data-a="qMarca" data-v="${esc(campo+'|'+v)}" aria-pressed="${marcado}">${marcado?'✓ ':''}${texto}</button>`;
 function telaNao(r){
@@ -2801,7 +2833,7 @@ function telaQuest(){
     return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div><div class="mut">Carga certa: aquela em que as últimas 2 repetições saem difíceis, mas sem perder o jeito.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
     ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
     ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
-    ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b>${novato(r)?`<div class="mut">${DICA[e.nome]||''}</div>`:''}</div><span class="mut">${e.series}×${e.reps}</span>${novato(r)?comoFazer(e.nome).replace('▶ Como fazer','▶ Ver'):''}</div>`).join('')}</div>`).join('')}
+    ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b>${novato(r)?`<div class="mut">${DICA[e.nome]||''}</div>`:''}</div><span class="mut">${e.series}×${e.reps} · ${e.desc}s</span>${novato(r)?comoFazer(e.nome).replace('▶ Como fazer','▶ Ver'):''}</div>`).join('')}</div>`).join('')}
     ${pl.dias.length?bt('qSalva',tem?'Adicionar às minhas fichas':'Salvar meu plano','ac wide',''):''}${tem&&pl.dias.length?`<div style="text-align:center;margin:8px 0">${apagar('qTroca','troca','Trocar minhas fichas atuais por estas')}</div>`:''}
     ${bt('qPasso','Mudar respostas','wide',-1)}${bt('voltar','Cancelar','wide')}`;
   }
@@ -2810,6 +2842,8 @@ function telaQuest(){
     aparelhos:['O que tem disponível?',varias('itens',APARELHOS.map(a=>[a,a]))],
     objetivo:['Qual é o seu objetivo?',uma('objetivo',['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>[o,o]))],
     ritmo:['Como prefere fazer as séries?',`<p class="dica">${RITMO_DICA[r.objetivo]||''}</p>`+uma('ritmo',[['auto','Pode escolher por mim'],['leve','Mais repetições, com peso menor'],['pesado','Menos repetições, com peso maior']])+(['nunca','volta','comeco'].includes(r.nivel)?'<p class="mut">Começando, aprenda o movimento antes de aumentar o peso.</p>':'')],
+    descanso:['Quanto descanso entre as séries?','<p class="mut">É o tempo do cronômetro que toca depois de cada série. Descanso maior deixa o treino mais demorado, mas permite mais peso.</p>'
+      +uma('descanso',[['auto','Pode escolher por mim'],[30,'30 segundos'],[45,'45 segundos'],[60,'1 minuto'],[90,'1 minuto e meio'],[120,'2 minutos'],[180,'3 minutos']])],
     foco:['O que quer priorizar?','<p class="mut">Toque na ordem de importância, até 3. O 1º ganha mais atenção no plano.</p>'+opc('foco','','Corpo equilibrado, sem prioridade',!r.foco.length)+FOCOQ.map(([v,t])=>{const i=r.foco.indexOf(v);return `<button class="dose${i<0?'':' done'}" data-a="qMarca" data-v="foco|${v}" aria-pressed="${i>=0}">${i<0?'':i+1+'º · '}${t}</button>`}).join('')],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
