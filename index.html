@@ -261,6 +261,24 @@ const PRONTOS=[
 ];
 const telaProntos=()=>`<h2 style="margin:4px 2px 10px">Treinos prontos</h2>${PRONTOS.map((p,i)=>`<div class="card"><h2>${p.nome}</h2><div class="mut">${p.desc}</div>${p.dias.map(([n,l])=>`<div class="list"><div><b>${n}</b><div class="mut">${l.join(', ')}</div></div></div>`).join('')}${bt('usarPronto','Usar este treino','ac wide',i)}</div>`).join('')}${bt('voltar','Voltar','wide')}`;
 
+/* ---------- instalar como app ---------- */
+let convite=null;
+const instalado=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e;atualizar()});
+window.addEventListener('appinstalled',()=>{convite=null;localStorage.setItem('meutreino_instalar','nao');atualizar()});
+function passos(){
+  const ua=navigator.userAgent;
+  if(/iphone|ipad|ipod/i.test(ua))return ['Abra este site no Safari.','Toque em Compartilhar (quadrado com seta).','Toque em “Adicionar à Tela de Início”.'];
+  if(/android/i.test(ua))return ['Abra este site no Chrome.','Toque nos três pontinhos, em cima à direita.','Toque em “Adicionar à tela inicial” e depois em “Instalar”.'];
+  return ['Abra este site no Chrome ou no Edge.','No Chrome: três pontinhos, “Transmitir, salvar e compartilhar”, “Instalar página como app”.','No Edge: três pontinhos, “Aplicativos”, “Instalar este site como um aplicativo”.'];
+}
+/* no início o quadro pode ser dispensado; no 🎨 fica sempre */
+function cartaoInstalar(fixo){
+  if(!nuvemLigada||instalado()||!fixo&&localStorage.getItem('meutreino_instalar')==='nao')return '';
+  return `<div class="card"><h2>📲 Usar como app</h2><div class="mut">Cria um atalho na tela do celular ou do computador.</div>${bt('instalar','Instalar o Meu Treino','ac wide')}
+  ${ui.passos?`<ol style="margin:10px 0 0 20px">${passos().map(x=>`<li style="margin-top:4px">${x}</li>`).join('')}</ol>`:''}${fixo?'':bt('semInstalar','Agora não','wide')}</div>`;
+}
+
 /* ---------- telas ---------- */
 let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
 const V={};
@@ -1068,7 +1086,7 @@ V.inicio=()=>{
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>
   <div class="card row"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('aba','Pesar','sm','corpo')}</div>
   ${mapaCorpo()}
-  ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}`;
+  ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${cartaoInstalar()}`;
 };
 
 /* ---------- comida ---------- */
@@ -1301,7 +1319,7 @@ function telaAparencia(){
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
   <div class="card"><h2>Minhas cores</h2><div class="grid2"><div><label for="cor_p">Principal</label><input id="cor_p" type="color" value="${t.p}"></div><div><label for="cor_s">Secundária</label><input id="cor_s" type="color" value="${t.s}"></div></div></div>
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
-  ${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
+  ${cartaoInstalar(true)}${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
 }
 Object.assign(ACOES,{
   aparencia:()=>{ui.form='aparencia';ui.edit=null},
@@ -1372,6 +1390,11 @@ const A={
   bi:v=>{const e=S.draft.ex[v];e.bi=!e.bi;local()},
   anilha:v=>{ui.anilha=ui.anilha===+v?null:+v},
   barra:v=>{ui.barra=+v},
+  instalar:()=>{
+    if(!convite){ui.passos=!ui.passos;return}
+    const c=convite;convite=null;c.prompt();c.userChoice.finally(atualizar);
+  },
+  semInstalar:()=>localStorage.setItem('meutreino_instalar','nao'),
   nivel:v=>{put('cfg','cfg',{...S.cfg.cfg,nivel:v});aviso('Modo '+NIVEIS.find(x=>x[0]===v)[1].slice(3)+' ligado')},
   prontos:()=>{if(S.tab!=='treinar')S.tab='fichas';ui.form='prontos';ui.edit=null;$('#main').scrollTop=0},
   usarPronto:v=>{
