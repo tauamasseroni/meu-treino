@@ -2516,7 +2516,9 @@ function larguraEm(t,y){
 }
 function molda(d,t){
   if(!t)return d;
-  let x=0,y=0;const nx=(a,b)=>+(100+(a-100)*larguraEm(t,b)).toFixed(1);
+  let x=0,y=0;
+  /* o tronco alarga ou estreita; o braço só acompanha o ombro, sem entortar no quadril */
+  const braco=(larguraEm(t,95)-1)*42,nx=(a,b)=>{const dx=a-100;return +(Math.abs(dx)>42&&b<290?a+Math.sign(dx)*braco:100+dx*larguraEm(t,b)).toFixed(1)};
   return d.match(/[MLCQHVZ][^MLCQHVZ]*/g).map(c=>{
     const k=c[0],v=(c.slice(1).match(/-?[\d.]+/g)||[]).map(Number);
     if(k==='Z')return 'Z';
@@ -2526,7 +2528,7 @@ function molda(d,t){
     return k+out.join(' ');
   }).join('');
 }
-const CABELO='M79 40C74 4 126 4 121 40C122 56 128 68 134 76C124 80 114 74 112 62C116 52 118 40 116 30C106 24 94 24 84 30C82 40 84 52 88 62C86 74 76 80 66 76C72 68 78 56 79 40Z';
+const CABELO='M80 38C76 1 124 1 120 38C117 23 108 17 100 17C92 17 83 23 80 38ZM117 17C133 20 137 42 129 60C129 45 127 34 119 29Z';
 function mapaCorpo(){
   const simp=simples(),semana7=simp||ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
   const cheio=n=>musMeta(n)*vezes;
