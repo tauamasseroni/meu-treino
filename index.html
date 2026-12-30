@@ -136,11 +136,69 @@ button{cursor:pointer}
 }
 /* telas grandes: aumenta tudo junto; o tamanho (pequeno, médio, grande) é escolhido na tela 🎨 */
 .so-grande{display:none}
-@media screen and (min-width:1300px){.so-grande{display:block}body{zoom:1.1}html[data-tam=g] body{zoom:1.2}body:not(.entrada) #app{height:100%}body:not(.entrada) main{max-width:720px}}
-@media screen and (min-width:1600px){body{zoom:1.15}html[data-tam=g] body{zoom:1.4}}
-@media screen and (min-width:2100px){body{zoom:1.35}html[data-tam=g] body{zoom:1.7}}
-@media screen and (min-width:2900px){body{zoom:1.7}html[data-tam=g] body{zoom:2.1}}
-@media screen{html[data-tam=p] body{zoom:1}}
+@media screen and (min-width:1300px){.so-grande{display:block}body:not(.entrada) #app{height:100%}body:not(.entrada) main{max-width:720px}html[data-tam=p] body{zoom:.9}html[data-tam=g] body{zoom:1.2}}
+@media screen and (min-width:2100px){html[data-tam=g] body{zoom:1.35}}
+/* ---------- visual ---------- */
+body{font-family:"Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body:not(.entrada){background:radial-gradient(900px 500px at 75% -12%,color-mix(in srgb,var(--act) 13%,transparent),transparent 70%),radial-gradient(700px 500px at 0% 105%,color-mix(in srgb,var(--sec) 10%,transparent),transparent 70%),var(--bg)}
+.ic{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn .ic{margin-right:6px}
+body:not(.entrada) .card{border-radius:20px;padding:16px;border-color:color-mix(in srgb,var(--line) 65%,transparent);background:color-mix(in srgb,var(--card) 90%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--txt) 6%,transparent),0 10px 30px -18px #000a}
+h2{font-weight:700;letter-spacing:-.01em}
+.big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.btn{border-radius:12px;transition:transform .12s,filter .15s,background .2s}
+.btn:hover{filter:brightness(1.12)}
+.btn.ac{box-shadow:0 8px 20px -12px var(--ac)}
+.btn:focus-visible,nav button:focus-visible,.musc:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+.seg{border-radius:14px;padding:4px}.seg button{border-radius:10px;transition:background .2s,color .2s}
+.trilho{height:10px;border-radius:6px;background:color-mix(in srgb,var(--line) 80%,transparent)}.trilho i{border-radius:6px}
+nav{background:color-mix(in srgb,var(--card) 94%,transparent)}
+nav button .ic{display:block;width:22px;height:22px;margin:0 auto 3px}
+body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--act) 70%,transparent))}
+/* semana */
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px;text-align:center}
+.semana span{font-size:11px;color:var(--mut)}
+.semana i{display:block;height:34px;border-radius:10px;margin-bottom:4px;background:color-mix(in srgb,var(--line) 70%,transparent)}
+.semana .t i{background:var(--act);box-shadow:0 6px 16px -8px var(--act)}
+.semana .h i{outline:2px solid var(--txt);outline-offset:-2px}
+.toca{cursor:pointer;transition:transform .15s,border-color .2s}.toca:hover{border-color:var(--act)!important}.toca:active{transform:scale(.985)}
+/* corpo */
+.corpos{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.corpos svg{max-height:400px;margin:0 auto}
+.corpos small{color:var(--mut);font-size:12px}
+.pele{fill:color-mix(in srgb,var(--txt) 9%,var(--card));stroke:color-mix(in srgb,var(--txt) 22%,transparent);stroke-width:1}
+.neutro{fill:color-mix(in srgb,var(--txt) 15%,var(--card))}
+.musc{cursor:pointer;stroke:var(--card);stroke-width:1.4;transition:fill .5s,filter .15s}
+.musc:hover{filter:brightness(1.35)}
+.musc.sel{stroke:var(--txt);stroke-width:2}
+.escala{display:flex;align-items:center;gap:8px;justify-content:center;margin:8px 0;font-size:12px;color:var(--mut)}
+.escala i{width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--txt) 15%,var(--card)),var(--act))}
+/* gráficos */
+.gr svg{touch-action:pan-y;overflow:visible;margin-top:8px}
+.gr .guia{stroke:var(--line);stroke-width:1}
+.gr text{fill:var(--mut);font-size:10px}
+.gr .cursor{stroke:var(--txt);stroke-width:1;opacity:0}.gr .ponto{fill:var(--act);stroke:var(--card);stroke-width:2;opacity:0}
+.gr.vendo .cursor{opacity:.5}.gr.vendo .ponto{opacity:1}
+.gr .barra-g{fill:var(--act);transform-origin:bottom;transform-box:fill-box}.gr .barra-g.passou{fill:var(--err)}.gr.vendo .barra-g:not(.ativa){opacity:.4}
+.gr .alvo{stroke:var(--txt);stroke-dasharray:4 4;opacity:.55}
+.numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.numeros>div{background:color-mix(in srgb,var(--card) 90%,transparent);border:1px solid color-mix(in srgb,var(--line) 65%,transparent);border-radius:16px;padding:12px 6px;text-align:center}
+.numeros b{display:block;font-size:21px;font-weight:800;letter-spacing:-.02em}.numeros span{font-size:12px;color:var(--mut)}
+/* movimento: só quando muda de tela */
+@media (prefers-reduced-motion:no-preference){
+.entra>*{animation:sobe .35s cubic-bezier(.2,.7,.3,1) both}
+.entra .trilho i{animation:enche .8s cubic-bezier(.2,.7,.3,1) both;transform-origin:left}
+.entra .barra-g{animation:cresce .7s cubic-bezier(.2,.7,.3,1) both}
+.entra .linha{stroke-dasharray:1;animation:traca 1s ease-out both}
+.entra .arco{animation:arco 1s cubic-bezier(.2,.7,.3,1) both}
+}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}}
+@keyframes enche{from{transform:scaleX(0)}}
+@keyframes cresce{from{transform:scaleY(0)}}
+@keyframes traca{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes arco{from{stroke-dasharray:0 264}}
+@media (min-width:900px){body:not(.entrada) nav button .ic{display:inline-block;margin:0}body:not(.entrada) nav button.on{background:color-mix(in srgb,var(--act) 14%,transparent)}}
+@media (min-width:1900px){body:not(.entrada) #app{max-width:1520px}.painel{columns:3}}
 </style>
 </head>
 <body>
@@ -154,7 +212,7 @@ button{cursor:pointer}
 <div id="ovl" role="status" aria-live="polite"></div>
 <div id="aviso" role="status"></div>
 <script>
-const TABS=[['inicio','🏠','Início'],['treinar','🏋️','Treino'],['comida','🍽️','Comida'],['hist','📅','Histórico'],['corpo','❤️','Saúde']];
+const TABS=[['inicio','inicio','Início'],['treinar','treinar','Treino'],['comida','comida','Comida'],['hist','hist','Histórico'],['corpo','corpo','Saúde']];
 const SB_URL='https://gdeymuzrenloceobqrha.supabase.co', SB_KEY='sb_publishable_TdgPhiphufK3Pm1cW1bU2g_Uz9kwayH';
 const SESSAO='meutreino_sessao';
 let sessao=null;
@@ -240,7 +298,7 @@ const nivel=()=>S.cfg.cfg?.nivel||'moderado';
 const simples=()=>nivel()==='simples',avancado=()=>nivel()==='avancado';
 const NIVEIS=[['simples','🟢 Simples','Só o treino: veja o que fazer e toque para marcar.'],['moderado','🟡 Moderado','Pesos, histórico, comida e corpo.'],['avancado','🔴 Avançado','Tudo: relatório, aquecimento, drop, bi-set, anilhas e mais.']];
 const cartaoNivel=titulo=>`<div class="card"><h2>${titulo}</h2>${NIVEIS.map(([k,r,d])=>`<button class="nivel ${S.cfg.cfg?.nivel===k?'on':''}" data-a="nivel" data-v="${k}">${r}<span>${d}</span></button>`).join('')}<p class="mut" style="margin-top:8px">Dá para mudar quando quiser no 🎨.</p></div>`;
-const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',fotos:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
+const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',fotos:'inicio',rel:'hist',evol:'hist',peso:'hist',kcal:'hist'}[t]||t):t;
 
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
@@ -261,21 +319,6 @@ function cartaoAnilhas(e){
 }
 /* força máxima para uma repetição (fórmula de Epley), com base na última vez */
 const maxima=u=>Math.round(Math.max(0,...(u||[]).filter(x=>x.reps>0&&x.reps<=12).map(x=>x.reps==1?num(x.kg):num(x.kg)*(1+x.reps/30))));
-
-/* ---------- desenho do corpo ---------- */
-function mapaCorpo(){
-  const ini=iso(segunda(new Date())),tot={};
-  treinos().filter(t=>t.data>=ini&&t.ex).forEach(t=>t.ex.forEach(e=>{const m=musculoDe(e);if(m)tot[m]=(tot[m]||0)+valendo(e.series).length}));
-  const cor=m=>tot[m]?`fill="var(--act)" fill-opacity="${Math.min(1,.35+tot[m]/10)}"`:'fill="var(--line)"';
-  const r=(m,x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)/2.5}" ${cor(m)}><title>${m}: ${tot[m]||0} séries</title></rect>`;
-  const par=(m,dx,x,y,w,h)=>r(m,dx+50-x-w,y,w,h)+r(m,dx+50+x,y,w,h);
-  const base=dx=>`<circle cx="${dx+50}" cy="14" r="10" fill="var(--line)"/>`;
-  const frente=base(0)+par('Ombros',0,14,28,12,13)+par('Peito',0,1,31,13,15)+par('Bíceps',0,20,43,9,23)+r('Abdômen',39,48,22,33)+par('Quadríceps',0,2,85,14,45)+par('Panturrilha',0,4,135,10,35);
-  const costas=base(110)+par('Ombros',110,14,28,12,13)+r('Costas',146,31,28,44)+par('Tríceps',110,20,43,9,23)+par('Glúteos',110,1,77,14,18)+par('Posterior',110,2,98,13,33)+par('Panturrilha',110,3,135,11,35);
-  const feitos=MUSCULOS.filter(m=>tot[m]);
-  return `<div class="card"><h2>Músculos da semana</h2><svg viewBox="0 0 210 186" role="img" aria-label="músculos treinados na semana" style="max-width:300px;margin:0 auto">${frente}${costas}<text x="50" y="184" text-anchor="middle" font-size="10" fill="var(--mut)">frente</text><text x="160" y="184" text-anchor="middle" font-size="10" fill="var(--mut)">costas</text></svg>
-  <div class="mut" style="margin-top:8px">${feitos.length?feitos.map(m=>m+' '+tot[m]).join(' · ')+' (séries)':'Nenhuma série nesta semana ainda.'}</div></div>`;
-}
 
 /* ---------- treinos prontos ---------- */
 const PRONTOS=[
@@ -502,7 +545,8 @@ function telaMedico(){
 /* ---------- telas ---------- */
 let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
 const V={};
-const bt=(a,txt,cls='',v='')=>`<button class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${txt}</button>`;
+const EMOJI={'🎤':'mic','📤':'enviar','📋':'lista','▶':'play','🍽️':'comida','💧':'agua','↻':'repete','💾':'salvar','📅':'agenda'};
+const bt=(a,txt,cls='',v='')=>`<button class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${String(txt).replace(/^(🎤|📤|📋|▶|🍽️|💧|↻|💾|📅) */u,(_,e)=>ic(EMOJI[e]))}</button>`;
 const apagar=(a,v,txt='Apagar')=>bt(a,ui.apagar===a+v?'Toque de novo':txt,'sm danger',v);
 const campo=(id,rot,val='',mode='decimal')=>`<div><label for="${id}">${rot}</label><input id="${id}" inputmode="${mode}" value="${esc(val)}" autocomplete="off"></div>`;
 
@@ -655,14 +699,8 @@ V.hist=()=>{
 
 function grafico(pts,un){
   if(!pts.length)return '<div class="mut">Sem registros ainda.</div>';
-  const W=320,H=150,v=pts.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1;
-  const x=i=>pts.length===1?W/2:14+i*(W-28)/(pts.length-1),y=n=>hi===lo?H/2:H-28-(n-lo)/r*(H-52);
-  const dif=v.at(-1)-v[0];
-  return `<div class="big">${fmt(v.at(-1))} ${un}</div><div class="mut">${pts.length>1?(dif>0?'+':'')+fmt(dif)+' '+un+' desde '+br(pts[0][0])+' · maior: '+fmt(hi):'registre mais vezes para ver a evolução'}</div>
-  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="gráfico de evolução">
-  <polyline fill="none" stroke="var(--act)" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p[1])).join(' ')}"/>
-  ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="3.5" fill="var(--act)"/>`).join('')}
-  <text x="4" y="${H-6}" fill="var(--mut)" font-size="11">${br(pts[0][0])}</text><text x="${W-4}" y="${H-6}" text-anchor="end" fill="var(--mut)" font-size="11">${br(pts.at(-1)[0])}</text></svg>`;
+  const dif=pts.at(-1)[1]-pts[0][1];
+  return desenha(pts,un)+`<div class="mut">${pts.length>1?(dif>0?'+':'')+fmt(Math.round(dif*100)/100)+' '+un+' desde '+br(pts[0][0]):'registre mais vezes para ver a evolução'}</div>`;
 }
 
 V.evol=()=>{
@@ -711,7 +749,7 @@ function render(){
   $('#main').innerHTML=!ui.form&&!ui.edit&&S.tab!=='treinar'&&S.tab!=='evol'?`<div class="painel">${tela}</div>`:tela;
   $('#main').scrollTop=abaAtual===S.tab+!!S.draft+ui.form+!!ui.edit?y:0;
   abaAtual=S.tab+!!S.draft+ui.form+!!ui.edit;
-  $('#nav').innerHTML=TABS.filter(([k])=>abaPermitida(k)===k).map(([k,i,r])=>`<button data-a="aba" data-v="${k}" class="${k===grupoDe(S.tab)?'on':''}"><b>${i}</b>${r}</button>`).join('');
+  $('#nav').innerHTML=TABS.filter(([k])=>abaPermitida(k)===k).map(([k,i,r])=>`<button data-a="aba" data-v="${k}" class="${k===grupoDe(S.tab)?'on':''}">${ic(i)}${r}</button>`).join('');
 }
 
 /* ---------- voz: falar o treino ---------- */
@@ -1414,7 +1452,7 @@ Energético|1 lata (250ml)|115|0|28|0
 Cerveja|1 lata (350ml)|150|1.6|12|0
 Vinho|1 taça (150ml)|125|0|4|0
 Destilado|1 dose (50ml)|115|0|0|0|cachaça,vodka,whisky`.split('\n').flatMap(l=>{if(l[0]==='#'){CATEGORIAS.push(l.slice(1));return []}const [nome,porcao,kcal,p,c,g,al]=l.split('|');return [{nome,porcao,kcal:+kcal,p:+p,c:+c,g:+g,al:al?al.split(','):[],cat:CATEGORIAS.at(-1)}]});
-const REFEICOES=[['cafe','☕ Café da manhã'],['almoco','🍽️ Almoço'],['lanche','🍎 Lanches'],['jantar','🌙 Jantar']];
+const REFEICOES=[['cafe','Café da manhã'],['almoco','Almoço'],['lanche','Lanches'],['jantar','Jantar']];
 const semAcento=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const somaDias=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return iso(x)};
 const todosAlimentos=()=>[...(S.cfg.cfg?.alimentos||[]),...ALIMENTOS];
@@ -1451,7 +1489,7 @@ function aviso(texto,volta){
 /* ---------- início ---------- */
 function anel(v,max,centro){
   const C=2*Math.PI*42,f=Math.min(1,max?v/max:0);
-  return `<svg viewBox="0 0 100 100" style="width:104px;flex:none"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--act)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" fill="var(--txt)" font-size="24" font-weight="700">${centro}</text></svg>`;
+  return `<svg viewBox="0 0 100 100" style="width:104px;flex:none"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle class="arco" cx="50" cy="50" r="42" fill="none" stroke="var(--act)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" fill="var(--txt)" font-size="24" font-weight="700">${centro}</text></svg>`;
 }
 V.inicio=()=>{
   const h=new Date().getHours(),oi=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',nome=sessao?', '+sessao.email.split('@')[0].split(/[._\d]/)[0]:'';
@@ -1465,14 +1503,15 @@ V.inicio=()=>{
   if(falta.length)dicas.push('Seu plano não tem exercício para: '+falta.slice(0,3).join(', ')+'.');
   return `<h2 style="margin:4px 2px 10px">${esc(oi+nome)}</h2>
   ${S.cfg.cfg?.nivel?'':cartaoNivel('Como você quer usar?')}
-  <div class="card row">${anel(sem,meta(),sem+'/'+meta())}<div class="grow"><b>Treinos na semana</b><div class="mut">${sq?sq+(sq===1?' semana seguida':' semanas seguidas')+' na meta 🔥':sem>=meta()?'Meta batida!':'Faltam '+(meta()-sem)+' para a meta'}</div></div></div>
+  <div class="card toca" data-a="irPara" data-v="${simples()?'hist':'rel'}"><div class="row">${anel(sem,meta(),sem+'/'+meta())}<div class="grow"><b>Treinos na semana</b><div class="mut">${sq?sq+(sq===1?' semana seguida':' semanas seguidas')+' na meta 🔥':sem>=meta()?'Meta batida!':'Faltam '+(meta()-sem)+' para a meta'}</div></div></div>
+    <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k)?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
   <div class="card">${S.draft?`<b>Treino em andamento: ${esc(S.draft.nome)}</b>${bt('aba','Continuar','ac wide','treinar')}`
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
     :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Escolher um treino pronto','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
   ${simples()?'':`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>
-  <div class="card row"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('aba','Pesar','sm','corpo')}</div>
+  <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
   ${cartaoDoses()}${mapaCorpo()}
   ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${cartaoInstalar()}`;
 };
@@ -1597,11 +1636,11 @@ V.comida=()=>{
   <div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}<div class="mut" style="margin-top:6px">Carboidrato ${fmt(Math.round(t.c))} g · Gordura ${fmt(Math.round(t.g))} g</div>
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div></div>
-  <div class="card">${barra('💧 Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
+  <div class="card">${barra('Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
   ${REFEICOES.map(([k,r])=>{const l=itens.filter(x=>x.ref===k),ontem=doDia(somaDias(d,-1)).filter(x=>x.ref===k);
     return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${r}</h2><span class="mut">${l.length?Math.round(totais(l).kcal)+' kcal':''}</span>${bt('novaComida','+','ac sm',k)}</div>
     ${l.map(x=>`<div class="list"><div>${esc(x.nome)}<div class="mut">${fmt(x.qtd)}× · ${x.kcal} kcal · ${fmt(x.p)} g prot.</div></div>${bt('del','✕','sm danger','comida/'+x.id)}</div>`).join('')}
-    ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}${l.length>1?(ui.salvando===k?`<div style="margin-top:8px">${campo('cb_nome','Nome da refeição',r.replace(/^\S+ /,'')+' de sempre','text')}${bt('salvarCombo','Salvar','ac wide',k)}</div>`:bt('pedeCombo','💾 Salvar como minha refeição','sm wide',k)):''}</div>`}).join('')}`;
+    ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}${l.length>1?(ui.salvando===k?`<div style="margin-top:8px">${campo('cb_nome','Nome da refeição',r+' de sempre','text')}${bt('salvarCombo','Salvar','ac wide',k)}</div>`:bt('pedeCombo','💾 Salvar como minha refeição','sm wide',k)):''}</div>`}).join('')}`;
 };
 
 /* ---------- histórico ---------- */
@@ -1718,14 +1757,14 @@ V.rel=()=>{
   ${num2(r.peso?fmt(r.peso[1])+' kg':'—','peso',r.peso&&r.serie.length>1?dif(...r.peso)+' kg':'')}${num2(r.gord?fmt(r.gord[1])+'%':'—','gordura',r.gord&&r.gord[0]!==r.gord[1]?dif(...r.gord):'')}</div>
   <div class="card"><h2>Alimentação</h2>${r.diasComida?`<div class="mut">Média de ${r.diasComida} ${r.diasComida===1?'dia registrado':'dias registrados'}</div>${barra('Calorias',r.kcal,m.kcal,'kcal')}${barra('Proteína',r.prot,m.p,'g')}${barra('Água',r.agua,m.agua,'ml')}`:'<div class="mut">Nenhuma refeição registrada no período.</div>'}</div>
   <div class="card"><h2>Séries por músculo</h2>${Object.entries(r.musc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row" style="margin-top:6px"><span style="width:92px">${k}</span><div class="grow trilho"><i style="width:${v/max*100}%"></i></div><span class="mut">${v}</span></div>`).join('')||'<div class="mut">Sem musculação no período.</div>'}</div>
-  <div class="card"><h2>🏆 Recordes de carga</h2>${r.recordes.map(x=>`<div class="list"><span>${esc(x[0])}</span><b>${fmt(x[1])} kg <span class="mut">antes ${fmt(x[2])}</span></b></div>`).join('')||'<div class="mut">Nenhum recorde novo no período.</div>'}</div>
+  <div class="card"><h2>Recordes de carga</h2>${r.recordes.map(x=>`<div class="list"><span>${esc(x[0])}</span><b>${fmt(x[1])} kg <span class="mut">antes ${fmt(x[2])}</span></b></div>`).join('')||'<div class="mut">Nenhum recorde novo no período.</div>'}</div>
   ${r.km||r.min?`<div class="card"><h2>Cardio e esportes</h2><div>${fmt(r.km)} km · ${r.min} min</div></div>`:''}
   ${r.serie.length>1?`<div class="card"><h2>Peso no período</h2>${grafico(r.serie,'kg')}</div>`:''}
   ${bt('compartilhar','📤 Compartilhar relatório','ac wide')}<textarea id="rel_txt" hidden></textarea>`;
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Treinos'],['peso','Peso'],['kcal','Calorias'],['evol','Cargas']],rel:'hist',peso:'hist',kcal:'hist',evol:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
@@ -2161,6 +2200,151 @@ async function enviarParaIA(){
 if(nuvemLigada&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('online',enviarArquivos);
 setInterval(verLembretes,60000);setTimeout(verLembretes,5000);setTimeout(enviarArquivos,4000);
+
+/* ---------- ícones ---------- */
+const ICONES={inicio:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',treinar:'M2 12h2M20 12h2M7 6v12M17 6v12M4 8v8M20 8v8M7 12h10',comida:'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-3 2-4 6-3 10h3',hist:'M4 20V10M10 20V4M16 20v-7M22 20H2',corpo:'M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 0 0-7.700 7.700L12 22l8.800-8.700a5.400 5.400 0 0 0 0-7.700z',
+mic:'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',enviar:'M12 16V4M7 9l5-5 5 5M5 20h14',lista:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',play:'M7 4l13 8-13 8z',agua:'M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12z',repete:'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',salvar:'M5 3h11l3 3v15H5zM8 3v6h8M8 21v-7h8v7',agenda:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[n]}"/></svg>`;
+
+/* ---------- gráficos: passe o dedo ou o mouse para ver cada dia ---------- */
+let grN=0;
+const dataCurta=d=>br(d)+(d.slice(0,4)!==hoje().slice(0,4)?'/'+d.slice(2,4):'');
+function desenha(pts,un,o={}){
+  if(!pts.length)return '<div class="mut">Sem registros ainda.</div>';
+  const W=340,H=160,E=34,D=8,T=8,B=22,v=pts.map(p=>p[1]);
+  let lo=o.barras?0:Math.min(...v),hi=Math.max(...v,o.meta||0);
+  if(!o.barras){const f=(hi-lo)*.15||Math.max(1,hi*.02);lo-=f;hi+=f}else hi=(hi||1)*1.1;
+  const n=pts.length,passo=(W-E-D)/(o.barras?n:Math.max(1,n-1));
+  const x=i=>o.barras?E+passo*(i+.5):n===1?(E+W-D)/2:E+i*passo,y=a=>T+(1-(a-lo)/(hi-lo))*(H-T-B);
+  const guias=[0,.5,1].map(f=>{const a=lo+(hi-lo)*f;return `<line class="guia" x1="${E}" x2="${W-D}" y1="${y(a)}" y2="${y(a)}"/><text x="${E-5}" y="${y(a)+3}" text-anchor="end">${fmt(hi-lo>20?Math.round(a):Math.round(a*10)/10)}</text>`}).join('');
+  let marcas;
+  if(o.barras){
+    const l=Math.max(2,Math.min(22,passo-2));
+    marcas=pts.map((p,i)=>{const h=H-B-y(p[1]),r=Math.min(4,l/2,h);return h>0?`<path class="barra-g${o.meta&&o.limite&&p[1]>o.meta*1.1?' passou':''}" d="M${x(i)-l/2} ${H-B}v${-(h-r)}q0 ${-r} ${r} ${-r}h${l-2*r}q${r} 0 ${r} ${r}v${h-r}z"/>`:`<path class="barra-g" d="M${x(i)} ${H-B}h0"/>`}).join('');
+  }else{
+    const d=pts.map((p,i)=>(i?'L':'M')+x(i)+' '+y(p[1])).join(''),g='gr'+(++grN);
+    marcas=n>1?`<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--act)" stop-opacity=".3"/><stop offset="1" stop-color="var(--act)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${x(n-1)} ${H-B}L${x(0)} ${H-B}Z" fill="url(#${g})"/><path class="linha" pathLength="1" d="${d}" fill="none" stroke="var(--act)" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(n-1)}" cy="${y(v[n-1])}" r="4" fill="var(--act)"/>`:`<circle cx="${x(0)}" cy="${y(v[0])}" r="5" fill="var(--act)"/>`;
+  }
+  const dados=pts.map((p,i)=>[x(i),y(p[1]),fmt(p[1])+' '+un,o.rot?o.rot(p[0]):dataCurta(p[0])]);
+  const ult=dados[n-1];
+  return `<div class="gr" data-pts="${esc(JSON.stringify(dados))}"><div><span class="big v">${ult[2]}</span> <span class="mut d">${ult[3]}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.titulo||'gráfico')}">${guias}${marcas}${o.meta?`<line class="alvo" x1="${E}" x2="${W-D}" y1="${y(o.meta)}" y2="${y(o.meta)}"/>`:''}
+  <line class="cursor" y1="${T}" y2="${H-B}"/>${o.barras?'':'<circle class="ponto" r="5"/>'}
+  <text x="${E}" y="${H-6}">${dados[0][3]}</text>${n>1?`<text x="${W-D}" y="${H-6}" text-anchor="end">${ult[3]}</text>`:''}</svg></div>`;
+}
+function ver(e){
+  const g=e.target.closest?.('.gr');
+  document.querySelectorAll('.gr.vendo').forEach(x=>{if(x!==g)solta(x)});
+  if(!g)return;
+  const s=g.querySelector('svg'),r=s.getBoundingClientRect(),pts=JSON.parse(g.dataset.pts),px=(e.clientX-r.left)/r.width*340;
+  let i=0;pts.forEach((p,k)=>{if(Math.abs(p[0]-px)<Math.abs(pts[i][0]-px))i=k});
+  mostraPonto(g,pts,i);g.classList.add('vendo');
+}
+function mostraPonto(g,pts,i){
+  const [x,y,v,d]=pts[i],c=g.querySelector('.cursor'),p=g.querySelector('.ponto');
+  g.querySelector('.v').textContent=v;g.querySelector('.d').textContent=d;
+  c.setAttribute('x1',x);c.setAttribute('x2',x);p?.setAttribute('cx',x);p?.setAttribute('cy',y);
+  g.querySelectorAll('.barra-g').forEach((b,k)=>b.classList.toggle('ativa',k===i));
+}
+function solta(g){const pts=JSON.parse(g.dataset.pts);mostraPonto(g,pts,pts.length-1);g.classList.remove('vendo')}
+document.addEventListener('pointermove',ver);
+document.addEventListener('pointerdown',ver);
+const resumoNum=l=>`<div class="numeros">${l.map(([v,r])=>`<div><b>${v}</b><span>${r}</span></div>`).join('')}</div>`;
+
+/* ---------- histórico de peso ---------- */
+Object.assign(ui,{perPeso:90,perKcal:14,musculo:'',mapaDias:7});
+V.peso=()=>{
+  const todos=pesagens(),l=ui.perPeso?todos.filter(x=>x.id>somaDias(hoje(),-ui.perPeso)):todos;
+  const ult=todos.at(-1),dados=l.map(x=>[x.id,x.peso]),h=num(perfil().altura);
+  return `<div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
+  ${ult?`${resumoNum([[fmt(ult.peso)+' kg','agora'],[l.length>1?dif(l[0].peso,l.at(-1).peso)+' kg':'—','no período'],[h?fmt(Math.round(ult.peso/(h/100)**2*10)/10):'—','IMC']])}
+  ${chips('perPeso',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.perPeso)}
+  <div class="card"><h2>Evolução do peso</h2>${desenha(dados,'kg',{titulo:'peso por dia'})}${l.length>1?`<div class="mut">Menor ${fmt(Math.min(...l.map(x=>x.peso)))} kg, maior ${fmt(Math.max(...l.map(x=>x.peso)))} kg</div>`:''}</div>
+  <div class="card"><h2>Pesagens</h2>${todos.map((x,i)=>({x,a:todos[i-1]})).reverse().slice(0,60).map(({x,a})=>`<div class="list"><div class="grow"><b>${fmt(x.peso)} kg</b><div class="mut">${br(x.id)}/${x.id.slice(2,4)}${x.gord?', '+fmt(x.gord)+'% de gordura':''}</div></div><span class="mut">${a?dif(a.peso,x.peso):''}</span>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div>`:'<div class="card mut">Salve seu primeiro peso para ver o gráfico.</div>'}`;
+};
+
+/* ---------- histórico de calorias ---------- */
+V.kcal=()=>{
+  const m=metas(),dias=Array.from({length:ui.perKcal},(_,i)=>somaDias(hoje(),i-ui.perKcal+1));
+  const dd=dias.map(d=>({d,n:doDia(d).length,...totais(doDia(d))})),com=dd.filter(x=>x.n);
+  const med=k=>com.length?Math.round(com.reduce((a,x)=>a+x[k],0)/com.length):0;
+  return `${chips('perKcal',[[7,'7 dias'],[14,'14 dias'],[30,'30 dias'],[90,'90 dias']],ui.perKcal)}
+  ${resumoNum([[com.length?fmt(med('kcal')):'—','kcal por dia'],[com.filter(x=>x.kcal>=m.kcal*.85&&x.kcal<=m.kcal*1.1).length+'/'+com.length,'dias na meta'],[com.length?med('p')+' g':'—','proteína por dia']])}
+  <div class="card"><h2>Calorias por dia</h2>${com.length?desenha(dd.map(x=>[x.d,Math.round(x.kcal)]),'kcal',{barras:true,meta:m.kcal,limite:true,titulo:'calorias por dia'})+`<div class="mut">Linha tracejada: sua meta de ${fmt(m.kcal)} kcal</div>`:'<div class="mut">Registre uma refeição para ver o gráfico.</div>'}</div>
+  ${com.length?`<div class="card"><h2>Proteína por dia</h2>${desenha(dd.map(x=>[x.d,Math.round(x.p)]),'g',{barras:true,meta:m.p,titulo:'proteína por dia'})}</div>
+  <div class="card"><h2>Dia a dia</h2>${com.slice().reverse().map(x=>`<div class="list"><div class="grow"><b>${br(x.d)}: ${fmt(Math.round(x.kcal))} kcal</b><div class="mut">proteína ${Math.round(x.p)} g, carboidrato ${Math.round(x.c)} g, gordura ${Math.round(x.g)} g</div></div>${bt('verDia','Ver','sm',x.d)}</div>`).join('')}</div>`:''}`;
+};
+
+/* ---------- treinos por semana, no relatório ---------- */
+function semanas(n=8){
+  const base=segunda(new Date());
+  return Array.from({length:n},(_,i)=>{const a=new Date(base);a.setDate(a.getDate()-7*(n-1-i));const ini=iso(a),fim=somaDias(ini,6);
+    const l=treinos().filter(t=>t.data>=ini&&t.data<=fim);
+    return {ini,dias:new Set(l.map(t=>t.data)).size,kg:Math.round(l.reduce((s,t)=>s+volume((t.ex||[]).flatMap(e=>e.series)),0))}});
+}
+const relBase=V.rel;
+V.rel=()=>{
+  const s=semanas(),rot=d=>'semana de '+br(d),ts=treinos().slice(0,8);
+  return `<div class="card"><h2>Dias de treino por semana</h2>${desenha(s.map(x=>[x.ini,x.dias]),'dias',{barras:true,meta:meta(),rot,titulo:'dias de treino por semana'})}<div class="mut">Linha tracejada: sua meta</div></div>
+  <div class="card"><h2>Carga levantada por semana</h2>${desenha(s.map(x=>[x.ini,x.kg]),'kg',{barras:true,rot,titulo:'carga por semana'})}</div>
+  ${ts.length?`<div class="card"><h2>Últimos treinos</h2>${ts.map(t=>`<div class="list"><div><b>${br(t.data)}, ${esc(t.nome)}</b><div class="mut">${resumo(t)}</div></div></div>`).join('')}</div>`:''}${relBase()}`;
+};
+
+/* ---------- corpo humano: músculos treinados ---------- */
+const SILHUETA='M100 58H112C112 68 114 72 121 74C137 78 153 80 161 92C169 104 166 122 168 134C172 150 178 166 180 182C183 196 188 210 190 222C194 232 196 245 190 249C184 252 180 240 176 232C171 219 164 204 160 190C154 176 150 164 148 150C146 140 144 132 141 126C138 142 133 160 130 178C128 190 135 204 137 218C140 240 138 268 133 292C130 304 130 310 132 320C136 338 134 356 128 376C126 388 124 394 127 401C133 408 134 415 124 415H112C108 408 112 398 111 390C110 370 106 350 107 332C108 318 106 310 106 300C104 280 102 250 100 228Z';
+const OMBRO='M135 81C150 79 163 90 164 106C165 115 162 121 158 123C154 108 147 96 134 89Z';
+const FRENTE=[['','M112 68C118 76 126 79 134 81L116 85C113 81 112 76 112 68Z'],['','M165 172C173 171 179 186 182 201C186 214 187 223 182 224C174 214 166 196 163 182Z'],['Ombros',OMBRO],
+['Peito','M101 90C112 85 128 85 136 91C146 98 152 108 148 116C141 128 123 133 108 129C103 127 101 123 101 119Z'],
+['Bíceps','M151 121C160 122 166 133 168 145C170 157 168 166 162 168C154 160 148 143 148 130Z'],
+['Abdômen','M101 133Q110 130 116 134Q118 141 115 146Q108 149 101 146Z'],['Abdômen','M101 149Q110 147 116 150Q117 157 115 162Q108 165 101 162Z'],['Abdômen','M101 165Q109 163 115 166Q116 173 114 178Q108 180 101 178Z'],['Abdômen','M101 181Q109 180 114 182C113 196 108 208 101 213Z'],
+['Abdômen','M120 133C128 135 135 132 139 128C135 148 130 166 128 182C124 192 120 197 117 200C119 178 120 152 120 133Z'],
+['Quadríceps','M124 202C135 208 138 228 137 248C136 268 132 284 126 293C126 268 124 232 124 202Z'],['Quadríceps','M110 212C119 204 123 228 123 252C123 272 120 286 116 291C110 272 106 238 110 212Z'],['Quadríceps','M103 246C108 260 113 276 114 290C112 299 106 299 105 292C103 278 102 260 103 246Z'],
+['Panturrilha','M123 312C132 321 132 346 126 369C121 354 119 330 123 312Z'],['Panturrilha','M109 317C115 330 116 349 112 362C108 349 106 329 109 317Z']];
+const COSTAS=[['','M165 172C173 171 179 186 182 201C186 214 187 223 182 224C174 214 166 196 163 182Z'],['Ombros',OMBRO],
+['Costas','M101 64C110 68 111 76 133 83C122 92 111 108 101 138Z'],['Costas','M128 90C141 90 148 101 145 112C134 112 124 116 115 121C118 108 121 96 128 90Z'],['Costas','M142 116C139 134 132 154 122 170C114 176 108 172 102 180V144C112 128 126 118 142 116Z'],['Costas','M102 183C109 182 116 176 121 174L124 195C117 199 108 201 102 196Z'],
+['Tríceps','M151 122C162 120 169 135 169 151C169 161 167 168 162 169C159 163 157 155 154 151C150 143 148 132 151 122Z'],
+['Glúteos','M101 200C112 196 130 196 135 212C139 231 128 245 113 245C106 245 101 239 101 232Z'],
+['Posterior','M106 249C111 251 116 251 119 250C119 270 117 288 113 299C107 283 104 265 106 249Z'],['Posterior','M121 250C128 249 133 246 136 243C137 265 133 286 127 299C123 286 121 268 121 250Z'],
+['Panturrilha','M108 310C116 314 119 330 117 346C115 356 112 359 111 356C107 340 105 322 108 310Z'],['Panturrilha','M120 310C130 315 135 332 130 350C127 361 121 363 119 356C118 340 117 322 120 310Z']];
+function seriesDe(desde){
+  const tot={};
+  treinos().filter(t=>t.data>=desde&&t.ex).forEach(t=>t.ex.forEach(e=>{const m=musculoDe(e);if(m)tot[m]=(tot[m]||0)+valendo(e.series).length}));
+  return tot;
+}
+function mapaCorpo(){
+  const semana7=ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),alvo=semana7?10:40,tot=seriesDe(desde);
+  const cor=m=>tot[m]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[m]/alvo))}%,var(--card))`:'color-mix(in srgb,var(--txt) 15%,var(--card))';
+  const parte=([m,d])=>m?`<path class="musc${ui.musculo===m?' sel':''}" d="${d}" style="fill:${cor(m)}" data-a="musculo" data-v="${m}"><title>${m}: ${tot[m]||0} séries</title></path>`:`<path class="neutro" d="${d}"/>`;
+  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
+  const m=ui.musculo;
+  if(m){
+    const ex={};let ultimo='';
+    treinos().forEach(t=>(t.ex||[]).forEach(e=>{if(musculoDe(e)!==m)return;if(!ultimo)ultimo=t.data;if(t.data>=desde)ex[e.nome]=(ex[e.nome]||0)+valendo(e.series).length}));
+    det=`<div class="dica"><div class="row"><b class="grow">${m}</b><span>${tot[m]||0} de ${alvo} séries</span></div><div class="trilho"><i style="width:${Math.min(100,(tot[m]||0)/alvo*100)}%"></i></div>
+    ${Object.entries(ex).map(([n,q])=>`<div class="list"><span>${esc(n)}</span><span class="mut">${q} séries</span></div>`).join('')}
+    <div class="mut" style="margin-top:6px">${ultimo?'Último treino: '+br(ultimo):'Você ainda não treinou este músculo.'}</div></div>`;
+  }
+  return `<div class="card"><h2>Seu corpo</h2>${chips('mapaDias',[[7,'Esta semana'],[30,'30 dias']],ui.mapaDias)}<div class="corpos">${figura(FRENTE,'frente')}${figura(COSTAS,'costas')}</div>
+  <div class="escala">nada<i></i>${alvo} séries ou mais</div>${det}</div>`;
+}
+
+/* ---------- ações e movimento ---------- */
+Object.assign(ACOES,{
+  perPeso:v=>{ui.perPeso=+v},perKcal:v=>{ui.perKcal=+v},mapaDias:v=>{ui.mapaDias=+v},
+  musculo:v=>{ui.musculo=ui.musculo===v?'':v},
+  salvarPeso:()=>{const p=num($('#peso_h').value),d=hoje();if(p<20||p>400){$('#peso_msg').textContent='Digite o peso em quilos, como 82,4.';return false}put('corpo',d,{...S.corpo[d],id:d,peso:p});aviso('Peso salvo')},
+  irPara:v=>{S.tab=v;ui.form=null;ui.edit=null;local()}
+});
+const renderBase=render;
+let telaAnterior='';
+render=function(){
+  renderBase();
+  const m=$('#main'),tela=S.tab+ui.form+!!ui.edit+!!S.draft+ui.perPeso+ui.perKcal+ui.periodo;
+  const alvo=m.querySelector(':scope>.painel')||m;
+  alvo.classList.toggle('entra',tela!==telaAnterior);
+  telaAnterior=tela;
+};
 
 S.tab=S.draft?'treinar':'inicio';
 render();
