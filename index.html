@@ -255,6 +255,16 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .matriz rect.aqui{fill:color-mix(in srgb,var(--act) 22%,transparent);stroke:var(--act)}
 .matriz text{fill:var(--mut);font-size:11px}.matriz .alvo-p{fill:none;stroke:var(--sec);stroke-width:1.5}
 .datas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.datas .btn{flex:none}
+/* ---------- exportar ---------- */
+.dose .quantos{float:right;font-weight:400;font-size:13px;opacity:.75}
+.folha{background:#fff;color:#000;border-radius:8px;padding:16px;font-size:12px}
+.folha h1{color:#000;text-shadow:none;font-size:20px}.folha h2{margin:16px 0 6px;color:#000}
+@media screen and (max-width:700px){.folha thead{display:none}.folha table,.folha tbody,.folha tr,.folha td{display:block}.folha table{border:0}.folha tr{border:1px solid #bfbfbf;margin-bottom:8px}.folha td{display:flex;justify-content:space-between;gap:12px;text-align:right;overflow-wrap:anywhere;border-width:0 0 1px}.folha td::before{content:attr(data-col);color:#555;text-align:left}}
+.folha table{border-collapse:collapse;width:100%;border:1px solid #bfbfbf}
+.folha th,.folha td{border:1px dotted #bfbfbf;padding:3px 6px;text-align:left}
+.folha th{background:#f2f2f2}
+@media print{body,body:not(.entrada){background:#fff!important;zoom:1!important}.folha{padding:0}.folha th,.folha td{border:.5pt dotted #bfbfbf;font-size:9pt;padding:2pt 3pt}.folha table{border:.75pt solid #bfbfbf}
+body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.card::before,.card::after{display:none!important}}
 </style>
 </head>
 <body>
@@ -1821,7 +1831,7 @@ V.rel=()=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['bio','Composição'],['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',bio:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Treinos'],['peso','Peso'],['kcal','Calorias'],['evol','Cargas']],rel:'hist',peso:'hist',kcal:'hist',evol:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['bio','Composição'],['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',bio:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Treinos'],['peso','Peso'],['kcal','Calorias'],['evol','Cargas'],['exportar','Exportar']],rel:'hist',peso:'hist',kcal:'hist',evol:'hist',exportar:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
@@ -2544,7 +2554,7 @@ V.bio=()=>{
   ${imc&&x.gord?tipoCorpo(imc,x.gord,p.sexo):''}
   ${outros.length?`<div class="card"><h2>Outros indicadores</h2>${outros.map(y=>`<div class="list"><span>${y[0]}</span><b>${fmt(y[1])}${y[2]}</b></div>`).join('')}</div>`:''}
   ${l.length>1?[['Peso',y=>y.peso,'kg'],['Massa muscular',y=>r1v(kgDe(y,'musc')),'kg'],['Gordura corporal',y=>y.gord,'%']].map(([n,fn,un])=>{const d=l.filter(fn).map(y=>[y.id,fn(y)]).slice(-20);return d.length>1?`<div class="card"><h2>${n}</h2>${desenha(d,un,{titulo:n})}</div>`:''}).join(''):''}
-  ${perf}<div class="card">${novo}${bt('novaBio','Corrigir esta medição','wide',x.id)}<p class="mut" style="margin-top:8px">As faixas são referências gerais. Quem avalia o resultado é um médico ou nutricionista.</p></div>`;
+  ${perf}<div class="card">${bt('irPara','📤 Exportar relatórios','wide','exportar')}${novo}${bt('novaBio','Corrigir esta medição','wide',x.id)}<p class="mut" style="margin-top:8px">As faixas são referências gerais. Quem avalia o resultado é um médico ou nutricionista.</p></div>`;
 };
 Object.assign(ui,{bioVer:'',bioDia:''});
 Object.assign(ACOES,{
@@ -2559,6 +2569,96 @@ Object.assign(ACOES,{
     const h=num(perfil().altura)/100;if(h)o.imc=r1v(peso/(h*h));
     put('corpo',d,o);ui.bioVer=d;ui.form=null;aviso('Medição salva');
   }
+});
+
+/* ---------- exportar: PDF (imprimir) e planilha ---------- */
+const dataBR=d=>d.split('-').reverse().join('/');
+const d1=v=>v||v===0?Math.round(v*10)/10:'';
+/* cada relatório vira uma tabela: título, colunas e linhas; datas ficam como AAAA-MM-DD */
+const EXPORTA=[
+['composicao','Composição corporal',desde=>({col:['Data','Peso (kg)','IMC','Gordura (%)','Gordura (kg)','Músculo (kg)','Músculo esquelético (kg)','Água (kg)','Proteína (kg)','Sais minerais (kg)','Gordura visceral','Metabolismo basal (kcal)','Pontuação'],
+  lin:medicoes().filter(x=>x.id>=desde).map(x=>[x.id,x.peso,d1(x.imc),d1(x.gord),...['gkg','musc','msk','agua','prot','osso'].map(k=>d1(kgDe(x,k))||''),x.visc||'',x.tmb||'',x.score||''])})],
+['peso','Peso e medidas',desde=>({col:['Data','Peso (kg)','Peito (cm)','Cintura (cm)','Braço (cm)','Coxa (cm)'],
+  lin:Object.values(S.corpo).filter(x=>x.id>=desde&&['peso','peito','cintura','braco','coxa'].some(k=>x[k])).sort((a,b)=>a.id.localeCompare(b.id)).map(x=>[x.id,...['peso','peito','cintura','braco','coxa'].map(k=>x[k]||'')])})],
+['pressao','Pressão',desde=>({col:['Data','Hora','Máxima','Mínima','Pulso'],lin:medidas('pressao').filter(x=>x.data>=desde).map(x=>[x.data,x.hora,x.sis,x.dia,x.pulso||''])})],
+['glicose','Glicose',desde=>({col:['Data','Hora','Glicose (mg/dL)','Momento'],lin:medidas('glic').filter(x=>x.data>=desde).map(x=>[x.data,x.hora,x.valor,x.momento||''])})],
+['remedios','Remédios',desde=>({col:['Remédio','Dose','Composição','Horários','Doses tomadas no período'],
+  lin:remedios().map(r=>[r.nome,r.dose||'',r.comp||'',(r.horarios||[]).join(', '),Object.entries(r.tomadas||{}).filter(([d])=>d>=desde).reduce((a,[,l])=>a+l.length,0)])})],
+['exames','Exames de sangue',desde=>({col:['Data','Laboratório','Exame','Resultado','Unidade'],
+  lin:exames().filter(x=>x.data>=desde).flatMap(x=>marcadores().filter(([k])=>x.vals?.[k]!==undefined&&x.vals[k]!=='').map(([k,nome,un])=>[x.data,x.lab||'',nome,x.vals[k],un||'']))})],
+['treinos','Treinos',desde=>({col:['Data','Treino','Exercício','Série','Carga (kg)','Repetições','Distância (km)','Minutos'],
+  lin:treinos().filter(t=>t.data>=desde).reverse().flatMap(t=>t.ex?t.ex.flatMap(e=>e.series.map((s,i)=>[t.data,t.nome,e.nome,i+1,num(s.kg),num(s.reps),'',t.dur||''])):[[t.data,t.nome,'','','','',t.km||'',t.seg?Math.round(t.seg/60):'']])})],
+['comida','Alimentação',desde=>({col:['Data','Refeição','Alimento','Porções','Calorias','Proteína (g)','Carboidrato (g)','Gordura (g)'],
+  lin:comidas().filter(x=>!x.agua&&x.data>=desde).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id)).map(x=>[x.data,REFEICOES.find(r=>r[0]===x.ref)?.[1]||'',x.nome,x.qtd,x.kcal,d1(x.p),d1(x.c),d1(x.g)])})]];
+const semVazias=({col,lin})=>{const usa=col.map((_,j)=>lin.some(l=>(l[j]??'')!==''));return {col:col.filter((_,j)=>usa[j]),lin:lin.map(l=>l.filter((_,j)=>usa[j]))}};
+const expDesde=()=>ui.expPer?somaDias(hoje(),1-ui.expPer):'0000';
+const expMarcados=()=>EXPORTA.map(([k,titulo,f])=>({k,titulo,...semVazias(f(expDesde()))})).filter(t=>t.lin.length&&!ui.expFora.includes(t.k));
+const celula=v=>/^\d{4}-\d\d-\d\d$/.test(v)?dataBR(v):typeof v==='number'?fmt(v):v;
+
+/* planilha .xlsx feita aqui mesmo: um zip sem compressão com os XML do Excel */
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function zip(arquivos){
+  const enc=new TextEncoder(),partes=[],indice=[];let pos=0;
+  const le=(n,t)=>Array.from({length:t},(_,i)=>(n>>>(8*i))&255);
+  for(const [nome,texto] of arquivos){
+    const n=enc.encode(nome),d=enc.encode(texto);let c=~0;for(const b of d)c=CRC[(c^b)&255]^(c>>>8);c=~c>>>0;
+    const meio=[...le(20,2),...le(0x800,2),...le(0,2),...le(0,2),...le(33,2),...le(c,4),...le(d.length,4),...le(d.length,4),...le(n.length,2),...le(0,2)];
+    partes.push(new Uint8Array([...le(0x04034b50,4),...meio]),n,d);
+    indice.push(new Uint8Array([...le(0x02014b50,4),...le(20,2),...meio,...le(0,2),...le(0,2),...le(0,2),...le(0,4),...le(pos,4)]),n);
+    pos+=30+n.length+d.length;
+  }
+  const tam=indice.reduce((a,x)=>a+x.length,0);
+  return new Blob([...partes,...indice,new Uint8Array([...le(0x06054b50,4),0,0,0,0,...le(arquivos.length,2),...le(arquivos.length,2),...le(tam,4),...le(pos,4),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xml=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const letra=i=>i<26?String.fromCharCode(65+i):letra(Math.floor(i/26)-1)+letra(i%26);
+function planilha(tabelas){
+  /* bordas: por fora linha fina, por dentro pontilhado mais fino ("hair"), em cinza claro */
+  const lado=(n,fora)=>`<${n} style="${fora?'thin':'hair'}"><color rgb="FFBFBFBF"/></${n}>`;
+  const bordas=['<border><left/><right/><top/><bottom/><diagonal/></border>',...Array.from({length:16},(_,i)=>`<border>${lado('left',i&1)}${lado('right',i&2)}${lado('top',i&4)}${lado('bottom',i&8)}<diagonal/></border>`)];
+  /* estilos: 0 normal, 1 título; depois 16 posições para cabeçalho, texto e data */
+  const xf=(fonte,borda,formato=0,fundo=0)=>`<xf numFmtId="${formato}" fontId="${fonte}" fillId="${fundo}" borderId="${borda}" xfId="0" applyBorder="1" applyNumberFormat="1" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>`;
+  const xfs=[xf(0,0),xf(2,0)];
+  for(const [fonte,formato,fundo] of [[1,0,2],[0,0,0],[0,14,0]])for(let i=0;i<16;i++)xfs.push(xf(fonte,i+1,formato,fundo));
+  const estilos=`<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills><borders count="${bordas.length}">${bordas.join('')}</borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs></styleSheet>`;
+  const nomes=tabelas.map(t=>t.titulo.replace(/[\\\/?*\[\]:]/g,'').slice(0,31));
+  const folhas=tabelas.map(t=>{
+    const linhas=[t.col,...t.lin],nl=linhas.length,nc=t.col.length;
+    const larg=t.col.map((c,j)=>Math.min(60,Math.max(11,...linhas.map(l=>String(celula(l[j]??'')).length+3))));
+    const corpo=linhas.map((l,i)=>`<row r="${i+3}">${t.col.map((_,j)=>{
+      const v=l[j]??'',pos=(j===0?1:0)+(j===nc-1?2:0)+(i===0?4:0)+(i===nl-1?8:0),ref=letra(j)+(i+3);
+      const data=i&&/^\d{4}-\d\d-\d\d$/.test(v),s=2+(i===0?0:data?32:16)+pos;
+      if(data)return `<c r="${ref}" s="${s}"><v>${Math.round(Date.parse(v+'T00:00:00Z')/864e5)+25569}</v></c>`;
+      if(i&&typeof v==='number')return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+      return `<c r="${ref}" s="${s}" t="inlineStr"><is><t>${xml(v)}</t></is></c>`}).join('')}</row>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${larg.map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1" ht="21" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>${xml(t.titulo)}</t></is></c></row>${corpo}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape"/></worksheet>`;
+  });
+  const O='http://schemas.openxmlformats.org/',R=O+'officeDocument/2006/relationships',C='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  return zip([
+    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="${O}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${C}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${C}styles+xml"/>${folhas.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${C}worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="${O}package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="${O}spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${nomes.map((n,i)=>`<sheet name="${xml(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="${O}package/2006/relationships">${folhas.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${folhas.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',estilos],
+    ...folhas.map((f,i)=>[`xl/worksheets/sheet${i+1}.xml`,f])]);
+}
+
+Object.assign(ui,{expPer:90,expFora:[]});
+V.exportar=()=>{
+  if(ui.form==='papel')return `<div class="nao-imprime">${bt('imprimir','Imprimir ou salvar em PDF','ac wide')}${bt('voltar','Voltar','wide')}</div>
+    <div class="folha"><h1>Meu Treino</h1><p>${ui.expPer?'De '+dataBR(expDesde())+' a ':'Tudo até '}${dataBR(hoje())}</p>${expMarcados().map(t=>`<h2>${t.titulo}</h2><div class="rola"><table><thead><tr>${t.col.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${t.lin.map(l=>`<tr>${l.map((v,j)=>`<td data-col="${t.col[j]}">${esc(celula(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}</div>`;
+  const todos=EXPORTA.map(([k,titulo,f])=>({k,titulo,n:f(expDesde()).lin.length})),algum=expMarcados().length;
+  return `<div class="card"><h2>O que exportar</h2>${chips('expPer',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.expPer)}
+    ${todos.map(t=>{const on=t.n&&!ui.expFora.includes(t.k);return `<button class="dose${on?' done':''}" data-a="expItem" data-v="${t.k}" aria-pressed="${!!on}" ${t.n?'':'disabled style="opacity:.45"'}>${on?'✓ ':''}${t.titulo}<span class="quantos">${t.n?t.n+(t.n===1?' registro':' registros'):'nada no período'}</span></button>`}).join('')}</div>
+  <div class="card"><h2>Como</h2>${algum?bt('expPdf','📋 PDF, para imprimir ou mandar','ac wide')+bt('expXlsx','💾 Baixar planilha do Excel','wide')+(navigator.canShare?bt('expEnviar','📤 Enviar a planilha','wide'):''):'<p class="mut">Marque pelo menos um item com registros.</p>'}<p class="mut" id="exp_msg"></p></div>`;
+};
+const arquivoXlsx=()=>new File([planilha(expMarcados())],'meu-treino-'+hoje()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+Object.assign(ACOES,{
+  expPer:v=>{ui.expPer=+v},
+  expItem:v=>{ui.expFora=ui.expFora.includes(v)?ui.expFora.filter(x=>x!==v):[...ui.expFora,v]},
+  expPdf:()=>{ui.form='papel';$('#main').scrollTop=0},
+  expXlsx:()=>{const f=arquivoXlsx(),l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);$('#exp_msg').textContent='Planilha baixada.';return false},
+  expEnviar:()=>{const f=arquivoXlsx();if(!navigator.canShare({files:[f]})){$('#exp_msg').textContent='Este aparelho não envia planilha por aqui. Baixe e anexe.';return false}navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')$('#exp_msg').textContent='Não consegui enviar. Baixe e anexe.'});return false}
 });
 
 S.tab=S.draft?'treinar':'inicio';
