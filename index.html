@@ -168,6 +168,8 @@ body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srg
 .corpos small{color:var(--mut);font-size:12px}
 .pele{fill:color-mix(in srgb,var(--txt) 9%,var(--card));stroke:color-mix(in srgb,var(--txt) 22%,transparent);stroke-width:1}
 .neutro{fill:color-mix(in srgb,var(--txt) 15%,var(--card))}
+.liso .pele{stroke-width:1}
+.dobra{fill:none;stroke:color-mix(in srgb,var(--sec) 65%,transparent);stroke-width:1.2;pointer-events:none}
 .musc{cursor:pointer;stroke:var(--card);stroke-width:1.4;transition:fill .5s,filter .15s}
 .musc:hover{filter:brightness(1.35)}
 .musc.sel{stroke:var(--txt);stroke-width:2}
@@ -2531,7 +2533,7 @@ function tipoFigura(){
 }
 /* largura em cada altura: [y, ombros..pés] */
 const ALTURAS=[64,95,140,170,208,270,330,415];
-const LARGURA={medio:[1,1,1,1,1,1,1,1],acima:[1.06,1.07,1.17,1.3,1.18,1.16,1.1,1.02],leve:[1.02,1.03,1.08,1.15,1.09,1.08,1.05,1.01],magro:[.95,.92,.9,.9,.92,.9,.92,.97],forte:[1.1,1.12,1.04,.95,1,1.07,1.05,1]};
+const LARGURA={medio:[1,1,1,1,1,1,1,1],acima:[1.05,1.06,1.36,1.72,1.46,1.34,1.22,1.08],leve:[1.02,1.02,1.14,1.32,1.19,1.14,1.09,1.02],magro:[.92,.89,.86,.83,.87,.84,.86,.95],forte:[1.1,1.12,1.04,.95,1,1.07,1.05,1]};
 const MULHER=[.92,.89,.9,.86,1.15,1.08,.97,.92];
 function larguraEm(t,y){
   const l=LARGURA[t.estado].map((v,i)=>v*(t.f?MULHER[i]:1));
@@ -2543,7 +2545,7 @@ function molda(d,t){
   if(!t)return d;
   let x=0,y=0;
   /* o tronco alarga ou estreita; o braço só acompanha o ombro, sem entortar no quadril */
-  const braco=(larguraEm(t,95)-1)*42,nx=(a,b)=>{const dx=a-100;return +(Math.abs(dx)>42&&b<290?a+Math.sign(dx)*braco:100+dx*larguraEm(t,b)).toFixed(1)};
+  const braco=(larguraEm(t,95)-1)*42+(t.estado==='acima'?11:t.estado==='leve'?3:0),nx=(a,b)=>{const dx=a-100;return +(Math.abs(dx)>42&&b<290?a+Math.sign(dx)*braco:100+dx*larguraEm(t,b)).toFixed(1)};
   return d.match(/[MLCQHVZ][^MLCQHVZ]*/g).map(c=>{
     const k=c[0],v=(c.slice(1).match(/-?[\d.]+/g)||[]).map(Number);
     if(k==='Z')return 'Z';
@@ -2559,8 +2561,9 @@ function mapaCorpo(){
   const cheio=n=>musMeta(n)*vezes;
   const cor=n=>tot[n]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[n]/cheio(n)))}%,var(--card))`:'color-mix(in srgb,var(--sec) 14%,var(--card))';
   const tipo=tipoFigura();
-  const parte=([p,d0])=>{const d=molda(d0,tipo);if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
-  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><g transform="matrix(.8 0 0 1 20 0)"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></g></svg><small>${nome}</small></div>`;
+  const gordo=tipo?.estado==='acima',magroPorBaixo=gordo||tipo?.estado==='leve'?{...tipo,estado:'medio'}:tipo;
+  const parte=([p,d0])=>{const d=molda(d0,magroPorBaixo);if(!p)return gordo?'':`<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${gordo&&!tot[n]&&ui.musculo!==n?'transparent;stroke:transparent':cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
+  const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="${gordo?'-14 0 228 420':'0 0 200 420'}" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
   if(m){
