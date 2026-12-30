@@ -42,6 +42,8 @@ label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
 .set{display:grid;grid-template-columns:22px 1fr 1fr 44px;gap:7px;align-items:center;margin-bottom:6px}
 .set span{color:var(--mut);text-align:center}
 .set input{text-align:center;padding:8px 4px}
+.set small{grid-column:2/4;text-align:center;color:var(--mut);font-size:12px;margin-top:-3px}
+.dica{border:1px solid var(--act);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .chk{height:40px;border-radius:9px;border:2px solid var(--line);background:none;color:transparent;font-size:19px}
 .done .chk{background:var(--ac);border-color:var(--ac);color:var(--acx)}
 .list{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
@@ -208,6 +210,7 @@ const apagar=(a,v,txt='Apagar')=>bt(a,ui.apagar===a+v?'Toque de novo':txt,'sm da
 const campo=(id,rot,val='',mode='decimal')=>`<div><label for="${id}">${rot}</label><input id="${id}" inputmode="${mode}" value="${esc(val)}" autocomplete="off"></div>`;
 
 V.treinar=()=>{
+  if(ui.form==='resumo'&&ui.fim)return telaResumo();
   if(ui.form==='fala')return telaFala();
   if(S.draft)return telaTreino();
   if(ui.form==='cardio')return formCardio();
@@ -223,19 +226,52 @@ V.treinar=()=>{
   ${bt('cardio','Registrar atividade','wide')}`;
 };
 
+/* carga a sugerir: só quando, da última vez, todas as séries chegaram às repetições do plano */
+function subida(e){
+  const u=ultimaVez(e.nome),alvo=Math.max(0,...(/s|min/i.test(e.alvo||'')?[]:String(e.alvo||'').match(/\d+/g)||[]).map(Number));
+  if(!u||!alvo||!u.every(x=>x.reps>=alvo))return null;
+  const kg=Math.max(...u.map(x=>num(x.kg)));if(!kg)return null;
+  const inc=kg<10?1:2.5;
+  if(e.series.every(x=>x.ok)||e.series.some(x=>num(x.kg)>kg))return null;
+  return {u,inc,novo:kg+inc};
+}
+/* exercício do treino em andamento, já preenchido com a última vez */
+function exDraft(e){
+  const u=ultimaVez(e.nome);
+  return {nome:e.nome,desc:e.desc,alvo:String(e.reps??''),series:Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:x?x.reps:e.reps,ok:false}})};
+}
+function cartaoExercicio(){
+  const i=ui.troca,velho=S.draft.ex[i],usados=new Set(S.draft.ex.map(e=>e.nome.trim().toLowerCase()));
+  const livres=LISTA.filter(x=>!usados.has(x[1].toLowerCase()));
+  const m=velho?musculoDe(velho):'',parecidos=m?livres.filter(x=>musculoDe({nome:x[1]})===m&&(!equip().itens.length||serve(x[2]))).slice(0,5):[];
+  return `<div class="card" id="c_ex"><h2>${velho?'Trocar '+esc(velho.nome):'Incluir exercício'}</h2>
+  ${parecidos.length?`<div class="mut">Mesmo músculo (${m})</div>${parecidos.map(x=>bt('poeEx',esc(x[1]),'wide',x[1])).join('')}`:''}
+  <div style="margin-top:8px"><label for="ex_lista">${parecidos.length?'Ou outro da lista':'Escolha na lista'}</label><select id="ex_lista"><option value="">Escolher…</option>${MUSCULOS.map(g=>{const l=livres.filter(x=>musculoDe({nome:x[1]})===g);return l.length?`<optgroup label="${g}">${l.map(x=>`<option>${esc(x[1])}</option>`).join('')}</optgroup>`:''}).join('')}</select></div>
+  <div style="margin-top:8px"><label for="ex_nome">Ou escreva o nome</label><input id="ex_nome" autocomplete="off"></div>
+  <p class="mut" id="ex_erro" style="color:var(--err)"></p>${bt('poeEx',velho?'Trocar':'Incluir','ac wide','')}${bt('fechaEx','Cancelar','wide')}</div>`;
+}
 function telaTreino(){
   const d=S.draft;
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(d.nome)}</h2><span class="mut">${br(d.data)}</span></div>
-  ${d.ex.map((e,i)=>`<div class="card"><h2>${esc(e.nome)}</h2>
+  ${d.ex.map((e,i)=>{if(ui.troca===i)return cartaoExercicio();const u=ultimaVez(e.nome),sb=subida(e);return `<div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
+    ${sb?`<div class="dica">💪 Você fechou as repetições da última vez. Que tal ${fmt(sb.novo)} kg?${bt('subirCarga','Usar mais '+fmt(sb.inc)+' kg','ac wide',i)}</div>`:''}
     <div class="set"><span></span><span>kg</span><span>reps</span><span></span></div>
     ${e.series.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span>${j+1}</span>
       <input inputmode="decimal" data-d="${i},${j},kg" value="${esc(s.kg)}" aria-label="carga">
       <input inputmode="numeric" data-d="${i},${j},reps" value="${esc(s.reps)}" aria-label="repetições">
-      <button class="chk" data-a="ok" data-v="${i},${j}" aria-label="feita">✓</button></div>`).join('')}
-    <div class="row">${bt('mais','+ série','sm',i)}${e.series.length>1?bt('menos','− série','sm',i):''}<span class="mut grow" style="text-align:right">descanso ${e.desc}s</span></div></div>`).join('')}
+      <button class="chk" data-a="ok" data-v="${i},${j}" aria-label="feita">✓</button>${u?.[j]?`<small>última: ${fmt(u[j].kg)} kg × ${esc(u[j].reps)}</small>`:''}</div>`).join('')}
+    <div class="row">${bt('mais','+ série','sm',i)}${e.series.length>1?bt('menos','− série','sm',i):''}<span class="mut grow" style="text-align:right">descanso ${e.desc}s</span></div></div>`}).join('')}
+  ${ui.troca===d.ex.length?cartaoExercicio():bt('trocaEx','+ Incluir exercício','wide',d.ex.length)}
   ${bt('falar','🎤 Falar o que fiz','wide')}
   ${bt('fim','Terminar treino','ac wide')}
   <div style="text-align:center;margin-top:8px">${apagar('descartar','','Descartar treino')}</div>`;
+}
+function telaResumo(){
+  const r=ui.fim,quadro=(v,rot)=>`<div class="card" style="margin:0"><div class="big">${v}</div><div class="mut">${rot}</div></div>`;
+  return `<h2 style="margin:4px 2px 10px">Treino concluído 🎉</h2><div class="mut" style="margin:0 2px 10px">${esc(r.nome)}</div>
+  <div class="grid2" style="margin-bottom:10px">${quadro(r.dur?r.dur+' min':'—','duração')}${quadro(fmt(Math.round(r.vol))+' kg','carga total')}${quadro(r.exs,r.exs===1?'exercício':'exercícios')}${quadro(r.series,r.series===1?'série':'séries')}</div>
+  <div class="card"><h2>🏆 Recordes de hoje</h2>${r.recordes.map(x=>`<div class="list"><span>${esc(x[0])}</span><b>${fmt(x[1])} kg <span class="mut">antes ${fmt(x[2])}</span></b></div>`).join('')||'<div class="mut">Nenhum recorde desta vez. Continue firme!</div>'}</div>
+  ${bt('aba','Ver no histórico','ac wide','hist')}${bt('voltar','Fechar','wide')}`;
 }
 
 function formCardio(){
@@ -288,7 +324,7 @@ function sequencia(){
 }
 const pace=t=>{if(!t.km||!t.seg)return '';const p=Math.round(t.seg/t.km);return Math.floor(p/60)+':'+String(p%60).padStart(2,'0')+' /km'};
 function resumo(t){
-  if(t.ex){const s=t.ex.flatMap(e=>e.series);return `${t.ex.length} exerc. · ${s.length} séries · ${fmt(s.reduce((a,x)=>a+num(x.kg)*num(x.reps),0))} kg no total`}
+  if(t.ex){const s=t.ex.flatMap(e=>e.series);return `${t.ex.length} exerc. · ${s.length} séries · ${fmt(s.reduce((a,x)=>a+num(x.kg)*num(x.reps),0))} kg no total${t.dur?' · '+t.dur+' min':''}`}
   return [t.km?fmt(t.km)+' km':'',t.seg?Math.floor(t.seg/60)+' min':'',pace(t),t.obs].filter(Boolean).map(esc).join(' · ');
 }
 
@@ -1129,7 +1165,7 @@ const ACOES={
   denovo:v=>{
     if(S.draft){aviso('Termine o treino em andamento primeiro.');return}
     const t=S.treinos[v];
-    S.draft={id:uid(),ficha:t.ficha||'',nome:t.nome,data:hoje(),ex:t.ex.map(e=>({nome:e.nome,desc:60,series:e.series.map(s=>({kg:fmt(s.kg),reps:s.reps,ok:false}))}))};
+    ui.troca=null;S.draft={id:uid(),ini:Date.now(),ficha:t.ficha||'',nome:t.nome,data:hoje(),ex:t.ex.map(e=>({nome:e.nome,desc:60,series:e.series.map(s=>({kg:fmt(s.kg),reps:s.reps,ok:false}))}))};
     S.tab='treinar';local();
   },
   periodo:v=>ui.periodo=+v,
@@ -1249,21 +1285,35 @@ const A={
   apagaFicha:v=>{put('fichas',v,null);ui.edit=null},
   comecar:v=>{
     const f=S.fichas[v];
-    S.draft={id:uid(),ficha:f.id,nome:f.nome,data:hoje(),ex:f.ex.map(e=>{
-      const u=ultimaVez(e.nome);
-      return {nome:e.nome,desc:e.desc,series:Array.from({length:e.series},(_,j)=>{const s=u&&(u[j]||u.at(-1));return {kg:s?fmt(s.kg):e.kg?fmt(e.kg):'',reps:s?s.reps:e.reps,ok:false}})};
-    })};local();
+    ui.troca=null;S.draft={id:uid(),ini:Date.now(),ficha:f.id,nome:f.nome,data:hoje(),ex:f.ex.map(exDraft)};local();
   },
   ok:v=>{const [i,j]=v.split(',').map(Number),e=S.draft.ex[i],s=e.series[j];s.ok=!s.ok;local();if(s.ok)descanso(e.desc)},
   mais:v=>{const e=S.draft.ex[v];e.series.push({...e.series.at(-1),ok:false});local()},
   menos:v=>{S.draft.ex[v].series.pop();local()},
+  trocaEx:v=>{ui.troca=+v;setTimeout(()=>$('#c_ex')?.scrollIntoView({block:'nearest'}))},
+  fechaEx:()=>{ui.troca=null},
+  poeEx:v=>{
+    const nome=v||$('#ex_nome').value.trim()||$('#ex_lista').value;
+    if(!nome){$('#ex_erro').textContent='Escolha ou escreva um exercício.';return false}
+    const i=ui.troca,velho=S.draft.ex[i],novo=exDraft({nome,series:velho?velho.series.length:3,reps:velho?.alvo||(nome==='Prancha'?'30s':'12'),desc:velho?velho.desc:60,kg:0});
+    const feitas=velho?velho.series.filter(x=>x.ok):[];
+    if(!velho)S.draft.ex.push(novo);
+    else if(feitas.length){velho.series=feitas;S.draft.ex.splice(i+1,0,novo)}  /* o que já foi feito não se perde */
+    else S.draft.ex[i]=novo;
+    ui.troca=null;local();
+  },
+  subirCarga:v=>{const e=S.draft.ex[v],sb=subida(e);if(sb)e.series.forEach((x,j)=>{if(!x.ok)x.kg=fmt(num((sb.u[j]||sb.u.at(-1)).kg)+sb.inc)});local()},
   fim:()=>{
     const d=S.draft,ex=d.ex.map(e=>({nome:e.nome,series:e.series.filter(s=>s.ok).map(s=>({kg:num(s.kg),reps:num(s.reps)}))})).filter(e=>e.series.length);
     if(!ex.length){ui.apagar='';status('marque ao menos uma série ✓');return false}
-    put('treinos',d.id,{id:d.id,ficha:d.ficha,nome:d.nome,data:d.data,ex});
-    S.draft=null;local();parar();S.tab='hist';ui.mes=new Date();
+    const passou=d.ini&&d.data===hoje()?Math.max(1,Math.round((Date.now()-d.ini)/60000)):0,dur=passou<360?passou:0;
+    const maior=l=>Math.max(...l.map(x=>num(x.kg))),antes=n=>Math.max(0,...treinos().flatMap(t=>t.ex||[]).filter(x=>x.nome.trim().toLowerCase()===n.trim().toLowerCase()).map(x=>maior(x.series)));
+    const todas=ex.flatMap(e=>e.series);
+    ui.fim={nome:d.nome,dur,exs:ex.length,series:todas.length,vol:todas.reduce((a,x)=>a+x.kg*x.reps,0),recordes:ex.map(e=>[e.nome,maior(e.series),antes(e.nome)]).filter(x=>x[2]&&x[1]>x[2])};
+    put('treinos',d.id,{id:d.id,ficha:d.ficha,nome:d.nome,data:d.data,ex,...(dur?{dur}:{})});
+    S.draft=null;ui.troca=null;ui.form='resumo';ui.mes=new Date();local();parar();$('#main').scrollTop=0;
   },
-  descartar:()=>{S.draft=null;local();parar()},
+  descartar:()=>{S.draft=null;ui.troca=null;local();parar()},
   salvarCardio:()=>{
     const t={id:uid(),nome:$('#c_tipo').value,data:$('#c_data').value||hoje(),km:num($('#c_km').value),seg:Math.round(num($('#c_min').value)*60+num($('#c_seg').value)),obs:$('#c_obs').value.trim()};
     if(!t.km&&!t.seg){$('#c_erro').textContent='Informe a distância ou o tempo.';return false}
