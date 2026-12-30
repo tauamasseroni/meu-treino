@@ -80,7 +80,7 @@ h1{color:var(--act);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;mi
 .cores button{height:44px;border-radius:10px;border:2px solid var(--line)}
 .cores button.on{border-color:var(--txt);border-width:3px}
 input[type=color]{height:46px;padding:4px}
-.marca{width:34px;height:34px;border-radius:50%;background:#fff;margin-right:8px;flex:none}
+.marca{width:42px;margin-right:8px;flex:none}
 #fundo{position:fixed;inset:0;z-index:-1;background:#000}
 #fundo video{width:100%;height:100%;object-fit:cover}
 #fundo::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.66)}
@@ -88,13 +88,13 @@ body.entrada{--txt:#f4f6f8;--mut:#b9c3cc;--line:#ffffff33;--bg:#000000b3;--card:
 body.entrada header .marca,body.entrada header h1{visibility:hidden}
 body.entrada .card{backdrop-filter:blur(6px)}
 body.entrada .btn:not(.ac){background:#ffffff26;color:#fff}
-.logo-grande{display:block;width:132px;height:132px;border-radius:50%;background:#fff;margin:4px auto 14px;box-shadow:0 6px 26px #0009}
+.logo-grande{display:block;width:min(200px,56%);margin:0 auto 16px;filter:drop-shadow(0 4px 14px #000a)}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="fundo" hidden><video muted loop playsinline preload="none" poster="fundo.jpg" data-src="fundo.mp4"></video></div>
-  <header><img class="marca" src="logo.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
+  <header><img class="marca" src="logo-clara.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
   <main id="main"></main>
   <div id="timer"><b id="tt">0:00</b><button data-a="tmais">+15s</button><button data-a="tfim">Pular</button></div>
   <nav id="nav"></nav>
@@ -768,7 +768,7 @@ function fundo(){
 }
 function telaLogin(){
   const novo=ui.novo;
-  return `<img class="logo-grande" src="logo.png" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
+  return `<img class="logo-grande" src="logo-clara.png" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
   <form id="login"><label for="l_email">E-mail</label><input id="l_email" type="email" autocomplete="username" value="${esc(ui.email)}">
   <label for="l_senha" style="margin-top:8px">${novo?'Crie uma senha (6 caracteres ou mais)':'Senha'}</label><input id="l_senha" type="password" autocomplete="${novo?'new-password':'current-password'}">
   ${novo?'<label for="l_senha2" style="margin-top:8px">Repita a senha</label><input id="l_senha2" type="password" autocomplete="new-password">':''}
@@ -1144,6 +1144,7 @@ function aplicarTema(){
   const st=document.documentElement.style;
   Object.entries({...v,ac:p,acx:sobre(p),act,sec:s,secx:sobre(s)}).forEach(([k,c])=>st.setProperty('--'+k,c));
   st.colorScheme=claro?'light':'dark';
+  const mc=document.querySelector('.marca');if(mc)mc.src=claro?'logo-escura.png':'logo-clara.png';
   $('#titulo').textContent=t.nome||'Meu Treino';
   document.querySelector('meta[name="theme-color"]').content=v.bg;
   try{localStorage.setItem(TEMA_KEY,JSON.stringify(t))}catch(e){}
