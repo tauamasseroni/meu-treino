@@ -265,6 +265,7 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .folha th{background:#f2f2f2}
 @media print{body,body:not(.entrada){background:#fff!important;zoom:1!important}.folha{padding:0}.folha th,.folha td{border:.5pt dotted #bfbfbf;font-size:9pt;padding:2pt 3pt}.folha table{border:.75pt solid #bfbfbf}
 body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.card::before,.card::after{display:none!important}}
+.item-com{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.item-com span{display:block}
 </style>
 </head>
 <body>
@@ -712,21 +713,7 @@ V.fichas=()=>{
   if(ui.form==='quest')return telaQuest();
   if(ui.form==='equip')return telaEquip();
   if(ui.form==='sugerir')return telaSugerir();
-  if(ui.edit){
-    const f=ui.edit;
-    return `<div class="card"><label for="f_nome">Nome da ficha</label><input id="f_nome" data-f="nome" value="${esc(f.nome)}" placeholder="Treino A - Peito e tríceps"></div>
-    ${f.ex.map((e,i)=>`<div class="card"><label>Exercício ${i+1}</label><input data-f="${i},nome" value="${esc(e.nome)}" placeholder="Supino reto">
-      <div style="margin-top:8px"><label>Músculo</label><select data-f="${i},m"><option value="">Automático${musculoDe({nome:e.nome})?' ('+musculoDe({nome:e.nome})+')':''}</option>${MUSCULOS.map(m=>`<option ${m===e.m?'selected':''}>${m}</option>`).join('')}</select></div>
-      <div class="grid3" style="margin-top:8px">
-      <div><label>Séries</label><input inputmode="numeric" data-f="${i},series" value="${esc(e.series)}"></div>
-      <div><label>Reps</label><input inputmode="numeric" data-f="${i},reps" value="${esc(e.reps)}"></div>
-      <div><label>Descanso (s)</label><input inputmode="numeric" data-f="${i},desc" value="${esc(e.desc)}"></div></div>
-      <div class="row" style="margin-top:8px">${i?bt('sobe','↑ Subir','sm',i):''}<span class="grow"></span>${apagar('tiraEx',i,'Remover')}</div></div>`).join('')}
-    ${bt('maisEx','+ Exercício','wide')}
-    <p class="mut" id="f_erro" style="color:var(--err)"></p>
-    ${bt('salvarFicha','Salvar ficha','ac wide')}${bt('voltar','Cancelar','wide')}
-    ${S.fichas[f.id]?`<div style="text-align:center;margin-top:8px">${apagar('apagaFicha',f.id,'Apagar ficha')}</div>`:''}`;
-  }
+  if(ui.edit)return telaFicha();
   const fs=fichas();
   return `${bt('prontos','📋 Montar meu treino','wide')}<div class="grid2" style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos')}${bt('sugerir','✨ Sugerir treino')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
@@ -1696,6 +1683,15 @@ function previaComida(){
     +(perdidos.length?`<p class="mut" style="margin-top:6px">Não reconheci: ${esc(perdidos.join(', '))}</p>`:'')
     +(achados.length?bt('lerComida','✓ Está certo, adicionar','ac wide'):'');
 }
+/* o que já foi lançado: tocar para corrigir a quantidade, a refeição ou os números */
+function linhaComida(x){
+  const linha=`<div class="list"><button class="item-com" data-a="comAbre" data-v="${x.id}" aria-expanded="${ui.com?.id===x.id}">${esc(x.nome)}<span class="mut">${fmt(x.qtd)}× · ${x.kcal} kcal · ${fmt(x.p)} g prot.</span></button>${bt('comAbre','✎','sm',x.id)}${bt('del','✕','sm danger','comida/'+x.id)}</div>`;
+  if(ui.com?.id!==x.id)return linha;
+  return linha+`<div class="dica"><div class="row" style="justify-content:center">${bt('comQtd','−','',-0.5)}<span class="big">${fmt(x.qtd)}×</span>${bt('comQtd','+','',0.5)}</div>
+    <div class="chips" style="flex-wrap:wrap;margin:8px 0">${REFEICOES.map(([k,r])=>bt('comRef',r,'sm'+(x.ref===k?' ac':''),k)).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${campo('ed_kcal','Calorias',x.kcal,'numeric')}${campo('ed_p','Proteína (g)',x.p,'decimal')}</div>
+    <div style="margin-top:8px">${bt('comSalva','Salvar','ac wide')}</div></div>`;
+}
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas por dia</h2>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
@@ -1708,7 +1704,7 @@ V.comida=()=>{
   <div class="card">${barra('Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
   ${REFEICOES.map(([k,r])=>{const l=itens.filter(x=>x.ref===k),ontem=doDia(somaDias(d,-1)).filter(x=>x.ref===k);
     return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${r}</h2><span class="mut">${l.length?Math.round(totais(l).kcal)+' kcal':''}</span>${bt('novaComida','+','ac sm',k)}</div>
-    ${l.map(x=>`<div class="list"><div>${esc(x.nome)}<div class="mut">${fmt(x.qtd)}× · ${x.kcal} kcal · ${fmt(x.p)} g prot.</div></div>${bt('del','✕','sm danger','comida/'+x.id)}</div>`).join('')}
+    ${l.map(linhaComida).join('')}
     ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}${l.length>1?(ui.salvando===k?`<div style="margin-top:8px">${campo('cb_nome','Nome da refeição',r+' de sempre','text')}${bt('salvarCombo','Salvar','ac wide',k)}</div>`:bt('pedeCombo','💾 Salvar como minha refeição','sm wide',k)):''}</div>`}).join('')}`;
 };
 
@@ -2733,6 +2729,75 @@ Object.assign(ACOES,{
     put('cfg','cfg',{...S.cfg.cfg,meta:r.dias,quest:r,equip:{...equip(),itens:r.onde==='nada'?[]:r.itens,objetivo:r.objetivo,tempo:String(r.tempo),obs:r.obs}});
     S.tab='treinar';ui.form=null;ui.q=null;local();aviso('Plano salvo');
   }
+});
+
+/* ---------- ficha manual, como a de papel da academia: marcar e preencher ---------- */
+const meusEx=()=>S.cfg.cfg?.meusEx||[];
+const outrosAp=()=>String(equip().outros||'').split(',').map(x=>x.trim()).filter(Boolean);
+const EXTRA_FICHA=[['Antebraço','Rosca de punho','Halteres,Barra'],['Antebraço','Rosca de punho inversa','Halteres,Barra']];
+const todosEx=()=>[...BANCO_EX,...EXTRA_FICHA,...meusEx().map(x=>[x.m,x.nome,''])];
+const GRUPOS_EX=['Peito','Costas','Ombros','Bíceps','Tríceps','Antebraço','Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Outros'];
+const igual=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+function letraLivre(){const usadas=fichas().map(f=>f.nome);return 'Treino '+([...'ABCDEFGHIJ'].find(l=>!usadas.some(n=>n.startsWith('Treino '+l)))||'novo')}
+function telaFicha(){
+  const f=ui.edit,q=equip();
+  if(f.passo==='eq')return `<div class="card"><h2>O que você tem para treinar?</h2><p class="mut">A lista de exercícios segue o que você marcar. Sem nada marcado, aparecem os que usam só o corpo.</p>
+    <div class="grid2">${APARELHOS.map(a=>bt('item',(q.itens.includes(a)?'✓ ':'')+a,'sm'+(q.itens.includes(a)?' ac':''),a)).join('')}</div>
+    <div style="margin-top:8px">${bt('fTudo','Academia completa: marcar tudo','wide')}</div>
+    ${outrosAp().length?`<div class="chips" style="flex-wrap:wrap;margin-top:8px">${outrosAp().map(a=>bt('fTiraAp','✓ '+a+' ✕','sm ac',a)).join('')}</div>`:''}
+    <div class="row" style="margin-top:8px;align-items:flex-end"><div class="grow">${campo('f_ap','Falta algum aparelho?','','text')}</div>${bt('fNovoAp','Incluir','sm')}</div></div>
+    ${bt('fPasso','Continuar','ac wide','marca')}${bt('voltar','Cancelar','wide')}`;
+  const marcado=n=>f.ex.some(e=>igual(e.nome,n));
+  const lista=todosEx().filter(x=>serveCom(x[2],q.itens)||marcado(x[1]));
+  /* exercícios que já estavam na ficha e não existem na lista */
+  f.ex.forEach(e=>{if(e.nome.trim()&&!lista.some(x=>igual(x[1],e.nome)))lista.push([musculoDe(e)||'Outros',e.nome,''])});
+  const linha=x=>{const on=marcado(x[1]);return `<button class="dose${on?' done':''}" data-a="fMarca" data-v="${esc(x[0]+'|'+x[1])}" aria-pressed="${on}">${on?'☑':'☐'} ${esc(x[1])}${novato({nivel:respostas().nivel})&&DICA[x[1]]?`<small style="display:block;font-weight:400;opacity:.75">${DICA[x[1]]}</small>`:''}</button>`};
+  const num4=(i,c,r,v,m='numeric')=>`<div><label>${r}</label><input inputmode="${m}" data-f="${i},${c}" value="${esc(v??'')}" style="padding-left:6px;padding-right:6px;text-align:center"></div>`;
+  return `<div class="card"><label for="f_nome">Nome da ficha</label><input id="f_nome" data-f="nome" value="${esc(f.nome)}" placeholder="Treino A - Peito e tríceps">
+    <div style="margin-top:8px">${bt('fPasso','🧰 Mudar aparelhos','sm','eq')}</div></div>
+  <div class="card"><h2>Marque o que vai fazer</h2>${GRUPOS_EX.map(g=>{const l=lista.filter(x=>x[0]===g);if(!l.length)return '';const n=l.filter(x=>marcado(x[1])).length,aberto=f.aberto===g;
+    return `<button class="dose${n?' done':''}" data-a="fGrupo" data-v="${g}" aria-expanded="${aberto}"><b>${aberto?'▾':'▸'} ${g}</b><span class="quantos">${n?n+' marcado'+(n>1?'s':''):l.length+' opções'}</span></button>${aberto?`<div style="margin:0 0 10px 12px">${l.map(linha).join('')}</div>`:''}`}).join('')}
+    <h3>Falta algum exercício?</h3>${campo('f_novo','Nome do exercício','','text')}
+    <div style="margin-top:8px"><label for="f_mus">Músculo</label><select id="f_mus">${GRUPOS_EX.map(g=>`<option ${g===f.aberto?'selected':''}>${g}</option>`).join('')}</select></div>
+    <div style="margin-top:8px">${bt('fNovoEx','Incluir e marcar','wide')}</div></div>
+  <div class="card"><h2>Sua ficha</h2>${f.ex.map((e,i)=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><b class="grow">${i+1}. ${esc(e.nome)}</b>${i?bt('sobe','↑','sm',i):''}${bt('fMarca','✕','sm','|'+e.nome)}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">${num4(i,'series','Séries',e.series)}${num4(i,'reps','Reps',e.reps,'text')}${num4(i,'kg','Kg',e.kg||'','decimal')}${num4(i,'desc','Desc. (s)',e.desc)}</div></div>`).join('')||'<p class="mut">Nada marcado ainda.</p>'}</div>
+  <p class="mut" id="f_erro" style="color:var(--err)"></p>
+  ${bt('salvarFicha','Salvar ficha','ac wide')}${bt('voltar','Cancelar','wide')}
+  ${S.fichas[f.id]?`<div style="text-align:center;margin-top:8px">${apagar('apagaFicha',f.id,'Apagar ficha')}</div>`:''}`;
+}
+Object.assign(ACOES,{
+  nova:()=>{S.tab='fichas';ui.edit={id:uid(),nome:letraLivre(),ex:[],passo:'eq',aberto:'Peito'};$('#main').scrollTop=0},
+  editar:v=>{ui.edit={...structuredClone(S.fichas[v]),passo:'marca',aberto:''}},
+  fPasso:v=>{ui.edit.passo=v;$('#main').scrollTop=0},
+  fTudo:()=>guardaEquip({itens:APARELHOS.slice()}),
+  fNovoAp:()=>{const n=$('#f_ap').value.replace(/,/g,' ').trim().slice(0,40);if(!n)return false;if(!outrosAp().some(x=>igual(x,n)))guardaEquip({outros:[...outrosAp(),n].join(', ')})},
+  fTiraAp:v=>guardaEquip({outros:outrosAp().filter(x=>x!==v).join(', ')}),
+  fGrupo:v=>{ui.edit.aberto=ui.edit.aberto===v?'':v},
+  fMarca:v=>{
+    const i=v.indexOf('|'),m=v.slice(0,i),nome=v.slice(i+1),ex=ui.edit.ex,j=ex.findIndex(e=>igual(e.nome,nome));
+    if(j>=0)ex.splice(j,1);
+    else ex.push({nome,series:3,reps:/Prancha|isom/.test(nome)?'30s':'12',desc:60,kg:0,m:MUSCULOS.includes(m)||m==='Antebraço'?m:''});
+  },
+  fNovoEx:()=>{
+    const nome=$('#f_novo').value.replace(/\|/g,' ').trim().slice(0,60),m=$('#f_mus').value;
+    if(!nome){$('#f_novo').focus();return false}
+    const ja=todosEx().find(x=>igual(x[1],nome));
+    if(!ja)put('cfg','cfg',{...S.cfg.cfg,meusEx:[...meusEx(),{nome,m}]});
+    ui.edit.aberto=ja?ja[0]:m;
+    if(!ui.edit.ex.some(e=>igual(e.nome,nome)))ACOES.fMarca((ja?ja[0]:m)+'|'+(ja?ja[1]:nome));
+  }
+});
+
+Object.assign(ACOES,{
+  comAbre:v=>{ui.com=ui.com?.id===v?null:{...S.comida[v]}},
+  comQtd:v=>{
+    /* a conta parte de como o item estava ao abrir, para não acumular arredondamento */
+    const b=ui.com,x=S.comida[b.id],qtd=Math.max(.5,x.qtd+ +v),f=qtd/b.qtd;
+    put('comida',b.id,{...x,qtd,kcal:Math.round(b.kcal*f),p:Math.round(b.p*f*10)/10,c:Math.round(b.c*f*10)/10,g:Math.round(b.g*f*10)/10});
+  },
+  comRef:v=>put('comida',ui.com.id,{...S.comida[ui.com.id],ref:v}),
+  comSalva:()=>{const x=S.comida[ui.com.id];put('comida',x.id,{...x,kcal:Math.max(0,Math.round(num($('#ed_kcal').value))),p:Math.max(0,Math.round(num($('#ed_p').value)*10)/10)});ui.com=null;aviso('Alterado')}
 });
 
 /* ---------- exportar: PDF (imprimir) e planilha ---------- */
