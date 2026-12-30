@@ -82,6 +82,14 @@ svg{display:block;width:100%;height:auto}
 .seg.muitas button{flex:1 0 auto;font-size:13px;padding:9px 4px}
 .dose{width:100%;margin-top:8px;padding:12px;border-radius:11px;border:2px solid var(--line);background:none;color:var(--txt);font:600 15px system-ui,sans-serif;text-align:left}
 .dose.done{background:var(--ac);border-color:var(--ac);color:var(--acx)}
+#ordem .item{display:flex;align-items:center;gap:8px;margin-top:8px;padding:5px 6px;border-radius:11px;border:2px solid var(--line);background:var(--card);font:600 15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#ordem .item.solto{border-color:var(--ac);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#ordem .pega{touch-action:none;cursor:grab;padding:8px 10px;font-size:20px;color:var(--mut)}
+#ordem .nome{flex:1;min-width:0}
+#ordem .nome b{color:var(--ac);margin-right:4px}
+#ordem button{width:44px;height:40px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--txt);font-size:14px}
+#ordem button:disabled{opacity:.25}
+#ordem.solta .nome b{color:var(--mut)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .btn:active,nav button:active{transform:scale(.96)}
 .cal span{position:relative;cursor:pointer}
@@ -2819,6 +2827,17 @@ function cobre(plano,pool,dias,qtd,dose,primeiro){
   }
   return semNada;
 }
+/* ordem das prioridades: a escolhida, completada com o que faltar */
+const ordemFoco=r=>[...new Set([...r.foco,...FOCOQ.map(f=>f[0])])];
+/* arrastar pelo ☰ */
+document.addEventListener('pointerdown',e=>{
+  const item=e.target.closest?.('#ordem .pega')?.parentElement;if(!item)return;
+  e.preventDefault();const lista=item.parentElement,antes=lista.innerText;item.classList.add('solto');
+  const mover=ev=>{const outros=[...lista.children].filter(x=>x!==item),prox=outros.find(x=>{const c=x.getBoundingClientRect();return ev.clientY<c.top+c.height/2});if(item.nextElementSibling!==(prox||null))lista.insertBefore(item,prox||null)};
+  const largar=()=>{document.removeEventListener('pointermove',mover);document.removeEventListener('pointerup',largar);document.removeEventListener('pointercancel',largar);item.classList.remove('solto');
+    if(lista.innerText!==antes){ui.q.r.foco=[...lista.children].map(x=>x.dataset.k);render()}};
+  document.addEventListener('pointermove',mover);document.addEventListener('pointerup',largar);document.addEventListener('pointercancel',largar);
+});
 const opc=(campo,v,texto,marcado)=>`<button class="dose${marcado?' done':''}" data-a="qMarca" data-v="${esc(campo+'|'+v)}" aria-pressed="${marcado}">${marcado?'✓ ':''}${texto}</button>`;
 function telaNao(r){
   const simples=novato(r)&&!ui.q.lista,grupos=[...new Set(BANCO_EX.map(x=>x[0]))];
@@ -2853,7 +2872,8 @@ function telaQuest(){
       +uma('descanso',[['auto','Pode escolher por mim'],[30,'30 segundos'],[45,'45 segundos'],[60,'1 minuto'],[90,'1 minuto e meio'],[120,'2 minutos'],[180,'3 minutos']])],
     extras:['Quer incluir aquecimento e alongamento?','<p class="mut">Pode marcar quantos quiser. A série de aquecimento é leve e não conta na carga total.</p>'
       +opc('extras','','Não, só o treino',!r.extras.length)+varias('extras',[['serie','Série leve antes do primeiro exercício de cada músculo'],['geral','Aquecimento geral antes (5 a 10 min)'],['along','Alongamento no fim (5 min)']])],
-    foco:['O que quer priorizar?','<p class="mut">Toque na ordem de importância, quantos quiser. A ordem vale para o plano todo; os 3 primeiros ganham exercícios a mais.</p>'+opc('foco','','Corpo equilibrado, sem prioridade',!r.foco.length)+FOCOQ.map(([v,t])=>{const i=r.foco.indexOf(v);return `<button class="dose${i<0?'':' done'}" data-a="qMarca" data-v="foco|${v}" aria-pressed="${i>=0}">${i<0?'':i+1+'º · '}${t}</button>`}).join('')],
+    foco:['Coloque na sua ordem','<p class="mut">Arraste pelo ☰ ou use as setas: o mais importante em cima. Os 3 primeiros ganham exercícios a mais.</p>'+opc('foco','','Tanto faz: corpo equilibrado',!r.foco.length)
+      +`<div id="ordem" class="${r.foco.length?'':'solta'}">${ordemFoco(r).map((k,i)=>{const t=FOCOQ.find(f=>f[0]===k)[1];return `<div class="item" data-k="${k}"><span class="pega" aria-hidden="true">☰</span><span class="nome"><b>${i+1}º</b> ${t}</span><button data-a="qOrd" data-v="${k}|-1" aria-label="subir ${t}"${i?'':' disabled'}>▲</button><button data-a="qOrd" data-v="${k}|1" aria-label="descer ${t}"${i<FOCOQ.length-1?'':' disabled'}>▼</button></div>`}).join('')}</div>`],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
     tempo:['Quanto tempo por treino?',uma('tempo',[[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[75,'Mais de 1 hora']])],
@@ -2876,6 +2896,11 @@ Object.assign(ACOES,{
     else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
     else r[campo]=(campo==='dias'||campo==='tempo'||campo==='descanso')&&val!=='auto'?+val:val;
     if(campo==='onde'){const l=LUGARES.find(x=>x[0]===val)[2];if(val!=='casa')r.itens=l.slice()}
+  },
+  qOrd:v=>{
+    const [k,d]=v.split('|'),l=ordemFoco(ui.q.r),i=l.indexOf(k),j=i+ +d;
+    if(j<0||j>=l.length)return false;
+    [l[i],l[j]]=[l[j],l[i]];ui.q.r.foco=l;
   },
   qLista:()=>{ui.q.lista=true;$('#main').scrollTop=0},
   qPasso:v=>{
