@@ -1705,6 +1705,58 @@ function lerAlimentos(texto){
 
 /* ouvir a fala pelo navegador (Chrome e Edge, de graça) */
 let escuta=null;
+/* foto do prato: quem olha a foto é o app de IA da própria pessoa (não usa chave nem custa nada); a resposta volta colada */
+const PEDIDO_PRATO=`Esta é a foto do que vou comer. Identifique cada alimento e estime a quantidade.
+Responda só com uma linha por alimento, neste formato, com os campos separados por barra vertical:
+nome | gramas | calorias | proteína em g | carboidrato em g | gordura em g
+Sem título, sem tabela, sem total e sem explicação.`;
+function lerPrato(texto){
+  return texto.split('\n').flatMap(l=>{
+    const c=l.replace(/[*`]/g,'').replace(/^[\s|•\-]+|[\s|]+$/g,'').replace(/^\d+[.)]\s+/,'').split('|').map(x=>x.trim());
+    if(c.length<6||!c[0]||/^total/i.test(c[0]))return [];
+    const n=c.slice(1,6).map(x=>{const m=x.match(/\d+(?:[.,]\d+)?/);return m?Number(m[0].replace(',','.')):NaN});
+    if(n.some(Number.isNaN))return [];
+    const [g,kcal,p,carb,gord]=n;
+    return [{nome:c[0].slice(0,50)+(g?' ('+Math.round(g)+' g)':''),kcal:Math.round(kcal),p,c:carb,g:gord}];
+  }).slice(0,20);
+}
+function previaPrato(){
+  const t=ui.prato.resp.trim();if(!t)return '';
+  const l=lerPrato(t);
+  if(!l.length)return '<p class="mut" style="color:var(--err)">Não achei os alimentos nesse texto. Copie a resposta inteira da IA, ou peça a ela para responder no formato do pedido.</p>';
+  return l.map(x=>`<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${fmt(x.p)} g prot.${cg(x.c,x.g)}</div></div><span class="mut">${x.kcal} kcal</span></div>`).join('')
+    +`<p class="mut" style="margin-top:6px">São estimativas pela foto. Depois de adicionar, toque num alimento para corrigir.</p>`+bt('pratoSalva','✓ Adicionar '+Math.round(totais(l).kcal)+' kcal','ac wide');
+}
+function cartaoPrato(){
+  const f=ui.prato;
+  return `<div class="card"><h2>Foto do prato</h2><p class="mut">A sua IA (Gemini, ChatGPT ou Claude) olha a foto e você cola a resposta aqui. Não custa nada ao app.</p>
+  <div class="chips" style="flex-wrap:wrap">${REFEICOES.map(([k,r])=>bt('pratoRef',r,'sm'+(ui.ref===k?' ac':''),k)).join('')}</div>
+  <p><b>1.</b> Tire a foto</p>${f.img?`<img src="${f.img}" alt="seu prato" style="max-width:100%;max-height:220px;border-radius:11px;display:block;margin:0 auto 8px">`:''}
+  <label class="btn wide anexo${f.img?'':' ac'}" style="text-align:center">${f.img?'Trocar a foto':'Tirar ou escolher foto'}<input type="file" accept="image/*" id="pr_arq"></label>
+  <p><b>2.</b> Mande para a sua IA</p>${bt('pratoEnvia','Enviar foto e pedido','wide'+(f.img&&!f.resp?' ac':''))}<p class="mut" id="pr_msg">${esc(f.msg)}</p>
+  <p><b>3.</b> Copie a resposta de lá e cole aqui</p>${bt('pratoCola','📋 Colar resposta','wide')}
+  <textarea id="pr_resp" rows="4" aria-label="resposta da IA" placeholder="Arroz branco | 150 | 195 | 4 | 42 | 0" style="width:100%;margin-top:8px">${esc(f.resp)}</textarea>
+  <div id="pr_prev">${previaPrato()}</div>${bt('voltar','Cancelar','wide')}</div>`;
+}
+const avisoPrato=t=>{ui.prato.msg=t;const e=$('#pr_msg');if(e)e.textContent=t};
+async function enviarPrato(){
+  const f=ui.prato;
+  if(!f.img){avisoPrato('Primeiro tire a foto.');return}
+  const copiar=()=>navigator.clipboard?.writeText(PEDIDO_PRATO).catch(()=>{});
+  try{
+    const b=Uint8Array.from(atob(f.img.split(',')[1]),x=>x.charCodeAt(0)),arq=new File([b],'prato.jpg',{type:'image/jpeg'});
+    if(navigator.canShare?.({files:[arq]})){
+      copiar();  /* alguns apps recebem só a foto: o pedido fica copiado para colar */
+      await navigator.share({files:[arq],text:PEDIDO_PRATO});
+      avisoPrato('Se o pedido não aparecer lá, é só colar: ele está copiado.');
+    }else{
+      await copiar();
+      const l=document.createElement('a');l.href=URL.createObjectURL(arq);l.download=arq.name;l.click();
+      avisoPrato('Baixei a foto e copiei o pedido. Anexe a foto na sua IA e cole o texto.');
+    }
+  }catch(e){if(e.name!=='AbortError')avisoPrato('Não consegui enviar. Abra sua IA, anexe a foto e cole o pedido.')}
+}
+document.addEventListener('input',e=>{if(e.target.id==='pr_resp'){ui.prato.resp=e.target.value;$('#pr_prev').innerHTML=previaPrato()}});
 function ouvirComida(){
   if(escuta){escuta.stop();return}
   const Reconhece=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1761,12 +1813,13 @@ function comidaSimples(d){
 }
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
+  if(ui.form==='prato')return cartaoPrato();
   if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas por dia</h2>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
     <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
   return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
   <div style="margin-bottom:10px">${escolheComida()}</div>
-  ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}</div>
+  ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${macros(t,m)}${nivelComida()!=='avancado'?'':`
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div>`}</div>
   <div class="card">${barra('Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
@@ -1911,6 +1964,15 @@ Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro
 const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
   novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
+  fotoPrato:()=>{ui.form='prato';ui.ref=refAgora();ui.prato={img:'',resp:'',msg:''}},
+  pratoRef:v=>{ui.ref=v},
+  pratoEnvia:()=>{enviarPrato();return false},
+  pratoCola:()=>{navigator.clipboard.readText().then(t=>{ui.prato.resp=t;render()}).catch(()=>avisoPrato('Toque e segure na caixa abaixo e escolha Colar.'));return false},
+  pratoSalva:()=>{
+    const l=lerPrato(ui.prato.resp);if(!l.length)return false;
+    l.forEach((x,i)=>{const id=uid()+i;put('comida',id,{id,data:ui.data,ref:ui.ref,qtd:1,...x})});
+    ui.form=null;aviso(l.length===1?'1 alimento adicionado':l.length+' alimentos adicionados');
+  },
   falaComida:()=>{ACOES.novaComida(refAgora());ouvirComida()},
   ouvir:()=>{ui.voz='';ouvirComida()},
   qualRef:v=>{ui.ref=v},
@@ -2294,6 +2356,7 @@ document.addEventListener('change',e=>{
 });
 /* ---------- anexos, IA, sem internet e lembretes ---------- */
 document.addEventListener('change',async e=>{
+  if(e.target.id==='pr_arq'){const arq=e.target.files[0];if(arq)prepararArquivo(arq,1100).then(d=>{ui.prato.img=d;ui.prato.resp='';ui.prato.msg='';render()},err=>aviso(err.message));return}
   const t=e.target;
   if(t.id==='ft_antes'){ui.antes=t.value;render()}
   if(t.id==='ft_depois'){ui.depois=t.value;render()}
