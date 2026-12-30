@@ -2748,7 +2748,7 @@ const FOCOQ=[['pei','Peito',['Peito']],['cos','Costas',['Costas']],['omb','Ombro
 const Q_PASSOS=['onde','aparelhos','objetivo','ritmo','descanso','extras','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
 const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,ritmo:'auto',descanso:'auto',extras:[],foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
   /* prioridades em ordem (até 3); vazio = corpo equilibrado */
-  r.foco=[].concat(r.foco||[]).filter(x=>FOCOQ.some(f=>f[0]===x));return r};
+  r.foco=[].concat(r.foco||[]).filter(x=>FOCOQ.some(f=>f[0]===x));if(r.descanso!=='auto')r.descanso=+r.descanso||'auto';return r};
 const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
 const possiveis=r=>BANCO_EX.filter(x=>serveCom(x[2],r.onde==='nada'?[]:r.itens)&&!r.lesao.some(l=>x[3].includes(l)));
 /* o que muda, conforme o objetivo, entre pesar pouco e repetir muito ou o contrário */
@@ -2874,7 +2874,7 @@ Object.assign(ACOES,{
     if(campo==='evita'&&!val){r.evita=[];r.nao=[]}
     else if((campo==='lesao'||campo==='foco'||campo==='extras')&&!val)r[campo]=[];
     else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
-    else r[campo]=campo==='dias'||campo==='tempo'?+val:val;
+    else r[campo]=(campo==='dias'||campo==='tempo'||campo==='descanso')&&val!=='auto'?+val:val;
     if(campo==='onde'){const l=LUGARES.find(x=>x[0]===val)[2];if(val!=='casa')r.itens=l.slice()}
   },
   qLista:()=>{ui.q.lista=true;$('#main').scrollTop=0},
