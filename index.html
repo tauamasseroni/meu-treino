@@ -130,13 +130,13 @@ button{cursor:pointer}
 <div id="ovl" role="status" aria-live="polite"></div>
 <div id="aviso" role="status"></div>
 <script>
-const TABS=[['inicio','🏠','Início'],['treinar','🏋️','Treino'],['comida','🍽️','Comida'],['hist','📅','Histórico'],['corpo','⚖️','Corpo']];
+const TABS=[['inicio','🏠','Início'],['treinar','🏋️','Treino'],['comida','🍽️','Comida'],['hist','📅','Histórico'],['corpo','❤️','Saúde']];
 const SB_URL='https://gdeymuzrenloceobqrha.supabase.co', SB_KEY='sb_publishable_TdgPhiphufK3Pm1cW1bU2g_Uz9kwayH';
 const SESSAO='meutreino_sessao';
 let sessao=null;
 if(!window.claude)try{sessao=JSON.parse(localStorage.getItem(SESSAO))}catch(e){}
 /* cada conta tem o seu próprio armazenamento no aparelho */
-const KEY='meutreino_v1'+(sessao?'_'+sessao.uid:''), COLS=['fichas','treinos','corpo','cfg','comida'];
+const KEY='meutreino_v1'+(sessao?'_'+sessao.uid:''), COLS=['fichas','treinos','corpo','cfg','comida','saude'];
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -147,7 +147,7 @@ const hoje=()=>iso(new Date());
 const br=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7);
 
 /* ---------- dados ---------- */
-let S={fichas:{},treinos:{},corpo:{},comida:{},cfg:{},fila:{},draft:null,tab:'treinar'};
+let S={fichas:{},treinos:{},corpo:{},comida:{},saude:{},cfg:{},fila:{},draft:null,tab:'treinar'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){status('⚠️ não consegui salvar')}};
 let db=null,base='',enviando=false;
@@ -186,7 +186,7 @@ async function conectar(){
     const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!d||!u)return;
     db=d;base='data/users/'+await u.id();
-    for(const col of ['fichas','treinos','corpo','comida'])
+    for(const col of ['fichas','treinos','corpo','comida','saude'])
       db.collection(base+'/'+col+'/items').onSnapshot(s=>{
         if(s.metadata?.fromCache)return;
         const o={};s.docs.forEach(x=>o[x.id]={...x.data()});
@@ -216,7 +216,7 @@ const nivel=()=>S.cfg.cfg?.nivel||'moderado';
 const simples=()=>nivel()==='simples',avancado=()=>nivel()==='avancado';
 const NIVEIS=[['simples','🟢 Simples','Só o treino: veja o que fazer e toque para marcar.'],['moderado','🟡 Moderado','Pesos, histórico, comida e corpo.'],['avancado','🔴 Avançado','Tudo: relatório, aquecimento, drop, bi-set, anilhas e mais.']];
 const cartaoNivel=titulo=>`<div class="card"><h2>${titulo}</h2>${NIVEIS.map(([k,r,d])=>`<button class="nivel ${S.cfg.cfg?.nivel===k?'on':''}" data-a="nivel" data-v="${k}">${r}<span>${d}</span></button>`).join('')}<p class="mut" style="margin-top:8px">Dá para mudar quando quiser no 🎨.</p></div>`;
-const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
+const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
 
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
@@ -277,6 +277,46 @@ function cartaoInstalar(fixo){
   if(!nuvemLigada||instalado()||!fixo&&localStorage.getItem('meutreino_instalar')==='nao')return '';
   return `<div class="card"><h2>📲 Usar como app</h2><div class="mut">Cria um atalho na tela do celular ou do computador.</div>${bt('instalar','Instalar o Meu Treino','ac wide')}
   ${ui.passos?`<ol style="margin:10px 0 0 20px">${passos().map(x=>`<li style="margin-top:4px">${x}</li>`).join('')}</ol>`:''}${fixo?'':bt('semInstalar','Agora não','wide')}</div>`;
+}
+
+/* ---------- exames de sangue ---------- */
+/* chave, nome, unidade. A faixa de referência muda de laboratório para laboratório: quem informa é a pessoa. */
+const EXAMES=[['glic','Glicose em jejum','mg/dL'],['hba1c','Hemoglobina glicada','%'],['col','Colesterol total','mg/dL'],['hdl','HDL','mg/dL'],['ldl','LDL','mg/dL'],['trig','Triglicerídeos','mg/dL'],
+['hb','Hemoglobina','g/dL'],['leuco','Leucócitos','/mm³'],['plaq','Plaquetas','/mm³'],['ferr','Ferritina','ng/mL'],['tgo','TGO (AST)','U/L'],['tgp','TGP (ALT)','U/L'],['creat','Creatinina','mg/dL'],['ureia','Ureia','mg/dL'],['urico','Ácido úrico','mg/dL'],
+['tsh','TSH','µUI/mL'],['t4','T4 livre','ng/dL'],['vitd','Vitamina D','ng/mL'],['b12','Vitamina B12','pg/mL'],['testo','Testosterona total','ng/dL'],['pcr','PCR','mg/L']];
+const marcadores=()=>[...EXAMES,...(S.cfg.cfg?.marcadores||[]).map(m=>[m.k,m.nome,m.un])];
+const exames=()=>Object.values(S.saude).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id));
+const faixaDe=k=>S.cfg.cfg?.refs?.[k]||{};
+const temNum=v=>v!==undefined&&v!==null&&v!=='';
+/* aceita "5,4", "<0,5" e, nas contagens, "250.000" */
+function valorExame(txt,un){
+  let t=String(txt).trim().replace(/^[<>]\s*/,'');
+  if(!t)return null;
+  if(un==='/mm³'&&/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+  t=t.replace(',','.');
+  return /^\d+(\.\d+)?$/.test(t)?+t:NaN;
+}
+function situacao(k,v){
+  const f=faixaDe(k);
+  if(!temNum(f.min)&&!temNum(f.max))return '';
+  return temNum(f.min)&&v<f.min?'<b style="color:var(--err)">▼ abaixo</b>':temNum(f.max)&&v>f.max?'<b style="color:var(--err)">▲ acima</b>':'<span style="color:var(--act)">✓ na faixa</span>';
+}
+const dataCheia=d=>br(d)+'/'+d.slice(0,4);
+function formExame(){
+  return `<div class="card"><h2>Registrar exame</h2><div class="mut">Preencha só o que veio no seu laudo.</div>
+  <div style="margin-top:8px"><label for="x_data">Data da coleta</label><input id="x_data" type="date" value="${hoje()}"></div>
+  <div style="margin-top:8px">${campo('x_lab','Laboratório (se quiser)','','text')}</div></div>
+  <div class="card"><div class="grid2">${marcadores().map(([k,n,u])=>campo('x_'+k,esc(n)+' ('+esc(u)+')')).join('')}</div></div>
+  <div class="card"><h2>Outro exame</h2>${campo('x_nome','Nome','','text')}<div class="grid2" style="margin-top:8px">${campo('x_un','Unidade','','text')}${campo('x_val','Resultado')}</div></div>
+  <p class="mut" id="x_erro" style="color:var(--err)"></p>${bt('salvarExame','Salvar exame','ac wide')}${bt('voltar','Cancelar','wide')}`;
+}
+function telaMarcador(){
+  const m=marcadores().find(x=>x[0]===ui.marc);if(!m){ui.form=null;return V.saude()}
+  const [k,n,u]=m,f=faixaDe(k),l=exames().filter(x=>temNum(x.vals?.[k]));
+  return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(n)}</h2>${bt('voltar','Voltar','ac sm')}</div>
+  <div class="card">${grafico(l.map(x=>[x.data,x.vals[k]]),esc(u))}</div>
+  <div class="card"><h2>Faixa do seu laudo</h2><div class="grid2">${campo('r_min','Mínimo',temNum(f.min)?fmt(f.min):'')}${campo('r_max','Máximo',temNum(f.max)?fmt(f.max):'')}</div><p class="mut" id="r_erro" style="margin-top:6px">Copie do laudo. Pode deixar um dos dois vazio.</p>${bt('salvarFaixa','Salvar faixa','ac wide',k)}</div>
+  <div class="card"><h2>Resultados</h2>${l.slice().reverse().map(x=>`<div class="list"><span>${dataCheia(x.data)}</span><span><b>${fmt(x.vals[k])} ${esc(u)}</b> ${situacao(k,x.vals[k])}</span></div>`).join('')||'<div class="mut">Sem resultados.</div>'}</div>`;
 }
 
 /* ---------- telas ---------- */
@@ -833,7 +873,7 @@ function cartaoBalanca(){
 
 /* ---------- conta e nuvem (só fora do Claude) ---------- */
 const nuvemLigada=!window.claude;
-const temDados=o=>o&&['fichas','treinos','corpo','cfg','comida'].some(c=>Object.keys(o[c]||{}).length);
+const temDados=o=>o&&['fichas','treinos','corpo','cfg','comida','saude'].some(c=>Object.keys(o[c]||{}).length);
 const semConta=()=>{try{return JSON.parse(localStorage.getItem('meutreino_v1'))}catch(e){return null}};
 function guardaSessao(r){
   sessao={uid:r.user.id,email:r.user.email,acesso:r.access_token,renova:r.refresh_token,expira:Date.now()+r.expires_in*1000};
@@ -1180,6 +1220,15 @@ V.hist=()=>{
   <div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`;
 };
 
+V.saude=()=>{
+  if(ui.form==='exame')return formExame();
+  if(ui.form==='marcador')return telaMarcador();
+  const l=exames(),com=marcadores().map(m=>{const r=l.filter(x=>temNum(x.vals?.[m[0]]));return r.length?[m,r.at(-1),r.at(-2)]:null}).filter(Boolean);
+  return `<div class="card"><h2>🩸 Exames de sangue</h2><div class="mut">O app guarda e compara. Quem interpreta o resultado é o médico.</div>${bt('novoExame','+ Registrar exame','ac wide')}</div>
+  ${com.length?`<div class="card"><h2>Últimos resultados</h2><div class="mut">Toque para ver o gráfico e informar a faixa.</div>${com.map(([[k,n,u],ult,ant])=>`<div class="list" data-a="marcador" data-v="${esc(k)}" style="cursor:pointer"><div>${esc(n)}<div class="mut">${dataCheia(ult.data)}${ant?' · antes '+fmt(ant.vals[k]):''}</div></div><div style="text-align:right"><b>${fmt(ult.vals[k])} ${esc(u)}</b><div class="mut">${situacao(k,ult.vals[k])||'sem faixa ›'}</div></div></div>`).join('')}</div>`:''}
+  ${l.length?`<div class="card"><h2>Exames registrados</h2>${l.slice().reverse().map(x=>`<div class="list"><div><b>${dataCheia(x.data)}</b><div class="mut">${x.lab?esc(x.lab)+' · ':''}${Object.keys(x.vals||{}).length} ${Object.keys(x.vals||{}).length===1?'resultado':'resultados'}</div></div>${apagar('apagaExame',x.id)}</div>`).join('')}</div>`:''}`;
+};
+
 /* ---------- relatório ---------- */
 function relatorio(n){
   const fim=hoje(),ini=somaDias(fim,1-n),ant=somaDias(ini,-n),no=d=>d>=ini&&d<=fim;
@@ -1218,7 +1267,7 @@ V.rel=()=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['saude','Exames']],saude:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
@@ -1436,6 +1485,32 @@ const A={
   apagaTreino:v=>put('treinos',v,null),
   mes:v=>ui.mes=new Date(ui.mes.getFullYear(),ui.mes.getMonth()+ +v,1),
   meta:v=>put('cfg','cfg',{...S.cfg.cfg,meta:Math.min(7,Math.max(1,meta()+ +v))}),
+  novoExame:()=>{ui.form='exame';$('#main').scrollTop=0},
+  marcador:v=>{ui.form='marcador';ui.marc=v;$('#main').scrollTop=0},
+  salvarExame:()=>{
+    const data=$('#x_data').value||hoje(),vals={},erro=t=>{$('#x_erro').textContent=t;return false};
+    for(const [k,n,u] of marcadores()){
+      const v=valorExame($('#x_'+k).value,u);
+      if(Number.isNaN(v))return erro('Confira o número em: '+n);
+      if(v!==null)vals[k]=v;
+    }
+    const nome=$('#x_nome').value.trim().slice(0,40),un=$('#x_un').value.trim().slice(0,12),outro=valorExame($('#x_val').value,un);
+    if(Number.isNaN(outro)||(nome&&outro===null)||(!nome&&outro!==null))return erro('Em “Outro exame”, preencha o nome e um número.');
+    if(nome){
+      let m=marcadores().find(x=>x[1].toLowerCase()===nome.toLowerCase());
+      if(!m){m=['m'+uid(),nome,un];put('cfg','cfg',{...S.cfg.cfg,marcadores:[...(S.cfg.cfg?.marcadores||[]),{k:m[0],nome,un}]})}
+      vals[m[0]]=outro;
+    }
+    if(!Object.keys(vals).length)return erro('Preencha pelo menos um resultado.');
+    const id=uid();put('saude',id,{id,data,lab:$('#x_lab').value.trim().slice(0,60),vals});
+    ui.form=null;aviso('Exame salvo');
+  },
+  salvarFaixa:k=>{
+    const u=marcadores().find(x=>x[0]===k)[2],min=valorExame($('#r_min').value,u),max=valorExame($('#r_max').value,u);
+    if(Number.isNaN(min)||Number.isNaN(max)||(min!==null&&max!==null&&min>max)){$('#r_erro').textContent='Confira os números da faixa.';return false}
+    put('cfg','cfg',{...S.cfg.cfg,refs:{...S.cfg.cfg?.refs,[k]:{min,max}}});aviso('Faixa salva');
+  },
+  apagaExame:v=>put('saude',v,null),
   salvarCorpo:()=>{
     const d=$('#m_data').value||hoje(),o={...S.corpo[d],id:d};let n=0;
     MED.slice(0,MANUAL).forEach(([k])=>{const v=num($('#m_'+k).value);if(v){o[k]=v;n++}});
@@ -1464,7 +1539,7 @@ const A={
   naoTrazer:()=>localStorage.setItem('meutreino_migrado','nao'),
   apagaCorpo:v=>put('corpo',v,null),
   copiar:()=>{
-    const txt=JSON.stringify({fichas:S.fichas,treinos:S.treinos,corpo:S.corpo,cfg:S.cfg,comida:S.comida});
+    const txt=JSON.stringify({fichas:S.fichas,treinos:S.treinos,corpo:S.corpo,cfg:S.cfg,comida:S.comida,saude:S.saude});
     const falhou=()=>{$('#bk').value=txt;$('#bk').select();$('#bk_msg').textContent='Selecione e copie o texto acima.'};
     try{navigator.clipboard.writeText(txt).then(()=>$('#bk_msg').textContent='Copiado!',falhou)}catch(e){falhou()}
     return false;
@@ -1479,7 +1554,7 @@ const A={
   tmais:()=>{fimT+=15000;passo();return false},
   tfim:()=>{parar();return false}
 };
-const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx'];
+const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame'];
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
