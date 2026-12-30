@@ -1570,7 +1570,7 @@ V.inicio=()=>{
   <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
   ${medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
   ${cartaoDoses()}${mapaCorpo()}
-  ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${cartaoInstalar()}`;
+  ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${simples()?mapaCorpo():''}${cartaoInstalar()}`;
 };
 
 /* ---------- comida ---------- */
@@ -2439,7 +2439,7 @@ const COSTAS=[['ant.e',ANTEBRACO],['omb.p',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
 ['pos.s','M106 249C111 251 116 251 119 250C119 270 117 288 113 299C107 283 104 265 106 249Z'],['pos.b','M121 250C128 249 133 246 136 243C137 265 133 286 127 299C123 286 121 268 121 250Z'],
 ['pan.g','M108 310C116 314 119 330 117 346C115 355 112 356 111 353C107 338 105 322 108 310Z'],['pan.g','M120 310C130 315 135 332 130 348C127 356 121 358 119 353C118 338 117 322 120 310Z'],['pan.s','M111 360C115 364 119 364 123 360C123 374 119 388 116 393C113 385 111 372 111 360Z']];
 function mapaCorpo(){
-  const semana7=ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
+  const simp=simples(),semana7=simp||ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
   const cheio=n=>musMeta(n)*vezes;
   const cor=n=>tot[n]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[n]/cheio(n)))}%,var(--card))`:'color-mix(in srgb,var(--sec) 14%,var(--card))';
   const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
@@ -2454,6 +2454,9 @@ function mapaCorpo(){
     <div class="mut" style="margin-top:6px">${ultimo?'Último treino: '+br(ultimo):'Você ainda não treinou este músculo.'}</div></div>`;
   }
   const feitos=nomes.filter(n=>tot[n]).sort((a,b)=>tot[b]-tot[a]);
+  /* no simples: só o desenho com os grupos grandes e uma linha sobre o que foi tocado */
+  if(simp)return `<div class="card"><h2>Seu corpo nesta semana</h2><div class="corpos">${figura(FRENTE,'frente')}${figura(COSTAS,'costas')}</div>
+    <p class="mut" style="text-align:center">${m?`<b>${m}</b>: ${tot[m]?fmt(tot[m])+' séries nesta semana':'ainda não treinou nesta semana'}`:'Quanto mais forte a cor, mais você treinou.'}</p></div>`;
   return `<div class="card"><h2>Seu corpo</h2>${chips('mapaDias',[[7,'Esta semana'],[30,'30 dias']],ui.mapaDias)}<div class="corpos">${figura(FRENTE,'frente')}${figura(COSTAS,'costas')}</div>
   <div class="escala">nada<i></i>meta cheia</div>${det}${feitos.length?`<div class="chips" style="margin:8px 0 0">${feitos.map(n=>bt('musculo',n+' '+fmt(tot[n]),'sm'+(n===m?' ac':''),n)).join('')}</div>`:''}</div>`;
 }
