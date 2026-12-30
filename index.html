@@ -134,11 +134,13 @@ body:not(.entrada) #timer{grid-column:2;grid-row:3;border-radius:12px;margin-bot
 button{cursor:pointer}
 .painel>.fala-comida{column-span:all}
 }
-/* telas grandes: aumenta tudo junto, senão o app fica miúdo no meio do monitor */
-@media screen and (min-width:1300px){body{zoom:1.2}body:not(.entrada) #app{height:100%}body:not(.entrada) main{max-width:760px}}
-@media screen and (min-width:1600px){body{zoom:1.4}}
-@media screen and (min-width:2100px){body{zoom:1.7}}
-@media screen and (min-width:2900px){body{zoom:2.1}}
+/* telas grandes: aumenta tudo junto; o tamanho (pequeno, médio, grande) é escolhido na tela 🎨 */
+.so-grande{display:none}
+@media screen and (min-width:1300px){.so-grande{display:block}body{zoom:1.1}html[data-tam=g] body{zoom:1.2}body:not(.entrada) #app{height:100%}body:not(.entrada) main{max-width:720px}}
+@media screen and (min-width:1600px){body{zoom:1.15}html[data-tam=g] body{zoom:1.4}}
+@media screen and (min-width:2100px){body{zoom:1.35}html[data-tam=g] body{zoom:1.7}}
+@media screen and (min-width:2900px){body{zoom:1.7}html[data-tam=g] body{zoom:2.1}}
+@media screen{html[data-tam=p] body{zoom:1}}
 </style>
 </head>
 <body>
@@ -1840,13 +1842,17 @@ function mudaTema(m){
 }
 function telaAparencia(){
   const t=tema();
-  return `${cartaoNivel('Como você quer usar')}<div class="card"><h2>Tema</h2>${chips('modo',[['escuro','🌙 Escuro'],['claro','☀️ Claro'],['auto','📱 Igual ao celular']],t.modo)}</div>
+  return `${cartaoNivel('Como você quer usar')}<div class="card so-grande"><h2>Tamanho na tela do computador</h2>${chips('tamanho',[['p','Pequeno'],['m','Médio'],['g','Grande']],tamanho())}</div><div class="card"><h2>Tema</h2>${chips('modo',[['escuro','🌙 Escuro'],['claro','☀️ Claro'],['auto','📱 Igual ao celular']],t.modo)}</div>
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
   <div class="card"><h2>Minhas cores</h2><div class="grid2"><div><label for="cor_p">Principal</label><input id="cor_p" type="color" value="${t.p}"></div><div><label for="cor_s">Secundária</label><input id="cor_s" type="color" value="${t.s}"></div></div></div>
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
   ${cartaoLembretes()}${cartaoInstalar(true)}${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
 }
+/* o tamanho vale só para este aparelho */
+const tamanho=()=>localStorage.getItem('meutreino_tam')||'m';
+document.documentElement.dataset.tam=tamanho();
 Object.assign(ACOES,{
+  tamanho:v=>{localStorage.setItem('meutreino_tam',v);document.documentElement.dataset.tam=v},
   aparencia:()=>{ui.form='aparencia';ui.edit=null},
   modo:v=>mudaTema({modo:v}),
   par:v=>mudaTema({p:PARES[v][0],s:PARES[v][1]}),
