@@ -1543,8 +1543,11 @@ function metas(){
     kcal=Math.round((basal*1.45+(obj==='Ganhar massa'?300:obj==='Emagrecer'?-400:0))/50)*50;
     prot=Math.round(peso*1.8/5)*5;ag=Math.round(peso*35/100)*100;estimada=true;
   }
-  return {kcal:m.kcal||kcal,p:m.p||prot,agua:m.agua||ag,propria:!!m.kcal,estimada};
+  const k=m.kcal||kcal,pr=m.p||prot,gor=m.g||Math.round(k*.25/9/5)*5,car=m.c||Math.max(0,Math.round((k-pr*4-gor*9)/4/5)*5);  /* gordura 25% das calorias, carboidrato com o resto */
+  return {kcal:k,p:pr,c:car,g:gor,agua:m.agua||ag,propria:!!m.kcal,estimada};
 }
+const macros=(t,m)=>nivelComida()==='avancado'?barra('Carboidrato',t.c,m.c,'g')+barra('Gordura',t.g,m.g,'g'):'';
+const cg=(c,g)=>nivelComida()==='avancado'?` · ${fmt(c)} g carbo · ${fmt(g)} g gord.`:'';
 const barra=(rot,v,meta,un)=>`<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><span>${rot}</span><span class="mut">${fmt(Math.round(v))} / ${fmt(meta)} ${un}</span></div><div class="trilho${rot.includes('Calorias')?'':' s'}"><i style="width:${Math.min(100,meta?v/meta*100:0)}%${v>meta*1.1?';background:var(--err)':''}"></i></div></div>`;
 const chips=(acao,ops,atual)=>`<div class="chips">${ops.map(([v,r])=>bt(acao,r,'sm'+(String(v)===String(atual)?' ac':''),v)).join('')}</div>`;
 
@@ -1579,7 +1582,7 @@ V.inicio=()=>{
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
     :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
   ${simples()?'':`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
-    ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${barra('Água',agua(d),m.agua,'ml')}
+    ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${macros(tot,m)}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>`}
   <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
   ${medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
@@ -1630,7 +1633,7 @@ function telaAdicionar(){
 }
 const favoritos=()=>S.cfg.cfg?.favoritos||[];
 const combos=()=>S.cfg.cfg?.combos||[];
-const linhaAlimento=a=>{const f=favoritos().includes(a.nome);return `<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${esc(a.porcao)} · ${a.kcal} kcal · ${fmt(a.p)} g prot.</div></div><button class="btn sm" data-a="favorito" data-v="${esc(a.nome)}" aria-label="favorito" style="${f?'color:var(--act)':''}">${f?'★':'☆'}</button>${bt('escolher','+','ac',a.nome)}</div>`};
+const linhaAlimento=a=>{const f=favoritos().includes(a.nome);return `<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${esc(a.porcao)} · ${a.kcal} kcal · ${fmt(a.p)} g prot.${cg(a.c,a.g)}</div></div><button class="btn sm" data-a="favorito" data-v="${esc(a.nome)}" aria-label="favorito" style="${f?'color:var(--act)':''}">${f?'★':'☆'}</button>${bt('escolher','+','ac',a.nome)}</div>`};
 function listaAlimentos(){
   const q=semAcento(ui.busca.trim()),todos=todosAlimentos(),cat=ui.cat||'recentes';
   if(!q&&cat==='combos')return combos().map(c=>`<div class="list"><div class="grow">${esc(c.nome)}<div class="mut">${c.itens.map(x=>esc(x.nome)).join(', ')} · ${Math.round(totais(c.itens).kcal)} kcal</div></div>${apagar('apagaCombo',c.id,'✕')}${bt('usarCombo','+','ac',c.id)}</div>`).join('')||'<div class="mut" style="margin-top:8px">Nenhuma ainda. Na tela Comida, toque em “Salvar como minha refeição”.</div>';
@@ -1653,7 +1656,7 @@ function cartaoPorcao(){
   const base=baseDe(a.nome);
   return `<div class="card"><h2>${esc(a.nome)}</h2><div class="mut">porção: ${esc(a.porcao)}</div>
     <div class="row" style="justify-content:center;margin:10px 0">${bt('porcao','−','',-0.5)}<span class="big">${fmt(ui.qtd)}×</span>${bt('porcao','+','',0.5)}</div>
-    <div style="text-align:center" class="mut">${Math.round(a.kcal*ui.qtd)} kcal · ${fmt(a.p*ui.qtd)} g de proteína</div>
+    <div style="text-align:center" class="mut">${Math.round(a.kcal*ui.qtd)} kcal · ${fmt(a.p*ui.qtd)} g de proteína${cg(Math.round(a.c*ui.qtd*10)/10,Math.round(a.g*ui.qtd*10)/10)}</div>
     ${base?`<div style="margin-top:10px">${campo('al_gramas','Peso exato ('+unidadeDe(a.nome)+'), se você pesou','','numeric')}</div>`:''}${bt('confirmar','Adicionar','ac wide')}</div>`;
 }
 function addComida(a,qtd,data=ui.data,ref=ui.ref){
@@ -1730,11 +1733,11 @@ function previaComida(){
 }
 /* o que já foi lançado: tocar para corrigir a quantidade, a refeição ou os números */
 function linhaComida(x){
-  const linha=`<div class="list"><button class="item-com" data-a="comAbre" data-v="${x.id}" aria-expanded="${ui.com?.id===x.id}">${esc(x.nome)}<span class="mut">${quanto(x)} · ${x.kcal} kcal · ${fmt(x.p)} g prot.</span></button>${bt('comAbre','✎','sm',x.id)}${bt('del','✕','sm danger','comida/'+x.id)}</div>`;
+  const linha=`<div class="list"><button class="item-com" data-a="comAbre" data-v="${x.id}" aria-expanded="${ui.com?.id===x.id}">${esc(x.nome)}<span class="mut">${quanto(x)} · ${x.kcal} kcal · ${fmt(x.p)} g prot.${cg(x.c,x.g)}</span></button>${bt('comAbre','✎','sm',x.id)}${bt('del','✕','sm danger','comida/'+x.id)}</div>`;
   if(ui.com?.id!==x.id)return linha;
   return linha+`<div class="dica"><div class="row" style="justify-content:center">${bt('comQtd','−','',-0.5)}<span class="big">${fmt(x.qtd)}×</span>${bt('comQtd','+','',0.5)}</div>
     <div class="chips" style="flex-wrap:wrap;margin:8px 0">${REFEICOES.map(([k,r])=>bt('comRef',r,'sm'+(x.ref===k?' ac':''),k)).join('')}</div>
-    ${nivelComida()!=='avancado'?bt('comAbre','Pronto','ac wide',x.id):`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${campo('ed_kcal','Calorias',x.kcal,'numeric')}${campo('ed_p','Proteína (g)',x.p,'decimal')}</div>
+    ${nivelComida()!=='avancado'?bt('comAbre','Pronto','ac wide',x.id):`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${campo('ed_kcal','Calorias',x.kcal,'numeric')}${campo('ed_p','Proteína (g)',x.p,'decimal')}${campo('ed_c','Carboidrato (g)',x.c,'decimal')}${campo('ed_g','Gordura (g)',x.g,'decimal')}</div>
     <div style="margin-top:8px">${bt('comSalva','Salvar','ac wide')}</div>`}</div>`;
 }
 const NIVEIS_COMIDA=[['simples','Simples'],['moderado','Moderado'],['avancado','Avançado']];
@@ -1758,13 +1761,13 @@ function comidaSimples(d){
 }
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
-  if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas por dia</h2>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
+  if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas por dia</h2>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
     <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
   return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
   <div style="margin-bottom:10px">${escolheComida()}</div>
   ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}</div>
-  <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${nivelComida()!=='avancado'?'':`<div class="mut" style="margin-top:6px">Carboidrato ${fmt(Math.round(t.c))} g · Gordura ${fmt(Math.round(t.g))} g</div>
+  <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${macros(t,m)}${nivelComida()!=='avancado'?'':`
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div>`}</div>
   <div class="card">${barra('Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
   ${REFEICOES.map(([k,r])=>{const l=itens.filter(x=>x.ref===k),ontem=doDia(somaDias(d,-1)).filter(x=>x.ref===k);
@@ -1870,7 +1873,7 @@ function relatorio(n){
   const ps=pesagens().filter(x=>no(x.id)),gs=ps.filter(x=>x.gord);
   return {n,ini,fim,dias:new Set(ts.map(t=>t.data)).size,treinos:ts.length,antes:antes.length,volume:vol(ts),volAntes:vol(antes),
     km:ts.reduce((a,t)=>a+(t.km||0),0),min:Math.round(ts.reduce((a,t)=>a+(t.seg||0),0)/60),musc,recordes,
-    diasComida:dias.length,kcal:media('kcal'),prot:media('p'),agua:dias.length?Math.round(dias.reduce((a,d)=>a+agua(d),0)/dias.length):0,
+    diasComida:dias.length,kcal:media('kcal'),prot:media('p'),carb:media('c'),gord_c:media('g'),agua:dias.length?Math.round(dias.reduce((a,d)=>a+agua(d),0)/dias.length):0,
     peso:ps.length?[ps[0].peso,ps.at(-1).peso]:null,gord:gs.length?[gs[0].gord,gs.at(-1).gord]:null,serie:ps.map(x=>[x.id,x.peso])};
 }
 const dif=(a,b)=>(b-a>0?'+':'')+fmt(Math.round((b-a)*10)/10);
@@ -1885,7 +1888,7 @@ V.rel=()=>{
   return `${chips('periodo',[[7,'7 dias'],[30,'30 dias'],[90,'90 dias']],ui.periodo)}
   <div class="grid2" style="margin-bottom:10px">${num2(r.treinos,'treinos',r.antes?dif(r.antes,r.treinos)+' que o período anterior':'')}${num2(fmt(Math.round(r.volume)),'kg levantados',r.volAntes?dif(0,Math.round((r.volume/r.volAntes-1)*100))+'%':'')}
   ${num2(r.peso?fmt(r.peso[1])+' kg':'—','peso',r.peso&&r.serie.length>1?dif(...r.peso)+' kg':'')}${num2(r.gord?fmt(r.gord[1])+'%':'—','gordura',r.gord&&r.gord[0]!==r.gord[1]?dif(...r.gord):'')}</div>
-  <div class="card"><h2>Alimentação</h2>${r.diasComida?`<div class="mut">Média de ${r.diasComida} ${r.diasComida===1?'dia registrado':'dias registrados'}</div>${barra('Calorias',r.kcal,m.kcal,'kcal')}${barra('Proteína',r.prot,m.p,'g')}${barra('Água',r.agua,m.agua,'ml')}`:'<div class="mut">Nenhuma refeição registrada no período.</div>'}</div>
+  <div class="card"><h2>Alimentação</h2>${r.diasComida?`<div class="mut">Média de ${r.diasComida} ${r.diasComida===1?'dia registrado':'dias registrados'}</div>${barra('Calorias',r.kcal,m.kcal,'kcal')}${barra('Proteína',r.prot,m.p,'g')}${macros({c:r.carb,g:r.gord_c},m)}${barra('Água',r.agua,m.agua,'ml')}`:'<div class="mut">Nenhuma refeição registrada no período.</div>'}</div>
   <div class="card"><h2>Séries por músculo</h2>${Object.entries(r.musc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row" style="margin-top:6px"><span style="width:148px;flex:none;font-size:13px">${k}</span><div class="grow trilho"><i style="width:${v/max*100}%"></i></div><span class="mut">${fmt(v)}</span></div>`).join('')||'<div class="mut">Sem musculação no período.</div>'}</div>
   <div class="card"><h2>Recordes de carga</h2>${r.recordes.map(x=>`<div class="list"><span>${esc(x[0])}</span><b>${fmt(x[1])} kg <span class="mut">antes ${fmt(x[2])}</span></b></div>`).join('')||'<div class="mut">Nenhum recorde novo no período.</div>'}</div>
   ${r.km||r.min?`<div class="card"><h2>Cardio e esportes</h2><div>${fmt(r.km)} km · ${r.min} min</div></div>`:''}
@@ -1948,7 +1951,8 @@ const ACOES={
   agua:v=>{const d=S.tab==='comida'?ui.data:hoje(),t=Math.max(0,agua(d)+ +v);put('comida','agua_'+d,{id:'agua_'+d,data:d,agua:t});if(S.tab==='inicio')aviso('Água: '+t+' ml')},
   dia:v=>{ui.data=somaDias(ui.data,+v)},
   metas:()=>ui.form='metas',
-  salvarMetas:()=>{put('cfg','cfg',{...S.cfg.cfg,metas:{kcal:num($('#g_kcal').value),p:num($('#g_p').value),agua:num($('#g_agua').value)}});ui.form=null;aviso('Metas salvas')},
+  salvarMetas:()=>{const v=k=>num($('#g_'+k).value);put('cfg','cfg',{...S.cfg.cfg,metas:{kcal:v('kcal'),p:v('p'),c:v('c'),g:v('g'),agua:v('agua')}});ui.form=null;
+    const m=metas(),soma=m.p*4+m.c*4+m.g*9;aviso(Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
   metasAuto:()=>{put('cfg','cfg',{...S.cfg.cfg,metas:null});ui.form=null},
   del:v=>{const [col,id]=v.split('/'),antes=S[col][id];if(!antes)return;put(col,id,null);aviso('Apagado',()=>put(col,id,antes))},
   desfazer:()=>{desfazer?.();desfazer=null;$('#aviso').classList.remove('on')},
@@ -2412,6 +2416,7 @@ V.kcal=()=>{
   ${resumoNum([[com.length?fmt(med('kcal')):'—','kcal por dia'],[com.filter(x=>x.kcal>=m.kcal*.85&&x.kcal<=m.kcal*1.1).length+'/'+com.length,'dias na meta'],[com.length?med('p')+' g':'—','proteína por dia']])}
   <div class="card"><h2>Calorias por dia</h2>${com.length?desenha(dd.map(x=>[x.d,Math.round(x.kcal)]),'kcal',{barras:true,meta:m.kcal,limite:true,titulo:'calorias por dia'})+`<div class="mut">Linha tracejada: sua meta de ${fmt(m.kcal)} kcal</div>`:'<div class="mut">Registre uma refeição para ver o gráfico.</div>'}</div>
   ${com.length?`<div class="card"><h2>Proteína por dia</h2>${desenha(dd.map(x=>[x.d,Math.round(x.p)]),'g',{barras:true,meta:m.p,titulo:'proteína por dia'})}</div>
+  ${nivelComida()!=='avancado'?'':[['c','Carboidrato'],['g','Gordura']].map(([k,r])=>`<div class="card"><h2>${r} por dia</h2>${desenha(dd.map(x=>[x.d,Math.round(x[k])]),'g',{barras:true,meta:m[k],limite:true,titulo:r.toLowerCase()+' por dia'})}</div>`).join('')}
   <div class="card"><h2>Dia a dia</h2>${com.slice().reverse().map(x=>`<div class="list"><div class="grow"><b>${br(x.d)}: ${fmt(Math.round(x.kcal))} kcal</b><div class="mut">proteína ${Math.round(x.p)} g, carboidrato ${Math.round(x.c)} g, gordura ${Math.round(x.g)} g</div></div>${bt('verDia','Ver','sm',x.d)}</div>`).join('')}</div>`:''}`;
 };
 
@@ -2991,7 +2996,7 @@ Object.assign(ACOES,{
     put('comida',b.id,{...x,qtd,kcal:Math.round(b.kcal*f),p:Math.round(b.p*f*10)/10,c:Math.round(b.c*f*10)/10,g:Math.round(b.g*f*10)/10});
   },
   comRef:v=>put('comida',ui.com.id,{...S.comida[ui.com.id],ref:v}),
-  comSalva:()=>{const x=S.comida[ui.com.id];put('comida',x.id,{...x,kcal:Math.max(0,Math.round(num($('#ed_kcal').value))),p:Math.max(0,Math.round(num($('#ed_p').value)*10)/10)});ui.com=null;aviso('Alterado')}
+  comSalva:()=>{const x=S.comida[ui.com.id],v=k=>Math.max(0,Math.round(num($('#ed_'+k).value)*10)/10);put('comida',x.id,{...x,kcal:Math.round(v('kcal')),p:v('p'),c:v('c'),g:v('g')});ui.com=null;aviso('Alterado')}
 });
 
 Object.assign(ACOES,{
