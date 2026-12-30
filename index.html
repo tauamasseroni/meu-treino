@@ -553,12 +553,14 @@ function chegou(q){
   if(cmd===0xA3&&d.length>=5){
     const gramas=u32(d,0)&0x3FFFF;
     enviarBt([0xB0,q[0],0]);
-    if(ui.bal.gramas===gramas)return;
-    ui.bal.gramas=gramas;
     const imp=[];for(let i=5;i+1<d.length;i+=2)imp.push(((d[i]<<8)|d[i+1])/10);
+    /* a balança repete o resultado; uma repetição só conta se trouxer a impedância que faltava */
+    const temImp=imp.some(x=>x>0);
+    if(ui.bal.gramas===gramas&&(ui.bal.temImp||!temImp))return;
+    ui.bal.gramas=gramas;ui.bal.temImp=temImp;
     const p=perfil(),c=composicao(num(p.altura),gramas/1000,imp);
     ui.bal.res=c||{peso:r1(gramas/1000)};
-    ui.bal.status=c?'Medição completa':'Só o peso. Suba descalço e segure a barra de mão até terminar.';
+    ui.bal.status=c?'Medição completa':'Só veio o peso. Suba de novo, descalço, segurando a barra de mão com os braços esticados, e só desça quando o visor da balança terminar.';
     anota('impedâncias: '+imp.join(', '));
     render();
   }
