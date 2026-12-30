@@ -2349,10 +2349,10 @@ V.rel=()=>{
 };
 
 /* ---------- músculos por nível: grupo no simples, partes no avançado ---------- */
-const MUS_GRUPO={pei:'Peito',cos:'Costas',omb:'Ombros',bic:'Bíceps',tri:'Tríceps',qua:'Quadríceps',pos:'Posterior',glu:'Glúteos',pan:'Panturrilha',abd:'Abdômen'};
+const MUS_GRUPO={pei:'Peito',cos:'Costas',omb:'Ombros',bic:'Bíceps',tri:'Tríceps',qua:'Quadríceps',pos:'Posterior',glu:'Glúteos',pan:'Panturrilha',abd:'Abdômen',ant:'Antebraço'};
 const MUS_PARTE={'pei.s':'Peito superior','pei.m':'Peito médio','pei.i':'Peito inferior','cos.t':'Trapézio','cos.r':'Meio das costas','cos.d':'Dorsal','cos.l':'Lombar','omb.a':'Ombro anterior','omb.l':'Ombro lateral','omb.p':'Ombro posterior',
 'bic.l':'Bíceps cabeça longa','bic.c':'Bíceps cabeça curta','bic.b':'Braquial','tri.l':'Tríceps cabeça longa','tri.t':'Tríceps cabeça lateral','tri.m':'Tríceps cabeça medial','qua.r':'Reto femoral','qua.l':'Vasto lateral','qua.m':'Vasto medial',
-'pos.b':'Bíceps femoral','pos.s':'Semitendíneo','glu.x':'Glúteo máximo','glu.d':'Glúteo médio','pan.g':'Gastrocnêmio','pan.s':'Sóleo','abd.r':'Reto abdominal','abd.o':'Oblíquos'};
+'pos.b':'Bíceps femoral','pos.s':'Semitendíneo','glu.x':'Glúteo máximo','glu.d':'Glúteo médio','pan.g':'Gastrocnêmio','pan.s':'Sóleo','abd.r':'Reto abdominal','abd.o':'Oblíquos','ant.f':'Flexores do antebraço','ant.e':'Extensores do antebraço'};
 const MUS_MEDIO={'pei.s':'Peito superior','pei.m':'Peito','pei.i':'Peito','cos.t':'Trapézio','cos.r':'Dorsais','cos.d':'Dorsais','cos.l':'Lombar','omb.a':'Ombro anterior','omb.l':'Ombro lateral','omb.p':'Ombro posterior','abd.r':'Abdômen','abd.o':'Oblíquos'};
 const musNome=p=>nivel()==='avancado'?MUS_PARTE[p]:nivel()==='simples'?MUS_GRUPO[p.slice(0,3)]:MUS_MEDIO[p]||MUS_GRUPO[p.slice(0,3)];
 /* 1 = músculo principal, 0,5 = ajuda. O primeiro nome que bater vale. */
@@ -2369,13 +2369,15 @@ const MUS_REGRAS=[
 [/desenvolvimento|arnold/,{'omb.a':1,'omb.l':.5,...todo('tri',.5)}],
 [/eleva..o lateral/,{'omb.l':1}],[/eleva..o frontal/,{'omb.a':1,'pei.s':.5}],
 [/encolhimento/,{'cos.t':1}],[/remada alta/,{'omb.l':1,'cos.t':.5,'bic.b':.5}],
-[/remada|serrote/,{'cos.r':1,'cos.d':1,'cos.t':.5,'omb.p':.5,'bic.l':.5,'bic.c':.5}],
+[/remada|serrote/,{'ant.f':.5,'cos.r':1,'cos.d':1,'cos.t':.5,'omb.p':.5,'bic.l':.5,'bic.c':.5}],
 [/pullover/,{'cos.d':1,'pei.m':.5,'tri.l':.5}],
-[/puxada|barra fixa|pull ?up|pull ?down/,{'cos.d':1,'cos.r':.5,'bic.l':.5,'bic.c':.5,'bic.b':.5}],
+[/puxada|barra fixa|pull ?up|pull ?down/,{'cos.d':1,'cos.r':.5,'bic.l':.5,'bic.c':.5,'bic.b':.5,'ant.f':.5}],
 [/superman|hiperextens|lombar/,{'cos.l':1,'glu.x':.5}],
 [/stiff|terra romeno/,{...todo('pos'),'glu.x':1,'cos.l':.5}],
-[/terra/,{'glu.x':1,'cos.l':1,...todo('pos',.5),...todo('qua',.5),'cos.t':.5}],
-[/rosca.*(punho|inversa)/,{}],[/rosca martelo/,{'bic.b':1,'bic.l':.5}],[/rosca (scott|concentrada)/,{'bic.c':1,'bic.b':.5}],[/rosca.*inclinad/,{'bic.l':1,'bic.c':.5}],
+[/terra/,{'ant.f':.5,'glu.x':1,'cos.l':1,...todo('pos',.5),...todo('qua',.5),'cos.t':.5}],
+[/(rosca|extens).*(punho.*(invers|pronad)|invers.*punho)|extens.o de punho/,{'ant.e':1}],[/rosca.*punho|punho|hand ?grip|antebra/,{'ant.f':1}],[/rosca invers/,{'ant.e':1,'bic.b':1}],
+[/farmer|fazendeiro|suspens/,{'ant.f':1,'cos.t':.5}],
+[/rosca martelo/,{'bic.b':1,'bic.l':.5,'ant.e':.5}],[/rosca (scott|concentrada)/,{'bic.c':1,'bic.b':.5}],[/rosca.*inclinad/,{'bic.l':1,'bic.c':.5}],
 [/tr.ceps.*(franc|testa|acima|overhead)|franc.s|testa/,{'tri.l':1,'tri.t':.5,'tri.m':.5}],
 [/tr.ceps.*(invertid|supinad)/,{'tri.m':1,'tri.t':.5}],
 [/tr.ceps.*(corda|polia|pulley|barra)/,{'tri.t':1,'tri.m':.5,'tri.l':.5}],
@@ -2412,16 +2414,16 @@ const musMeta=n=>Object.values(MUS_GRUPO).includes(n)?10:6;
 
 /* ---------- corpo humano: músculos treinados ---------- */
 const SILHUETA='M100 58H112C112 68 114 72 121 74C137 78 153 80 161 92C169 104 166 122 168 134C172 150 178 166 180 182C183 196 188 210 190 222C194 232 196 245 190 249C184 252 180 240 176 232C171 219 164 204 160 190C154 176 150 164 148 150C146 140 144 132 141 126C138 142 133 160 130 178C128 190 135 204 137 218C140 240 138 268 133 292C130 304 130 310 132 320C136 338 134 356 128 376C126 388 124 394 127 401C133 408 134 415 124 415H112C108 408 112 398 111 390C110 370 106 350 107 332C108 318 106 310 106 300C104 280 102 250 100 228Z';
-const ANTEBRACO=['','M165 172C173 171 179 186 182 201C186 214 187 223 182 224C174 214 166 196 163 182Z'];
+const ANTEBRACO='M165 172C173 171 179 186 182 201C186 214 187 223 182 224C174 214 166 196 163 182Z';
 const OMBRO_DENTRO='M135 81C144 81 150 83 153 86C152 98 154 110 157 121C151 108 145 96 134 89Z',OMBRO_FORA='M153 86C160 91 164 98 164 106C165 115 162 121 157 122C154 110 152 98 153 86Z';
-const FRENTE=[['','M112 68C118 76 126 79 134 81L116 85C113 81 112 76 112 68Z'],ANTEBRACO,['omb.a',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
+const FRENTE=[['','M112 68C118 76 126 79 134 81L116 85C113 81 112 76 112 68Z'],['ant.f',ANTEBRACO],['omb.a',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
 ['pei.s','M101 90C112 85 128 85 136 91C141 94 144 98 146 102C130 99 114 100 101 104Z'],['pei.m','M101 104C114 100 130 99 146 102C149 107 149 112 148 116C133 115 116 116 101 119Z'],['pei.i','M101 119C116 116 133 115 148 116C141 128 123 133 108 129C103 127 101 123 101 119Z'],
 ['bic.l','M152 121C160 122 166 133 168 145C170 157 168 166 162 168C162 151 158 136 152 121Z'],['bic.c','M152 121C158 136 162 151 162 168C154 160 148 143 148 130Z'],['bic.b','M164 170C167 169 169 167 171 162C173 168 172 174 167 175Z'],
 ['abd.r','M101 133Q110 130 116 134Q118 141 115 146Q108 149 101 146Z'],['abd.r','M101 149Q110 147 116 150Q117 157 115 162Q108 165 101 162Z'],['abd.r','M101 165Q109 163 115 166Q116 173 114 178Q108 180 101 178Z'],['abd.r','M101 181Q109 180 114 182C113 196 108 208 101 213Z'],
 ['abd.o','M120 133C128 135 135 132 139 128C135 148 130 166 128 182C124 192 120 197 117 200C119 178 120 152 120 133Z'],
 ['qua.l','M124 202C135 208 138 228 137 248C136 268 132 284 126 293C126 268 124 232 124 202Z'],['qua.r','M110 212C119 204 123 228 123 252C123 272 120 286 116 291C110 272 106 238 110 212Z'],['qua.m','M103 246C108 260 113 276 114 290C112 299 106 299 105 292C103 278 102 260 103 246Z'],
 ['pan.g','M123 312C132 321 132 346 126 369C121 354 119 330 123 312Z'],['pan.s','M109 317C115 330 116 349 112 362C108 349 106 329 109 317Z']];
-const COSTAS=[ANTEBRACO,['omb.p',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
+const COSTAS=[['ant.e',ANTEBRACO],['omb.p',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
 ['cos.t','M101 64C110 68 111 76 133 83C122 92 111 108 101 138Z'],['cos.r','M128 90C141 90 148 101 145 112C134 112 124 116 115 121C118 108 121 96 128 90Z'],['cos.d','M142 116C139 134 132 154 122 170C114 176 108 172 102 180V144C112 128 126 118 142 116Z'],['cos.l','M102 183C109 182 116 176 121 174L124 195C117 199 108 201 102 196Z'],
 ['tri.t','M152 122C163 120 169 135 169 151C168 154 164 153 162 149C160 138 157 129 152 122Z'],['tri.l','M151 123C156 132 159 141 159 150C158 154 156 153 154 151C150 143 148 132 151 123Z'],['tri.m','M156 155C159 152 164 154 168 155C168 163 166 168 162 169C159 165 157 160 156 155Z'],
 ['glu.x','M101 205C112 201 130 200 135 214C139 231 128 245 113 245C106 245 101 239 101 232Z'],['glu.d','M103 196C114 191 128 193 133 208C124 200 113 198 103 202Z'],
