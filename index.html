@@ -78,6 +78,9 @@ svg{display:block;width:100%;height:auto}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px 0;border-radius:8px;font:600 14px system-ui,sans-serif}
 .seg button.on{background:var(--ac);color:var(--acx)}
+.seg.muitas button{flex:1 0 auto;font-size:13px;padding:9px 4px}
+.dose{width:100%;margin-top:8px;padding:12px;border-radius:11px;border:2px solid var(--line);background:none;color:var(--txt);font:600 15px system-ui,sans-serif;text-align:left}
+.dose.done{background:var(--ac);border-color:var(--ac);color:var(--acx)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .btn:active,nav button:active{transform:scale(.96)}
 .cal span{position:relative;cursor:pointer}
@@ -216,7 +219,7 @@ const nivel=()=>S.cfg.cfg?.nivel||'moderado';
 const simples=()=>nivel()==='simples',avancado=()=>nivel()==='avancado';
 const NIVEIS=[['simples','🟢 Simples','Só o treino: veja o que fazer e toque para marcar.'],['moderado','🟡 Moderado','Pesos, histórico, comida e corpo.'],['avancado','🔴 Avançado','Tudo: relatório, aquecimento, drop, bi-set, anilhas e mais.']];
 const cartaoNivel=titulo=>`<div class="card"><h2>${titulo}</h2>${NIVEIS.map(([k,r,d])=>`<button class="nivel ${S.cfg.cfg?.nivel===k?'on':''}" data-a="nivel" data-v="${k}">${r}<span>${d}</span></button>`).join('')}<p class="mut" style="margin-top:8px">Dá para mudar quando quiser no 🎨.</p></div>`;
-const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
+const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
 
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
@@ -285,7 +288,7 @@ const EXAMES=[['glic','Glicose em jejum','mg/dL'],['hba1c','Hemoglobina glicada'
 ['hb','Hemoglobina','g/dL'],['leuco','Leucócitos','/mm³'],['plaq','Plaquetas','/mm³'],['ferr','Ferritina','ng/mL'],['tgo','TGO (AST)','U/L'],['tgp','TGP (ALT)','U/L'],['creat','Creatinina','mg/dL'],['ureia','Ureia','mg/dL'],['urico','Ácido úrico','mg/dL'],
 ['tsh','TSH','µUI/mL'],['t4','T4 livre','ng/dL'],['vitd','Vitamina D','ng/mL'],['b12','Vitamina B12','pg/mL'],['testo','Testosterona total','ng/dL'],['pcr','PCR','mg/L']];
 const marcadores=()=>[...EXAMES,...(S.cfg.cfg?.marcadores||[]).map(m=>[m.k,m.nome,m.un])];
-const exames=()=>Object.values(S.saude).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id));
+const exames=()=>Object.values(S.saude).filter(x=>!x.tipo).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id));
 const faixaDe=k=>S.cfg.cfg?.refs?.[k]||{};
 const temNum=v=>v!==undefined&&v!==null&&v!=='';
 /* aceita "5,4", "<0,5" e, nas contagens, "250.000" */
@@ -317,6 +320,21 @@ function telaMarcador(){
   <div class="card">${grafico(l.map(x=>[x.data,x.vals[k]]),esc(u))}</div>
   <div class="card"><h2>Faixa do seu laudo</h2><div class="grid2">${campo('r_min','Mínimo',temNum(f.min)?fmt(f.min):'')}${campo('r_max','Máximo',temNum(f.max)?fmt(f.max):'')}</div><p class="mut" id="r_erro" style="margin-top:6px">Copie do laudo. Pode deixar um dos dois vazio.</p>${bt('salvarFaixa','Salvar faixa','ac wide',k)}</div>
   <div class="card"><h2>Resultados</h2>${l.slice().reverse().map(x=>`<div class="list"><span>${dataCheia(x.data)}</span><span><b>${fmt(x.vals[k])} ${esc(u)}</b> ${situacao(k,x.vals[k])}</span></div>`).join('')||'<div class="mut">Sem resultados.</div>'}</div>`;
+}
+
+/* ---------- pressão, glicose e remédios (mesma coleção dos exames, separados pelo tipo) ---------- */
+const doTipo=t=>Object.values(S.saude).filter(x=>x.tipo===t);
+const medidas=t=>doTipo(t).sort((a,b)=>(a.data+a.hora+a.id).localeCompare(b.data+b.hora+b.id));
+const agora=()=>new Date().toTimeString().slice(0,5);
+const MOMENTOS=['Em jejum','Antes da refeição','2 h depois da refeição','Antes de dormir','Outro'];
+const quando=(id)=>`<div class="grid2" style="margin-bottom:8px"><div><label for="${id}_data">Dia</label><input id="${id}_data" type="date" value="${hoje()}"></div><div><label for="${id}_hora">Hora</label><input id="${id}_hora" type="time" value="${agora()}"></div></div>`;
+const linhasMedida=(l,txt)=>l.length?`<div class="card"><h2>Registros</h2>${l.slice().reverse().slice(0,60).map(x=>`<div class="list"><div>${txt(x)}<div class="mut">${dataCheia(x.data)} ${esc(x.hora)}</div></div>${apagar('apagaExame',x.id)}</div>`).join('')}</div>`:'';
+const remedios=()=>doTipo('remedio').sort((a,b)=>a.nome.localeCompare(b.nome));
+const doses=()=>remedios().flatMap(r=>r.horarios.map(h=>({r,h,ok:!!r.tomadas?.[hoje()]?.includes(h)}))).sort((a,b)=>a.h.localeCompare(b.h));
+const botaoDose=({r,h,ok})=>`<button class="dose ${ok?'done':''}" data-a="tomei" data-v="${r.id}|${h}">${ok?'✓ ':'○ '}${esc(h)} · ${esc(r.nome)}${r.dose?' ('+esc(r.dose)+')':''}</button>`;
+function cartaoDoses(){
+  const l=doses();
+  return l.length?`<div class="card"><h2>💊 Remédios de hoje</h2>${l.map(botaoDose).join('')}</div>`:'';
 }
 
 /* ---------- telas ---------- */
@@ -1125,7 +1143,7 @@ V.inicio=()=>{
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>
   <div class="card row"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('aba','Pesar','sm','corpo')}</div>
-  ${mapaCorpo()}
+  ${cartaoDoses()}${mapaCorpo()}
   ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${cartaoInstalar()}`;
 };
 
@@ -1229,6 +1247,34 @@ V.saude=()=>{
   ${l.length?`<div class="card"><h2>Exames registrados</h2>${l.slice().reverse().map(x=>`<div class="list"><div><b>${dataCheia(x.data)}</b><div class="mut">${x.lab?esc(x.lab)+' · ':''}${Object.keys(x.vals||{}).length} ${Object.keys(x.vals||{}).length===1?'resultado':'resultados'}</div></div>${apagar('apagaExame',x.id)}</div>`).join('')}</div>`:''}`;
 };
 
+V.pressao=()=>{
+  const l=medidas('pressao'),ult=l.slice(-7),media=k=>Math.round(ult.reduce((a,x)=>a+x[k],0)/ult.length);
+  return `<div class="card"><h2>🫀 Medir pressão</h2>${quando('pa')}
+  <div class="grid3">${campo('pa_sis','Máxima','','numeric')}${campo('pa_dia','Mínima','','numeric')}${campo('pa_pulso','Pulso','','numeric')}</div>
+  <p class="mut" id="pa_erro" style="color:var(--err)"></p>${bt('salvarPressao','Salvar','ac wide')}</div>
+  ${l.length?`<div class="card"><div class="mut">Média das últimas ${ult.length} medições</div><div class="big">${media('sis')} × ${media('dia')}</div></div>
+  <div class="card"><h2>Máxima ao longo do tempo</h2>${grafico(l.slice(-30).map(x=>[x.data,x.sis]),'mmHg')}</div>`:''}
+  ${linhasMedida(l,x=>`<b>${x.sis} × ${x.dia}</b>${x.pulso?' · '+x.pulso+' bpm':''}`)}`;
+};
+V.glicose=()=>{
+  const l=medidas('glic');
+  return `<div class="card"><h2>🩸 Glicose do dia</h2>${quando('gl')}
+  <div class="grid2"><div>${campo('gl_valor','Resultado (mg/dL)','','numeric')}</div><div><label for="gl_momento">Momento</label><select id="gl_momento">${MOMENTOS.map(m=>`<option>${m}</option>`).join('')}</select></div></div>
+  <p class="mut" id="gl_erro" style="color:var(--err)"></p>${bt('salvarGlicose','Salvar','ac wide')}</div>
+  ${l.length?`<div class="card">${grafico(l.slice(-30).map(x=>[x.data,x.valor]),'mg/dL')}</div>`:''}
+  ${linhasMedida(l,x=>`<b>${fmt(x.valor)} mg/dL</b> · ${esc(x.momento)}`)}`;
+};
+V.remedios=()=>{
+  const l=remedios();
+  return `${cartaoDoses()}
+  <div class="card"><h2>Novo remédio</h2>${campo('rm_nome','Nome','','text')}<div style="margin-top:8px">${campo('rm_dose','Dose (ex.: 1 comprimido)','','text')}</div>
+  <div style="margin-top:8px">${campo('rm_comp','Composição (copie da caixa ou da bula)','','text')}</div>
+  <label style="margin-top:8px">Horários (preencha os que usar)</label><div class="grid2">${[0,1,2,3].map(i=>`<input id="rm_h${i}" type="time" aria-label="horário ${i+1}">`).join('')}</div>
+  <p class="mut" id="rm_erro" style="color:var(--err)"></p>${bt('salvarRemedio','Adicionar','ac wide')}</div>
+  ${l.length?`<div class="card"><h2>Meus remédios</h2>${l.map(r=>`<div class="list"><div>${esc(r.nome)}<div class="mut">${[esc(r.dose),r.horarios.join(', ')].filter(Boolean).join(' · ')}</div>${r.comp?`<div class="mut">Composição: ${esc(r.comp)}</div>`:''}<a class="btn sm" style="margin-top:6px" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent('bula '+r.nome+' composição Anvisa')}">📄 Ver bula</a></div>${apagar('apagaExame',r.id)}</div>`).join('')}</div>`:''}
+  <p class="mut" style="margin:0 2px">O app mostra os remédios do dia, mas não toca alarme com ele fechado.</p>`;
+};
+
 /* ---------- relatório ---------- */
 function relatorio(n){
   const fim=hoje(),ini=somaDias(fim,1-n),ant=somaDias(ini,-n),no=d=>d>=ini&&d<=fim;
@@ -1267,14 +1313,14 @@ V.rel=()=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['saude','Exames']],saude:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
   if(!g||ui.form||ui.edit||(t==='treinar'&&S.draft))return '';
   const abas=g.filter(([k])=>abaPermitida(k)===k);
   if(abas.length<2)return '';
-  return `<div class="seg">${abas.map(([k,r])=>`<button data-a="aba" data-v="${k}" class="${k===t?'on':''}">${r}</button>`).join('')}</div>`;
+  return `<div class="seg${abas.length>3?' muitas':''}">${abas.map(([k,r])=>`<button data-a="aba" data-v="${k}" class="${k===t?'on':''}">${r}</button>`).join('')}</div>`;
 }
 Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro:'tudo',diaSel:'',aberto:'',periodo:7});
 
@@ -1511,6 +1557,27 @@ const A={
     put('cfg','cfg',{...S.cfg.cfg,refs:{...S.cfg.cfg?.refs,[k]:{min,max}}});aviso('Faixa salva');
   },
   apagaExame:v=>put('saude',v,null),
+  salvarPressao:()=>{
+    const sis=Math.round(num($('#pa_sis').value)),dia=Math.round(num($('#pa_dia').value)),pulso=Math.round(num($('#pa_pulso').value));
+    if(!(sis>=50&&sis<=300&&dia>=30&&dia<=200&&sis>dia)){$('#pa_erro').textContent='Confira a máxima e a mínima (ex.: 120 e 80).';return false}
+    const id=uid();put('saude',id,{id,tipo:'pressao',data:$('#pa_data').value||hoje(),hora:$('#pa_hora').value||agora(),sis,dia,...(pulso?{pulso}:{})});aviso('Pressão salva');
+  },
+  salvarGlicose:()=>{
+    const valor=num($('#gl_valor').value);
+    if(!(valor>=20&&valor<=1000)){$('#gl_erro').textContent='Confira o resultado (em mg/dL).';return false}
+    const id=uid();put('saude',id,{id,tipo:'glic',data:$('#gl_data').value||hoje(),hora:$('#gl_hora').value||agora(),valor,momento:$('#gl_momento').value});aviso('Glicose salva');
+  },
+  salvarRemedio:()=>{
+    const nome=$('#rm_nome').value.trim().slice(0,60),horarios=[...new Set([0,1,2,3].map(i=>$('#rm_h'+i).value).filter(Boolean))].sort();
+    if(!nome||!horarios.length){$('#rm_erro').textContent='Informe o nome e pelo menos um horário.';return false}
+    const id=uid();put('saude',id,{id,tipo:'remedio',nome,dose:$('#rm_dose').value.trim().slice(0,40),comp:$('#rm_comp').value.trim().slice(0,300),horarios,tomadas:{}});aviso('Remédio adicionado');
+  },
+  tomei:v=>{
+    const [id,h]=v.split('|'),r=S.saude[id],d=hoje(),feitas=r.tomadas?.[d]||[];
+    /* guarda só os últimos 90 dias, para o registro não crescer sem fim */
+    const tomadas=Object.fromEntries(Object.entries({...r.tomadas,[d]:feitas.includes(h)?feitas.filter(x=>x!==h):[...feitas,h]}).sort().slice(-90));
+    put('saude',id,{...r,tomadas});
+  },
   salvarCorpo:()=>{
     const d=$('#m_data').value||hoje(),o={...S.corpo[d],id:d};let n=0;
     MED.slice(0,MANUAL).forEach(([k])=>{const v=num($('#m_'+k).value);if(v){o[k]=v;n++}});
