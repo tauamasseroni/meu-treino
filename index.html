@@ -1720,23 +1720,49 @@ function lerPrato(texto){
     return [{nome:c[0].slice(0,50)+(g?' ('+Math.round(g)+' g)':''),kcal:Math.round(kcal),p,c:carb,g:gord}];
   }).slice(0,20);
 }
-function previaPrato(){
-  const t=ui.prato.resp.trim();if(!t)return '';
-  const l=lerPrato(t);
-  if(!l.length)return '<p class="mut" style="color:var(--err)">Não achei os alimentos nesse texto. Copie a resposta inteira da IA, ou peça a ela para responder no formato do pedido.</p>';
+const lidosPrato=()=>ui.prato.itens||lerPrato(ui.prato.resp);
+function listaPrato(l){
   return l.map(x=>`<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${fmt(x.p)} g prot.${cg(x.c,x.g)}</div></div><span class="mut">${x.kcal} kcal</span></div>`).join('')
     +`<p class="mut" style="margin-top:6px">São estimativas pela foto. Depois de adicionar, toque num alimento para corrigir.</p>`+bt('pratoSalva','✓ Adicionar '+Math.round(totais(l).kcal)+' kcal','ac wide');
 }
+function previaPrato(){
+  const t=ui.prato.resp.trim();if(!t)return '';
+  const l=lerPrato(t);
+  return l.length?listaPrato(l):'<p class="mut" style="color:var(--err)">Não achei os alimentos nesse texto. Copie a resposta inteira da IA, ou peça a ela para responder no formato do pedido.</p>';
+}
+/* leitura automática: a foto vai para a função no Supabase, que pergunta ao Gemini. A chave fica lá, nunca aqui */
+const ERROS_PRATO={sem_chave:'A leitura automática ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
+  limite:'Acabou a cota grátis por agora. Espere um pouco e tente de novo.',nao_liberado:'Esta conta não está liberada para a leitura automática.',sem_login:'Entre na sua conta de novo para usar a leitura automática.'};
+const lendoAuto=()=>!!sessao&&nuvemLigada;
+async function lerFotoPrato(){
+  const f=ui.prato,img=f.img;if(!img)return;
+  f.lendo=true;f.erro='';f.itens=null;render();
+  let itens=null,erro='';
+  try{
+    const r=await fetch(SB_URL+'/functions/v1/ler-prato',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({imagem:img.split(',')[1]})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!Array.isArray(j.itens))erro=ERROS_PRATO[j.erro]||'Não consegui ler a foto. Tente de novo.';
+    else if(!j.itens.length)erro='Não achei comida nessa foto. Tente outra, de cima e com boa luz.';
+    else itens=j.itens.map(x=>({nome:x.nome+(x.gramas?' ('+Math.round(x.gramas)+' g)':''),kcal:Math.round(x.kcal),p:x.p,c:x.c,g:x.g}));
+  }catch(e){erro='Sem conexão. Confira a internet e tente de novo.'}
+  if(ui.prato!==f||f.img!==img)return;  /* trocou a foto ou saiu enquanto lia */
+  f.lendo=false;f.erro=erro;f.itens=itens;
+  if(ui.form==='prato')render();
+}
 function cartaoPrato(){
-  const f=ui.prato;
-  return `<div class="card"><h2>Foto do prato</h2><p class="mut">A sua IA (Gemini, ChatGPT ou Claude) olha a foto e você cola a resposta aqui. Não custa nada ao app.</p>
+  const f=ui.prato,auto=lendoAuto(),manual=!auto||!!f.erro;
+  const foto=`${f.img?`<img src="${f.img}" alt="seu prato" style="max-width:100%;max-height:220px;border-radius:11px;display:block;margin:0 auto 8px">`:''}
+  <label class="btn wide anexo${f.img?'':' ac'}" style="text-align:center">${f.img?'Trocar a foto':'Tirar ou escolher foto'}<input type="file" accept="image/*" id="pr_arq"></label>`;
+  return `<div class="card"><h2>Foto do prato</h2><p class="mut">${auto?'Tire a foto e os alimentos aparecem sozinhos. A foto vai para o Google analisar, e no plano grátis ele pode usá-la para melhorar os produtos dele.':'A sua IA (Gemini, ChatGPT ou Claude) olha a foto e você cola a resposta aqui. Não custa nada ao app.'}</p>
   <div class="chips" style="flex-wrap:wrap">${REFEICOES.map(([k,r])=>bt('pratoRef',r,'sm'+(ui.ref===k?' ac':''),k)).join('')}</div>
-  <p><b>1.</b> Tire a foto</p>${f.img?`<img src="${f.img}" alt="seu prato" style="max-width:100%;max-height:220px;border-radius:11px;display:block;margin:0 auto 8px">`:''}
-  <label class="btn wide anexo${f.img?'':' ac'}" style="text-align:center">${f.img?'Trocar a foto':'Tirar ou escolher foto'}<input type="file" accept="image/*" id="pr_arq"></label>
-  <p><b>2.</b> Mande para a sua IA</p>${bt('pratoEnvia','Enviar foto e pedido','wide'+(f.img&&!f.resp?' ac':''))}<p class="mut" id="pr_msg">${esc(f.msg)}</p>
-  <p><b>3.</b> Copie a resposta de lá e cole aqui</p>${bt('pratoCola','📋 Colar resposta','wide')}
+  ${auto?'':'<p><b>1.</b> Tire a foto</p>'}${foto}
+  ${f.lendo?'<p class="mut" role="status" style="text-align:center">Olhando a foto…</p>':''}
+  ${f.itens?listaPrato(f.itens):''}
+  ${f.erro?`<p style="color:var(--err)" role="alert">${esc(f.erro)}</p>${bt('pratoLer','Tentar de novo','ac wide')}<p class="mut" style="margin-top:12px">Ou use a sua IA:</p>`:''}
+  ${manual?`<p><b>${auto?1:2}.</b> Mande para a sua IA</p>${bt('pratoEnvia','Enviar foto e pedido','wide'+(!auto&&f.img&&!f.resp?' ac':''))}<p class="mut" id="pr_msg">${esc(f.msg)}</p>
+  <p><b>${auto?2:3}.</b> Copie a resposta de lá e cole aqui</p>${bt('pratoCola','📋 Colar resposta','wide')}
   <textarea id="pr_resp" rows="4" aria-label="resposta da IA" placeholder="Arroz branco | 150 | 195 | 4 | 42 | 0" style="width:100%;margin-top:8px">${esc(f.resp)}</textarea>
-  <div id="pr_prev">${previaPrato()}</div>${bt('voltar','Cancelar','wide')}</div>`;
+  <div id="pr_prev">${previaPrato()}</div>`:''}${bt('voltar','Cancelar','wide')}</div>`;
 }
 const avisoPrato=t=>{ui.prato.msg=t;const e=$('#pr_msg');if(e)e.textContent=t};
 async function enviarPrato(){
@@ -1964,12 +1990,13 @@ Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro
 const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
   novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
-  fotoPrato:()=>{ui.form='prato';ui.ref=refAgora();ui.prato={img:'',resp:'',msg:''}},
+  fotoPrato:()=>{ui.form='prato';ui.ref=refAgora();ui.prato={img:'',resp:'',msg:'',itens:null,lendo:false,erro:''}},
+  pratoLer:()=>{lerFotoPrato();return false},
   pratoRef:v=>{ui.ref=v},
   pratoEnvia:()=>{enviarPrato();return false},
   pratoCola:()=>{navigator.clipboard.readText().then(t=>{ui.prato.resp=t;render()}).catch(()=>avisoPrato('Toque e segure na caixa abaixo e escolha Colar.'));return false},
   pratoSalva:()=>{
-    const l=lerPrato(ui.prato.resp);if(!l.length)return false;
+    const l=lidosPrato();if(!l.length)return false;
     l.forEach((x,i)=>{const id=uid()+i;put('comida',id,{id,data:ui.data,ref:ui.ref,qtd:1,...x})});
     ui.form=null;aviso(l.length===1?'1 alimento adicionado':l.length+' alimentos adicionados');
   },
@@ -2356,7 +2383,7 @@ document.addEventListener('change',e=>{
 });
 /* ---------- anexos, IA, sem internet e lembretes ---------- */
 document.addEventListener('change',async e=>{
-  if(e.target.id==='pr_arq'){const arq=e.target.files[0];if(arq)prepararArquivo(arq,1100).then(d=>{ui.prato.img=d;ui.prato.resp='';ui.prato.msg='';render()},err=>aviso(err.message));return}
+  if(e.target.id==='pr_arq'){const arq=e.target.files[0];if(arq)prepararArquivo(arq,1100).then(d=>{Object.assign(ui.prato,{img:d,resp:'',msg:'',erro:'',itens:null,lendo:false});render();if(lendoAuto())lerFotoPrato()},err=>aviso(err.message));return}
   const t=e.target;
   if(t.id==='ft_antes'){ui.antes=t.value;render()}
   if(t.id==='ft_depois'){ui.depois=t.value;render()}
