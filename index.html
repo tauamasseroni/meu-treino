@@ -619,6 +619,7 @@ const campo=(id,rot,val='',mode='decimal')=>`<div><label for="${id}">${rot}</lab
 V.treinar=()=>{
   if(ui.form==='resumo'&&ui.fim)return telaResumo();
   if(ui.form==='prontos')return telaProntos();
+  if(ui.form==='quest')return telaQuest();
   if(ui.form==='fala')return telaFala();
   if(S.draft)return telaTreino();
   if(ui.form==='cardio')return formCardio();
@@ -629,7 +630,7 @@ V.treinar=()=>{
   ${simples()?'':bt('falar','🎤 Falar o treino','ac wide')}
   <h3>Musculação</h3>
   ${fs.map(f=>{const u=ts.find(t=>t.ficha===f.id);return `<div class="card row"><div class="grow"><h2 style="margin:0">${esc(f.nome)}</h2><div class="mut">${f.ex.length} exercícios · ${u?'último '+br(u.data):'ainda não feito'}${f.id===prox&&fs.length>1?' · <b style="color:var(--act)">é a vez</b>':''}</div></div>${f.ex.length?bt('comecar','Começar',f.id===prox?'ac':'',f.id):''}</div>`}).join('')
-    ||`<div class="card"><div class="mut">Você ainda não tem ficha. Monte seu plano com Dia A, B, C…</div>${bt('prontos','📋 Escolher um treino pronto','ac wide')}${bt('aba','Montar o meu','wide','fichas')}</div>`}
+    ||`<div class="card"><div class="mut">Você ainda não tem ficha. Monte seu plano com Dia A, B, C…</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}</div>`}
   <h3>Corrida, caminhada e outros</h3>
   ${bt('cardio','Registrar atividade','wide')}`;
 };
@@ -708,6 +709,7 @@ function formCardio(){
 
 V.fichas=()=>{
   if(ui.form==='prontos')return telaProntos();
+  if(ui.form==='quest')return telaQuest();
   if(ui.form==='equip')return telaEquip();
   if(ui.form==='sugerir')return telaSugerir();
   if(ui.edit){
@@ -726,7 +728,7 @@ V.fichas=()=>{
     ${S.fichas[f.id]?`<div style="text-align:center;margin-top:8px">${apagar('apagaFicha',f.id,'Apagar ficha')}</div>`:''}`;
   }
   const fs=fichas();
-  return `${bt('prontos','📋 Treinos prontos','wide')}<div class="grid2" style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos')}${bt('sugerir','✨ Sugerir treino')}</div>`
+  return `${bt('prontos','📋 Montar meu treino','wide')}<div class="grid2" style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos')}${bt('sugerir','✨ Sugerir treino')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}</div>
     ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')
@@ -1573,7 +1575,7 @@ V.inicio=()=>{
     <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k)?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
   <div class="card">${S.draft?`<b>Treino em andamento: ${esc(S.draft.nome)}</b>${bt('aba','Continuar','ac wide','treinar')}`
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
-    :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Escolher um treino pronto','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
+    :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
   ${simples()?'':`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>
@@ -2190,7 +2192,7 @@ const A={
   tmais:()=>{fimT+=15000;passo();return false},
   tfim:()=>{parar();return false}
 };
-const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame','apagaCombo','apagaFoto','tiraLaudo'];
+const PEDE_DOIS=['qTroca','apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame','apagaCombo','apagaFoto','tiraLaudo'];
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
@@ -2568,6 +2570,121 @@ Object.assign(ACOES,{
     for(const k of ['msk','osso','score','visc','tmb','sub','smi','idadec','whr',...SEGS.flatMap(s=>['sm_'+s[0],'sg_'+s[0]])]){const v=le(k);if(v)o[k]=v}
     const h=num(perfil().altura)/100;if(h)o.imc=r1v(peso/(h*h));
     put('corpo',d,o);ui.bioVer=d;ui.form=null;aviso('Medição salva');
+  }
+});
+
+/* ---------- questionário que monta o plano ---------- */
+/* [músculo, nome, aparelhos que servem ('' = só o corpo), evitar se dói: o ombro, j joelho, l lombar, p punho, c cotovelo, q quadril] */
+const BANCO_EX=[
+['Peito','Supino reto','Barra+Banco,Smith+Banco',''],['Peito','Supino com halteres','Halteres+Banco',''],['Peito','Supino inclinado com halteres','Halteres+Banco',''],['Peito','Crucifixo na polia','Polia / crossover','o'],['Peito','Crucifixo com halteres','Halteres+Banco','o'],['Peito','Supino com elástico','Elásticos',''],['Peito','Flexão de braço','','p'],['Peito','Flexão de braço inclinada','','p'],['Peito','Flexão de braço com pés elevados','','op'],
+['Costas','Puxada frontal','Puxador (costas),Polia / crossover',''],['Costas','Remada curvada','Barra,Halteres','l'],['Costas','Remada unilateral','Halteres,Kettlebell',''],['Costas','Barra fixa','Barra fixa','oc'],['Costas','Remada na polia','Polia / crossover',''],['Costas','Remada com elástico','Elásticos',''],['Costas','Remada com mochila','','l'],['Costas','Superman no chão','','l'],
+['Ombros','Desenvolvimento','Halteres,Barra,Kettlebell,Elásticos','o'],['Ombros','Elevação lateral','Halteres,Elásticos',''],['Ombros','Elevação frontal','Halteres,Elásticos','o'],['Ombros','Crucifixo inverso','Halteres,Elásticos,Polia / crossover',''],['Ombros','Flexão pike','','op'],['Ombros','Elevação lateral com garrafas','',''],
+['Bíceps','Rosca direta','Barra,Halteres,Elásticos','c'],['Bíceps','Rosca martelo','Halteres,Kettlebell',''],['Bíceps','Rosca concentrada','Halteres,Kettlebell',''],['Bíceps','Rosca na polia','Polia / crossover','c'],['Bíceps','Rosca com mochila','',''],
+['Tríceps','Tríceps na polia','Polia / crossover',''],['Tríceps','Tríceps francês','Halteres,Kettlebell','oc'],['Tríceps','Tríceps com elástico','Elásticos',''],['Tríceps','Mergulho no banco','Banco','op'],['Tríceps','Flexão diamante','','pc'],['Tríceps','Tríceps na cadeira','','op'],
+['Quadríceps','Agachamento livre','Barra,Smith','jlq'],['Quadríceps','Leg press','Leg press',''],['Quadríceps','Agachamento goblet','Halteres,Kettlebell','j'],['Quadríceps','Cadeira extensora','Cadeira extensora','j'],['Quadríceps','Agachamento sem peso','','j'],['Quadríceps','Afundo','','jq'],['Quadríceps','Agachamento na parede (isométrico)','',''],
+['Posterior','Mesa flexora','Mesa flexora',''],['Posterior','Stiff','Barra,Halteres,Kettlebell','l'],['Posterior','Flexora com elástico','Elásticos',''],['Posterior','Ponte com calcanhares (posterior)','',''],
+['Glúteos','Elevação pélvica','',''],['Glúteos','Abdução de quadril com elástico','Elásticos',''],['Glúteos','Agachamento búlgaro','Banco','jq'],['Glúteos','Coice de glúteo','',''],['Glúteos','Abdução de quadril deitado','',''],
+['Panturrilha','Panturrilha em pé','',''],['Panturrilha','Panturrilha sentado','Halteres,Banco',''],
+['Abdômen','Abdominal','',''],['Abdômen','Prancha','','o'],['Abdômen','Elevação de pernas','','lq'],['Abdômen','Abdominal bicicleta','','']];
+const ACADEMIA=APARELHOS.slice();
+const LUGARES=[['academia','Academia completa',ACADEMIA],['predio','Academia pequena ou do prédio',['Halteres','Banco','Polia / crossover','Esteira','Bicicleta','Colchonete']],['casa','Em casa, com alguns aparelhos',[]],['nada','Em casa, sem aparelho',[]],['rua','Parque ou ao ar livre',['Barra fixa']]];
+const DOI=[['o','Ombro'],['j','Joelho'],['l','Lombar'],['p','Punho'],['c','Cotovelo'],['q','Quadril']];
+const DIV={todo:[['Corpo todo A',['Quadríceps','Peito','Costas','Ombros','Posterior','Abdômen','Glúteos','Bíceps','Tríceps']],['Corpo todo B',['Glúteos','Costas','Peito','Posterior','Ombros','Abdômen','Quadríceps','Tríceps','Bíceps']],['Corpo todo C',['Quadríceps','Costas','Peito','Glúteos','Ombros','Abdômen','Panturrilha','Bíceps','Tríceps']]],
+ab:[['Dia A - empurrar e frente da perna',['Quadríceps','Peito','Ombros','Peito','Tríceps','Quadríceps','Abdômen','Ombros','Tríceps']],['Dia B - puxar e posterior',['Costas','Posterior','Costas','Glúteos','Bíceps','Abdômen','Panturrilha','Posterior','Bíceps']]],
+abc:[['Dia A - peito, ombros e tríceps',['Peito','Ombros','Peito','Tríceps','Ombros','Tríceps','Peito','Abdômen','Ombros']],['Dia B - costas e bíceps',['Costas','Costas','Bíceps','Costas','Bíceps','Ombros','Costas','Abdômen','Bíceps']],['Dia C - pernas',['Quadríceps','Posterior','Glúteos','Quadríceps','Panturrilha','Abdômen','Posterior','Glúteos','Quadríceps']]],
+abcd:[['Dia A - peito e tríceps',['Peito','Peito','Tríceps','Peito','Tríceps','Peito','Abdômen','Tríceps','Peito']],['Dia B - costas e bíceps',['Costas','Costas','Bíceps','Costas','Bíceps','Costas','Abdômen','Bíceps','Costas']],['Dia C - pernas',['Quadríceps','Posterior','Glúteos','Quadríceps','Panturrilha','Posterior','Glúteos','Quadríceps','Panturrilha']],['Dia D - ombros e abdômen',['Ombros','Ombros','Abdômen','Ombros','Abdômen','Ombros','Ombros','Abdômen','Panturrilha']]],
+ul:[['Superior 1',['Peito','Costas','Ombros','Bíceps','Tríceps','Peito','Costas','Ombros','Abdômen']],['Inferior 1',['Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Quadríceps','Posterior','Glúteos','Abdômen']],['Superior 2',['Costas','Peito','Ombros','Tríceps','Bíceps','Costas','Peito','Ombros','Abdômen']],['Inferior 2',['Glúteos','Quadríceps','Posterior','Panturrilha','Abdômen','Glúteos','Quadríceps','Posterior','Abdômen']]]};
+const DIVNOMES=[['auto','Pode sugerir'],['todo','Corpo todo'],['ab','AB'],['abc','ABC'],['abcd','ABCD'],['ul','Superior e inferior']];
+const FOCOQ=[['eq','Corpo equilibrado',[]],['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
+const Q_PASSOS=['onde','aparelhos','objetivo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
+const respostas=()=>({onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:'eq',dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest});
+const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
+const possiveis=r=>BANCO_EX.filter(x=>serveCom(x[2],r.onde==='nada'?[]:r.itens)&&!r.lesao.some(l=>x[3].includes(l)));
+function montaPlano(r){
+  const tipo=r.divisao!=='auto'?r.divisao:r.dias<=2?'todo':r.dias===3?(r.nivel==='comeco'?'todo':'abc'):r.dias===4?'ul':r.dias===5?'abcd':'abc';
+  let dias=DIV[tipo];
+  if(tipo==='todo')dias=dias.slice(0,r.dias>=3?3:2);
+  if(tipo==='ul'&&r.dias<=3)dias=dias.slice(0,2);
+  const qtd=r.tempo<=30?4:r.tempo<=45?6:r.tempo<=60?7:9;
+  const [series,reps,desc]={'Força':[4,'4-6',150],'Emagrecer':[3,'15',45],'Condicionamento':[3,'15-20',30]}[r.objetivo]||[r.nivel==='comeco'?3:4,r.nivel==='comeco'?'12':'8-12',60];
+  const pool=possiveis(r).filter(x=>!r.nao.includes(x[1])),prio=FOCOQ.find(f=>f[0]===r.foco)?.[2]||[],usados=new Set(),faltou=new Set();
+  const plano=dias.map(([nome,slots])=>{
+    let lista=slots.slice(0,qtd);
+    /* o foco ganha um exercício a mais nos dias que já trabalham aquele músculo */
+    const extra=prio.find(m=>slots.includes(m));
+    if(extra)lista=[...lista.slice(0,2),extra,...lista.slice(2)].slice(0,qtd);
+    const noDia=new Set(),ex=[];
+    for(const m of lista){
+      const c=pool.filter(x=>x[0]===m&&!noDia.has(x[1]));
+      const o=c.find(x=>!usados.has(x[1]))||c[0];
+      if(!o){if(!pool.some(x=>x[0]===m))faltou.add(m);continue}
+      noDia.add(o[1]);usados.add(o[1]);
+      const tempo=/Prancha|isom/.test(o[1]);
+      ex.push({nome:o[1],series,reps:tempo?'30s':reps,desc,kg:0,m});
+    }
+    return {nome,ex};
+  }).filter(d=>d.ex.length);
+  return {tipo,dias:plano,faltou:[...faltou]};
+}
+const opc=(campo,v,texto,marcado)=>`<button class="dose${marcado?' done':''}" data-a="qMarca" data-v="${esc(campo+'|'+v)}" aria-pressed="${marcado}">${marcado?'✓ ':''}${texto}</button>`;
+function telaQuest(){
+  const r=ui.q.r,p=Q_PASSOS[ui.q.passo];
+  const uma=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo]===v)).join('');
+  const varias=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo].includes(v))).join('');
+  if(p==='plano'){
+    const pl=ui.q.plano,tem=fichas().length;
+    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>
+    ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
+    ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
+    ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b></div><span class="mut">${e.series}×${e.reps}</span></div>`).join('')}</div>`).join('')}
+    ${pl.dias.length?bt('qSalva',tem?'Adicionar às minhas fichas':'Salvar meu plano','ac wide',''):''}${tem&&pl.dias.length?`<div style="text-align:center;margin:8px 0">${apagar('qTroca','troca','Trocar minhas fichas atuais por estas')}</div>`:''}
+    ${bt('qPasso','Mudar respostas','wide',-1)}${bt('voltar','Cancelar','wide')}`;
+  }
+  const corpo={
+    onde:['Onde você vai treinar?',uma('onde',LUGARES)],
+    aparelhos:['O que tem disponível?',varias('itens',APARELHOS.map(a=>[a,a]))],
+    objetivo:['Qual é o seu objetivo?',uma('objetivo',['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>[o,o]))],
+    foco:['O que quer priorizar?',uma('foco',FOCOQ)],
+    dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
+    divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
+    tempo:['Quanto tempo por treino?',uma('tempo',[[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[75,'Mais de 1 hora']])],
+    nivel:['Há quanto tempo você treina?',uma('nivel',[['comeco','Estou começando ou voltando'],['tempo','Treino há mais de 6 meses']])],
+    nao:['Tem algum exercício que você não gosta?','<p class="mut">Toque nos que quer deixar de fora.</p>'+[...new Set(BANCO_EX.map(x=>x[0]))].map(m=>{const l=possiveis(r).filter(x=>x[0]===m);return l.length?`<h3>${m}</h3><div class="chips" style="flex-wrap:wrap">${l.map(x=>{const on=r.nao.includes(x[1]);return bt('qMarca',(on?'✕ ':'')+x[1],'sm'+(on?' ac':''),'nao|'+x[1])}).join('')}</div>`:''}).join('')],
+    lesao:['Tem alguma lesão ou dor?',opc('lesao','','Não tenho',!r.lesao.length)+varias('lesao',DOI)+`<div style="margin-top:8px">${campo('q_obs','Quer anotar alguma coisa?',r.obs,'text')}</div>`]
+  }[p];
+  const total=Q_PASSOS.length-1;
+  return `<div class="card"><div class="mut">Pergunta ${ui.q.passo+1} de ${total}</div><div class="trilho"><i style="width:${(ui.q.passo+1)/total*100}%"></i></div><h2 style="margin-top:12px">${corpo[0]}</h2>${corpo[1]}</div>
+  ${bt('qPasso',p==='lesao'?'Montar meu plano':'Continuar','ac wide',1)}${ui.q.passo?bt('qPasso','Voltar','wide',-1):bt('modelos','Ver modelos prontos, sem perguntas','wide')+bt('voltar','Cancelar','wide')}`;
+}
+Object.assign(ACOES,{
+  prontos:()=>{if(S.tab!=='treinar')S.tab='fichas';ui.form='quest';ui.edit=null;ui.q={passo:0,r:respostas()};$('#main').scrollTop=0},
+  modelos:()=>{ui.form='prontos';$('#main').scrollTop=0},
+  qMarca:v=>{
+    const i=v.indexOf('|'),campo=v.slice(0,i),val=v.slice(i+1),r=ui.q.r;
+    if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
+    if(campo==='lesao'&&!val)r.lesao=[];
+    else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
+    else r[campo]=campo==='dias'||campo==='tempo'?+val:val;
+    if(campo==='onde'){const l=LUGARES.find(x=>x[0]===val)[2];if(val!=='casa')r.itens=l.slice()}
+  },
+  qPasso:v=>{
+    const r=ui.q.r;
+    if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
+    if(+v>0&&Q_PASSOS[ui.q.passo]==='onde'&&!r.onde){aviso('Escolha onde vai treinar');return false}
+    let n=ui.q.passo+ +v;
+    if(Q_PASSOS[n]==='aparelhos'&&r.onde==='nada')n+=+v;
+    ui.q.passo=n;
+    if(Q_PASSOS[n]==='plano')ui.q.plano=montaPlano(r);
+    $('#main').scrollTop=0;
+  },
+  qTroca:v=>ACOES.qSalva(v),
+  qSalva:v=>{
+    const r=ui.q.r,pl=ui.q.plano;
+    if(v==='troca')fichas().forEach(f=>put('fichas',f.id,null));
+    const nomes=new Set(fichas().map(f=>f.nome));
+    pl.dias.forEach(d=>{let n=d.nome,k=2;while(nomes.has(n))n=d.nome+' ('+k+++')';nomes.add(n);const id=uid();put('fichas',id,{id,nome:n,ex:d.ex})});
+    put('cfg','cfg',{...S.cfg.cfg,meta:r.dias,quest:r,equip:{...equip(),itens:r.onde==='nada'?[]:r.itens,objetivo:r.objetivo,tempo:String(r.tempo),obs:r.obs}});
+    S.tab='treinar';ui.form=null;ui.q=null;local();aviso('Plano salvo');
   }
 });
 
