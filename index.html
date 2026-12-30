@@ -2586,6 +2586,21 @@ const BANCO_EX=[
 ['Glúteos','Elevação pélvica','',''],['Glúteos','Abdução de quadril com elástico','Elásticos',''],['Glúteos','Agachamento búlgaro','Banco','jq'],['Glúteos','Coice de glúteo','',''],['Glúteos','Abdução de quadril deitado','',''],
 ['Panturrilha','Panturrilha em pé','',''],['Panturrilha','Panturrilha sentado','Halteres,Banco',''],
 ['Abdômen','Abdominal','',''],['Abdômen','Prancha','','o'],['Abdômen','Elevação de pernas','','lq'],['Abdômen','Abdominal bicicleta','','']];
+/* o que é cada exercício, em palavras simples */
+const DICA={
+'Supino reto':'Deitado no banco, empurra a barra para cima','Supino com halteres':'Deitado no banco, empurra um peso em cada mão','Supino inclinado com halteres':'Igual ao supino, com o banco inclinado','Crucifixo na polia':'Em pé, junta os braços na frente puxando os cabos','Crucifixo com halteres':'Deitado, abre e fecha os braços com um peso em cada mão','Supino com elástico':'Empurra o elástico para a frente','Flexão de braço':'Mãos no chão, desce o peito e empurra','Flexão de braço inclinada':'Flexão com as mãos no banco ou na mesa: mais fácil','Flexão de braço com pés elevados':'Flexão com os pés no banco: mais difícil',
+'Puxada frontal':'Sentado, puxa a barra de cima até o peito','Remada curvada':'Tronco inclinado, puxa o peso até a barriga','Remada unilateral':'Um joelho no banco, puxa o peso com um braço','Barra fixa':'Pendurado na barra, sobe o corpo','Remada na polia':'Sentado, puxa o cabo até a barriga','Remada com elástico':'Puxa o elástico até a barriga','Remada com mochila':'Puxa uma mochila pesada até a barriga','Superman no chão':'De bruços, levanta braços e pernas',
+'Desenvolvimento':'Empurra o peso para cima da cabeça','Elevação lateral':'Abre os braços para os lados até a altura do ombro','Elevação frontal':'Levanta os braços à frente até a altura do ombro','Crucifixo inverso':'Tronco inclinado, abre os braços para trás','Flexão pike':'Flexão com o quadril bem alto, para o ombro','Elevação lateral com garrafas':'Abre os braços para os lados segurando garrafas',
+'Rosca direta':'Dobra os cotovelos levando o peso ao ombro','Rosca martelo':'Dobra os cotovelos com as palmas viradas uma para a outra','Rosca concentrada':'Sentado, um braço de cada vez, cotovelo na coxa','Rosca na polia':'Dobra os cotovelos puxando o cabo de baixo','Rosca com mochila':'Dobra os cotovelos segurando uma mochila pesada',
+'Tríceps na polia':'Empurra o cabo para baixo, esticando os braços','Tríceps francês':'Peso atrás da cabeça, estica os braços para cima','Tríceps com elástico':'Estica os braços contra o elástico','Mergulho no banco':'Mãos no banco atrás do corpo, desce e sobe','Flexão diamante':'Flexão com as mãos juntas','Tríceps na cadeira':'Mãos na cadeira atrás do corpo, desce e sobe',
+'Agachamento livre':'Barra nas costas, agacha e levanta','Leg press':'Sentado na máquina, empurra o peso com os pés','Agachamento goblet':'Segura um peso no peito, agacha e levanta','Cadeira extensora':'Sentado na máquina, estica as pernas','Agachamento sem peso':'Agacha como se fosse sentar e levanta','Afundo':'Um passo à frente e desce o joelho de trás','Agachamento na parede (isométrico)':'Costas na parede, fica parado agachado',
+'Mesa flexora':'Deitado na máquina, dobra as pernas','Stiff':'Pernas quase retas, desce o peso inclinando o tronco','Flexora com elástico':'Dobra o joelho puxando o elástico','Ponte com calcanhares (posterior)':'Deitado, levanta o quadril apoiando só os calcanhares',
+'Elevação pélvica':'Costas apoiadas, levanta o quadril','Abdução de quadril com elástico':'Abre as pernas contra o elástico','Agachamento búlgaro':'Pé de trás no banco, agacha com a perna da frente','Coice de glúteo':'De quatro, chuta a perna para trás e para cima','Abdução de quadril deitado':'Deitado de lado, levanta a perna de cima',
+'Panturrilha em pé':'Em pé, sobe na ponta dos pés','Panturrilha sentado':'Sentado, peso no joelho, sobe a ponta do pé',
+'Abdominal':'Deitado, tira os ombros do chão','Prancha':'Apoiado nos braços, fica parado com o corpo reto','Elevação de pernas':'Deitado, levanta as pernas','Abdominal bicicleta':'Deitado, pedala no ar encostando cotovelo no joelho'};
+/* para quem ainda não sabe os nomes: deixar de fora por tipo de movimento */
+const EVITA=[['chao','Exercícios deitado no chão',/abdominal|prancha|superman|ponte|elevação de pernas|flexão|coice|deitado/i],['flex','Flexões, apoiando as mãos no chão',/flexão (de braço|diamante|pike)/i],['pernas','Agachar e dar passos',/agachamento|afundo/i],['cima','Levantar peso acima da cabeça',/desenvolvimento|tríceps francês/i],['pendura','Me pendurar na barra',/barra fixa/i],['barrao','Usar a barra grande com anilhas',/supino reto|agachamento livre|remada curvada|stiff/i]];
+const evitado=(r,nome)=>r.nao.includes(nome)||EVITA.some(([k,,re])=>(r.evita||[]).includes(k)&&re.test(nome));
 const ACADEMIA=APARELHOS.slice();
 const LUGARES=[['academia','Academia completa',ACADEMIA],['predio','Academia pequena ou do prédio',['Halteres','Banco','Polia / crossover','Esteira','Bicicleta','Colchonete']],['casa','Em casa, com alguns aparelhos',[]],['nada','Em casa, sem aparelho',[]],['rua','Parque ou ao ar livre',['Barra fixa']]];
 const DOI=[['o','Ombro'],['j','Joelho'],['l','Lombar'],['p','Punho'],['c','Cotovelo'],['q','Quadril']];
@@ -2597,7 +2612,7 @@ ul:[['Superior 1',['Peito','Costas','Ombros','Bíceps','Tríceps','Peito','Costa
 const DIVNOMES=[['auto','Pode sugerir'],['todo','Corpo todo'],['ab','AB'],['abc','ABC'],['abcd','ABCD'],['ul','Superior e inferior']];
 const FOCOQ=[['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
 const Q_PASSOS=['onde','aparelhos','objetivo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
-const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
+const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
   /* prioridades em ordem (até 3); vazio = corpo equilibrado */
   r.foco=[].concat(r.foco||[]).filter(x=>x!=='eq');return r};
 const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
@@ -2614,7 +2629,7 @@ function montaPlano(r){
   /* quem nunca treinou ou está voltando pega mais leve também nos outros objetivos */
   if(r.nivel==='nunca'){series=2;if(reps==='4-6')reps='8-10'}
   if(r.nivel==='volta'){series=Math.min(series,3);if(reps==='4-6')reps='6-8'}
-  const pool=possiveis(r).filter(x=>!r.nao.includes(x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
+  const pool=possiveis(r).filter(x=>!evitado(r,x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
   const plano=dias.map(([nome,slots])=>{
     /* o 1º do ranking ganha até dois exercícios a mais no dia que trabalha aquele músculo, o 2º e o 3º ganham um */
     const extras=prio.flatMap((ms,i)=>ms.filter(m=>slots.includes(m)).concat(ms.filter(m=>slots.includes(m))).slice(0,i?1:2));
@@ -2637,6 +2652,17 @@ function montaPlano(r){
   return {tipo,dias:plano,faltou:[...faltou]};
 }
 const opc=(campo,v,texto,marcado)=>`<button class="dose${marcado?' done':''}" data-a="qMarca" data-v="${esc(campo+'|'+v)}" aria-pressed="${marcado}">${marcado?'✓ ':''}${texto}</button>`;
+function telaNao(r){
+  const simples=novato(r)&&!ui.q.lista,grupos=[...new Set(BANCO_EX.map(x=>x[0]))];
+  if(simples){
+    const l=EVITA.filter(([, ,re])=>possiveis(r).some(x=>re.test(x[1])));
+    return ['Tem algo que você prefere não fazer?','<p class="mut">Não precisa saber os nomes dos exercícios. Se não souber, é só continuar.</p>'
+      +opc('evita','','Não sei ainda, pode escolher por mim',!r.evita.length&&!r.nao.length)+l.map(([k,t])=>opc('evita',k,t,r.evita.includes(k))).join('')
+      +'<div style="margin-top:8px">'+bt('qLista','Ver exercício por exercício, com explicação','wide')+'</div>'];
+  }
+  return ['Tem algum exercício que você não gosta?','<p class="mut">Toque nos que quer deixar de fora. Se não conhecer, é só continuar.</p>'
+    +grupos.map(m=>{const l=possiveis(r).filter(x=>x[0]===m);return l.length?`<h3>${m}</h3>${l.map(x=>{const on=r.nao.includes(x[1]);return `<div class="row" style="gap:8px;margin-bottom:6px"><button class="dose grow${on?' done':''}" style="margin:0;text-align:left" data-a="qMarca" data-v="nao|${x[1]}" aria-pressed="${on}">${on?'✕ ':''}${x[1]}<small style="display:block;font-weight:400;opacity:.75">${DICA[x[1]]||''}</small></button>${comoFazer(x[1]).replace('▶ Como fazer','▶ Ver')}</div>`}).join('')}`:''}).join('')];
+}
 function telaQuest(){
   const r=ui.q.r,p=Q_PASSOS[ui.q.passo];
   const uma=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo]===v)).join('');
@@ -2646,7 +2672,7 @@ function telaQuest(){
     return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
     ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
     ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
-    ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b></div><span class="mut">${e.series}×${e.reps}</span></div>`).join('')}</div>`).join('')}
+    ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b>${novato(r)?`<div class="mut">${DICA[e.nome]||''}</div>`:''}</div><span class="mut">${e.series}×${e.reps}</span>${novato(r)?comoFazer(e.nome).replace('▶ Como fazer','▶ Ver'):''}</div>`).join('')}</div>`).join('')}
     ${pl.dias.length?bt('qSalva',tem?'Adicionar às minhas fichas':'Salvar meu plano','ac wide',''):''}${tem&&pl.dias.length?`<div style="text-align:center;margin:8px 0">${apagar('qTroca','troca','Trocar minhas fichas atuais por estas')}</div>`:''}
     ${bt('qPasso','Mudar respostas','wide',-1)}${bt('voltar','Cancelar','wide')}`;
   }
@@ -2659,7 +2685,7 @@ function telaQuest(){
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
     tempo:['Quanto tempo por treino?',uma('tempo',[[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[75,'Mais de 1 hora']])],
     nivel:['Há quanto tempo você treina?',uma('nivel',[['nunca','Nunca treinei'],['volta','Parei e estou voltando'],['comeco','Treino há menos de 6 meses'],['tempo','De 6 meses a 2 anos'],['avanc','Mais de 2 anos']])],
-    nao:['Tem algum exercício que você não gosta?','<p class="mut">Toque nos que quer deixar de fora.</p>'+[...new Set(BANCO_EX.map(x=>x[0]))].map(m=>{const l=possiveis(r).filter(x=>x[0]===m);return l.length?`<h3>${m}</h3><div class="chips" style="flex-wrap:wrap">${l.map(x=>{const on=r.nao.includes(x[1]);return bt('qMarca',(on?'✕ ':'')+x[1],'sm'+(on?' ac':''),'nao|'+x[1])}).join('')}</div>`:''}).join('')],
+    nao:p==='nao'&&telaNao(r),
     lesao:['Tem alguma lesão ou dor?',opc('lesao','','Não tenho',!r.lesao.length)+varias('lesao',DOI)+`<div style="margin-top:8px">${campo('q_obs','Quer anotar alguma coisa?',r.obs,'text')}</div>`]
   }[p];
   const total=Q_PASSOS.length-1;
@@ -2673,11 +2699,13 @@ Object.assign(ACOES,{
     const i=v.indexOf('|'),campo=v.slice(0,i),val=v.slice(i+1),r=ui.q.r;
     if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
     if(campo==='foco'&&val&&!r.foco.includes(val)&&r.foco.length>=3){aviso('São até 3: toque em um para tirar');return false}
-    if((campo==='lesao'||campo==='foco')&&!val)r[campo]=[];
+    if(campo==='evita'&&!val){r.evita=[];r.nao=[]}
+    else if((campo==='lesao'||campo==='foco')&&!val)r[campo]=[];
     else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
     else r[campo]=campo==='dias'||campo==='tempo'?+val:val;
     if(campo==='onde'){const l=LUGARES.find(x=>x[0]===val)[2];if(val!=='casa')r.itens=l.slice()}
   },
+  qLista:()=>{ui.q.lista=true;$('#main').scrollTop=0},
   qPasso:v=>{
     const r=ui.q.r;
     if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
