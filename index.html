@@ -1952,6 +1952,8 @@ function telaAparencia(){
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
   <div class="card"><h2>Minhas cores</h2><div class="grid2"><div><label for="cor_p">Principal</label><input id="cor_p" type="color" value="${t.p}"></div><div><label for="cor_s">Secundária</label><input id="cor_s" type="color" value="${t.s}"></div></div></div>
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
+  <div class="card"><h2>Desenho do corpo</h2>${chips('corpoMeu',[[0,'Padrão'],[1,'Parecido comigo']],S.cfg.cfg?.corpoMeu?1:0)}<p class="mut">"Parecido comigo" usa o sexo do seu perfil e a última medição (peso, gordura). É uma silhueta aproximada.</p>
+    ${S.cfg.cfg?.corpoMeu?chips('sexo',[['M','Homem'],['F','Mulher']],perfil().sexo):''}</div>
   ${cartaoLembretes()}${cartaoInstalar(true)}${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
 }
 /* o tamanho vale só para este aparelho */
@@ -1960,6 +1962,8 @@ document.documentElement.dataset.tam=tamanho();
 Object.assign(ACOES,{
   tamanho:v=>{localStorage.setItem('meutreino_tam',v);document.documentElement.dataset.tam=v},
   aparencia:()=>{ui.form='aparencia';ui.edit=null},
+  corpoMeu:v=>put('cfg','cfg',{...S.cfg.cfg,corpoMeu:+v===1}),
+  sexo:v=>put('cfg','cfg',{...S.cfg.cfg,perfil:{...perfil(),sexo:v}}),
   modo:v=>mudaTema({modo:v}),
   par:v=>mudaTema({p:PARES[v][0],s:PARES[v][1]}),
   temaPadrao:()=>mudaTema({modo:'escuro',p:'#22e4ff',s:'#7c6cff',nome:''})
@@ -2438,12 +2442,44 @@ const COSTAS=[['ant.e',ANTEBRACO],['omb.p',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
 ['glu.x','M101 205C112 201 130 200 135 214C139 231 128 245 113 245C106 245 101 239 101 232Z'],['glu.d','M103 196C114 191 128 193 133 208C124 200 113 198 103 202Z'],
 ['pos.s','M106 249C111 251 116 251 119 250C119 270 117 288 113 299C107 283 104 265 106 249Z'],['pos.b','M121 250C128 249 133 246 136 243C137 265 133 286 127 299C123 286 121 268 121 250Z'],
 ['pan.g','M108 310C116 314 119 330 117 346C115 355 112 356 111 353C107 338 105 322 108 310Z'],['pan.g','M120 310C130 315 135 332 130 348C127 356 121 358 119 353C118 338 117 322 120 310Z'],['pan.s','M111 360C115 364 119 364 123 360C123 374 119 388 116 393C113 385 111 372 111 360Z']];
+/* silhueta opcional conforme sexo e medidas: só alarga ou estreita o desenho em cada altura do corpo */
+function tipoFigura(){
+  if(!S.cfg.cfg?.corpoMeu)return null;
+  const p=perfil(),f=p.sexo==='F',ult=k=>Object.values(S.corpo).filter(x=>x?.[k]).sort((a,b)=>a.id.localeCompare(b.id)).at(-1)?.[k];
+  const peso=num(ult('peso')),alt=num(p.altura)/100,imc=num(ult('imc'))||(peso&&alt?peso/alt/alt:0),g=num(ult('gord')),d=f?8:0;
+  const estado=g>=25+d||(!g&&imc>=30)?'acima':g>=21+d||(!g&&imc>=27)?'leve':g&&g<=15+d&&imc>=23?'forte':imc&&imc<19?'magro':'medio';
+  return {f,estado};
+}
+/* largura em cada altura: [y, ombros..pés] */
+const ALTURAS=[64,95,140,170,208,270,330,415];
+const LARGURA={medio:[1,1,1,1,1,1,1,1],acima:[1.06,1.07,1.17,1.3,1.18,1.16,1.1,1.02],leve:[1.02,1.03,1.08,1.15,1.09,1.08,1.05,1.01],magro:[.95,.92,.9,.9,.92,.9,.92,.97],forte:[1.1,1.12,1.04,.95,1,1.07,1.05,1]};
+const MULHER=[.92,.89,.9,.86,1.15,1.08,.97,.92];
+function larguraEm(t,y){
+  const l=LARGURA[t.estado].map((v,i)=>v*(t.f?MULHER[i]:1));
+  if(y<=ALTURAS[0])return 1+(l[0]-1)*Math.max(0,(y-52)/12);
+  for(let i=1;i<ALTURAS.length;i++)if(y<=ALTURAS[i])return l[i-1]+(l[i]-l[i-1])*(y-ALTURAS[i-1])/(ALTURAS[i]-ALTURAS[i-1]);
+  return l.at(-1);
+}
+function molda(d,t){
+  if(!t)return d;
+  let x=0,y=0;const nx=(a,b)=>+(100+(a-100)*larguraEm(t,b)).toFixed(1);
+  return d.match(/[MLCQHVZ][^MLCQHVZ]*/g).map(c=>{
+    const k=c[0],v=(c.slice(1).match(/-?[\d.]+/g)||[]).map(Number);
+    if(k==='Z')return 'Z';
+    if(k==='H'){x=v.at(-1);return 'L'+nx(x,y)+' '+y}
+    if(k==='V'){y=v.at(-1);return 'L'+nx(x,y)+' '+y}
+    const out=[];for(let i=0;i<v.length;i+=2){out.push(nx(v[i],v[i+1])+' '+v[i+1]);x=v[i];y=v[i+1]}
+    return k+out.join(' ');
+  }).join('');
+}
+const CABELO='M79 40C74 4 126 4 121 40C122 56 128 68 134 76C124 80 114 74 112 62C116 52 118 40 116 30C106 24 94 24 84 30C82 40 84 52 88 62C86 74 76 80 66 76C72 68 78 56 79 40Z';
 function mapaCorpo(){
   const simp=simples(),semana7=simp||ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
   const cheio=n=>musMeta(n)*vezes;
   const cor=n=>tot[n]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[n]/cheio(n)))}%,var(--card))`:'color-mix(in srgb,var(--sec) 14%,var(--card))';
-  const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
-  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  const tipo=tipoFigura();
+  const parte=([p,d0])=>{const d=molda(d0,tipo);if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
+  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
   if(m){
