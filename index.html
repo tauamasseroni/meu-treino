@@ -132,7 +132,13 @@ body:not(.entrada) #timer{grid-column:2;grid-row:3;border-radius:12px;margin-bot
 .painel>h2,.painel>.seg,.painel>.row:first-child,.painel>.seg+.chips,.painel>.seg+.chips+.grid2{column-span:all}
 #aviso{bottom:20px}
 button{cursor:pointer}
+.painel>.fala-comida{column-span:all}
 }
+/* telas grandes: aumenta tudo junto, senão o app fica miúdo no meio do monitor */
+@media screen and (min-width:1300px){body{zoom:1.2}body:not(.entrada) #app{height:100%}body:not(.entrada) main{max-width:760px}}
+@media screen and (min-width:1600px){body{zoom:1.4}}
+@media screen and (min-width:2100px){body{zoom:1.7}}
+@media screen and (min-width:2900px){body{zoom:2.1}}
 </style>
 </head>
 <body>
@@ -1214,37 +1220,92 @@ Abóbora|1 porção (100g)|48|1.4|11|0.7
 Beterraba|1 porção (100g)|44|1.7|10|0.2
 Pepino|1 unidade (100g)|15|0.7|3.6|0.1
 Cebola|1 média (100g)|40|1.1|9|0.1
-#Carnes, ovos e peixes
-Frango grelhado|1 filé (120g)|191|38|0|3|frango
+#Carne bovina
+Carne bovina grelhada|1 bife (120g)|260|36|0|12|carne,bife,carne grelhada
+Carne moída|4 colheres (100g)|212|27|0|11
+Carne de panela|1 porção (120g)|270|34|1|14|carne cozida
+Carne moída de patinho|4 colheres (100g)|220|35|0|8
+Picanha|1 porção (100g)|289|26|0|20
+Picanha sem gordura|1 porção (100g)|238|32|0|11|picanha magra
+Alcatra|1 bife (100g)|235|32|0|11
+Contrafilé|1 bife (100g)|278|32|0|16|contra filé
+Filé mignon|1 bife (100g)|220|33|0|9|mignon,medalhão
+Maminha|1 porção (100g)|153|31|0|2.5
+Fraldinha|1 porção (100g)|220|32|0|9
+Patinho|1 bife (100g)|219|36|0|7
+Coxão mole|1 bife (100g)|219|32|0|9|chã de dentro
+Coxão duro|1 porção (100g)|217|31|0|9|chã de fora
+Lagarto|1 porção (100g)|222|33|0|9
+Acém|1 porção (100g)|215|27|0|11
+Músculo|1 porção (100g)|194|31|0|7
+Paleta bovina|1 porção (100g)|194|27|0|8|paleta
+Cupim|1 porção (100g)|330|28|0|23
+Costela bovina|1 porção (100g)|373|29|0|28|costela,costela de boi
+Bife ancho|1 porção (100g)|300|27|0|21|ancho,entrecôte
+Bife de chorizo|1 porção (100g)|270|29|0|16|chorizo
+T-bone|1 porção (100g)|280|27|0|19|tibone
+Peito bovino|1 porção (100g)|290|28|0|19
+Fígado|1 bife (100g)|225|30|4|9|bife de fígado
+Carne seca|1 porção (100g)|260|38|0|11|charque,carne de sol
+Bife à milanesa|1 filé (120g)|340|28|12|20|bife a milanesa
+Espetinho de carne|1 unidade (90g)|200|26|0|10|espetinho,espeto
+Hambúrguer só a carne|1 unidade (90g)|230|20|0|16|carne de hambúrguer
+Churrasco|1 porção (150g)|420|40|0|28
+#Frango e aves
+Frango grelhado|1 filé (120g)|191|38|0|3|frango,peito de frango,filé de frango,bife de frango
 Frango frito|1 pedaço (100g)|260|24|9|14
 Frango desfiado|4 colheres (100g)|165|31|0|3.6
+Frango assado|1 porção (100g)|215|27|0|11
+Frango cozido|1 porção (100g)|170|30|0|5
 Sobrecoxa assada|1 unidade (100g)|215|25|0|12|sobrecoxa
-Carne bovina grelhada|1 bife (120g)|260|36|0|12|carne,bife
-Carne moída|4 colheres (100g)|212|27|0|11
-Carne de panela|1 porção (120g)|270|34|1|14
-Churrasco|1 porção (150g)|420|40|0|28|picanha,costela
-Carne de porco|1 bife (100g)|210|30|0|10|lombo
-Linguiça|1 gomo (80g)|240|13|1|20
+Coxa de frango|1 unidade (80g)|160|21|0|8|coxa,coxa assada
+Asa de frango|1 unidade (35g)|90|8|0|6|asa,asinha
+Coração de frango|10 unidades (60g)|120|13|0|7|coração,coraçãozinho
+Moela|1 porção (100g)|150|30|0|3
+Frango à milanesa|1 filé (120g)|300|30|14|13|frango a milanesa
+Nuggets|6 unidades (100g)|280|15|17|17|nugget
+Peru assado|1 porção (100g)|165|29|0|5|peru
+#Porco e embutidos
+Carne de porco|1 bife (100g)|210|30|0|10|porco,carne suína
+Lombo suíno|1 porção (100g)|210|35|0|6.4|lombo,lombo de porco
+Bisteca suína|1 unidade (100g)|280|29|0|17|bisteca
+Pernil|1 porção (100g)|262|32|0|14
+Costelinha suína|1 porção (100g)|397|30|0|30|costelinha,costela de porco
+Filé mignon suíno|1 porção (100g)|170|30|0|5|mignon suíno
+Panceta|1 porção (100g)|430|25|0|36
+Torresmo|1 punhado (30g)|160|9|0|14
+Linguiça|1 gomo (80g)|240|13|1|20|linguiça toscana,calabresa
+Linguiça de frango|1 gomo (80g)|150|15|1|9
 Salsicha|1 unidade (50g)|130|6|1|11
 Bacon|2 fatias (20g)|108|7|0|9
 Peito de peru|3 fatias (45g)|45|8|1|1
 Presunto|2 fatias (40g)|45|7|1|1.5
 Salame|5 fatias (25g)|100|6|0.5|8
-Peixe grelhado|1 filé (120g)|150|31|0|2.5|peixe,tilápia
+#Peixes e frutos do mar
+Peixe grelhado|1 filé (120g)|150|31|0|2.5|peixe
+Tilápia|1 filé (120g)|155|31|0|3
 Salmão|1 filé (120g)|250|26|0|16
 Peixe frito|1 filé (120g)|280|26|9|15
+Merluza|1 filé (120g)|145|30|0|2.5
+Pescada|1 filé (120g)|140|28|0|3
+Bacalhau|1 porção (100g)|140|29|0|1.5
+Tambaqui|1 filé (120g)|230|28|0|13
 Atum|1 lata (120g)|140|30|0|1.5
 Sardinha|1 lata (80g)|165|20|0|9
 Camarão|1 porção (100g)|99|21|0|1.5
-Ovo|1 unidade|72|6.3|0.4|5|ovos
+Lula|1 porção (100g)|92|16|3|1.4
+Polvo|1 porção (100g)|140|25|3.7|2
+Kani|4 unidades (60g)|55|4|8|0.3
+#Ovos
+Ovo|1 unidade|72|6.3|0.4|5|ovos,ovo cozido,ovos cozidos
 Ovo frito|1 unidade|107|6.3|0.4|9|ovos fritos
 Omelete|2 ovos|185|13|1|14
-Clara de ovo|1 unidade|17|3.6|0.2|0.1|clara,claras
+Clara de ovo|1 unidade|17|3.6|0.2|0.1|clara
 #Pães e café da manhã
-Pão francês|1 unidade (50g)|150|4.5|29|1.5|pão,pães,cacetinho
+Pão francês|1 unidade (50g)|150|4.5|29|1.5|pão,pães,cacetinho,pãozinho
 Pão integral|2 fatias (50g)|125|5|22|2
 Pão de forma|2 fatias (50g)|132|4|25|1.8
-Pão de queijo|1 unidade (40g)|120|2|14|6
+Pão de queijo|1 unidade (40g)|120|2|14|6|pães de queijo
 Torrada|3 unidades (30g)|115|3|22|1.5
 Tapioca|1 unidade|170|0|42|0
 Crepioca|1 unidade|220|11|27|8
@@ -1418,9 +1479,13 @@ V.inicio=()=>{
 function telaAdicionar(){
   const r=REFEICOES.find(x=>x[0]===ui.ref);
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${r[1]}</h2>${bt('voltar','Pronto','ac sm')}</div>
+  ${chips('qualRef',REFEICOES,ui.ref)}
+  <div class="card">${bt('ouvir',escuta?'⏹ Ouvindo… toque para parar':'🎤 Falar o que comi','ac wide')}
+    <p class="mut" style="margin:8px 0">${escuta?'Pode falar agora.':'Ex.: “200 gramas de picanha, 4 colheres de arroz e um suco de laranja”'}</p>
+    <textarea id="al_texto" aria-label="o que você comeu" placeholder="o que você falar aparece aqui, ou digite">${esc(ui.texto)}</textarea>
+    <p class="mut" id="al_msg">${esc(ui.voz||'')}</p><div id="al_prev">${previaComida()}</div></div>
   ${ui.sel?cartaoPorcao():''}
   <div class="card"><label for="al_busca">Buscar alimento</label><input id="al_busca" placeholder="arroz, frango, banana…" value="${esc(ui.busca)}" autocomplete="off"><div style="margin-top:8px">${filtrosComida()}</div><div id="al_lista">${listaAlimentos()}</div></div>
-  <div class="card"><label for="al_texto">Ou diga tudo de uma vez (use o microfone do teclado)</label><textarea id="al_texto" placeholder="2 ovos, 1 pão francês, 1 café com leite">${esc(ui.texto)}</textarea>${bt('lerComida','Adicionar tudo','wide')}<p class="mut" id="al_msg"></p></div>
   <div class="card"><h2>Alimento que não está na lista</h2><input id="n_nome" placeholder="Nome">
     <div class="grid2" style="margin-top:8px">${campo('n_kcal','Calorias (kcal)')}${campo('n_p','Proteína (g)')}${campo('n_c','Carboidrato (g)')}${campo('n_g','Gordura (g)')}</div>
     <p class="mut" id="n_msg"></p>${bt('criarAlimento','Salvar e adicionar','wide')}</div>`;
@@ -1453,21 +1518,73 @@ function addComida(a,qtd,data=ui.data,ref=ui.ref){
   const id=uid();
   put('comida',id,{id,data,ref,nome:a.nome,qtd,kcal:Math.round(a.kcal*qtd),p:Math.round(a.p*qtd*10)/10,c:Math.round(a.c*qtd*10)/10,g:Math.round(a.g*qtd*10)/10});
 }
-/* "2 ovos, 1 pão francês e café com leite" -> itens da lista */
+/* "comi 2 ovos 200 gramas de picanha e um café com leite no almoço" -> itens da lista.
+   A fala vem sem vírgulas, então procura os nomes no texto todo e lê a quantidade que vem antes de cada um. */
+const NUMS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,doze:12,quinze:15,vinte:20,cem:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quinhentos:500,meio:0.5,meia:0.5};
+const UNID='(colher(?:es)?|fatias?|unidades?|conchas?|copos?|files?|pedacos?|doses?|pratos?|xicaras?|latas?|bifes?|gomos?|porcoes|porcao|potes?|tacas?|tigelas?|garrafas?|bolas?)';
+const QTD=new RegExp('(\\d+(?:\\.\\d+)?|'+Object.keys(NUMS).join('|')+')\\s*(kg|quilos?|g\\b|gramas?|ml\\b)?\\s*(?:e meia?\\s*)?(?:'+UNID+')?(?:\\s+(?:de|do|da)\\b(?:\\s+(?:sopa|cha)\\b(?:\\s+de\\b)?)?)?\\s*$');
+const raiz=u=>u.startsWith('colher')?'colher':u.startsWith('porc')?'porc':u.replace(/s$/,'');
 function lerAlimentos(texto){
-  const nums={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,meio:0.5,meia:0.5};
-  const achados=[],perdidos=[];
-  const nomes=todosAlimentos().flatMap(a=>[a.nome,...(a.al||[])].map(n=>[semAcento(n),a])).sort((x,y)=>y[0].length-x[0].length);
-  for(const parte of semAcento(texto).replace(/(\d),(\d)/g,'$1.$2').split(/,|;|\n|\+|\.(?!\d)| e | mais /)){
-    const t=parte.trim();if(!t)continue;
-    const achou=nomes.find(([n])=>new RegExp('(^|\\s)'+n+'s?(\\s|$)').test(t));
-    if(!achou){perdidos.push(parte.trim());continue}
-    const m=t.match(/^(\d+(?:\.\d+)?|um|uma|dois|duas|tres|quatro|cinco|seis|meio|meia)\s/);
-    let q=m?(nums[m[1]]??+m[1]):1;
-    if(/\d\s*(g|gramas?)\s/.test(t+' ')){const g=+t.match(/(\d+)\s*(g|gramas?)/)[1],base=+(achou[1].porcao.match(/(\d+)\s*g/)?.[1]||0);q=base?Math.round(g/base*10)/10:1}
-    achados.push([achou[1],Math.min(20,q||1)]);
+  let t=' '+semAcento(texto).replace(/(\d),(\d)/g,'$1.$2').replace(/-/g,' ').replace(/meia duzia( de)?/g,'6').replace(/\s+/g,' ')+' ';
+  let ref='';
+  for(const [k,re] of [['cafe',/\b(no|de|para o|pro) cafe da manha\b|\bcafe da manha\b/],['almoco',/\b(no|de) almoco\b|\balmocei\b|\balmoco\b/],['lanche',/\b(no|de) lanche( da tarde)?\b|\blanchei\b/],['jantar',/\b(no|de) jantar\b|\bjantei\b|\bjanta\b|\bjantar\b/]])
+    if(re.test(t)){ref=ref||k;t=t.replace(re,' , ')}
+  const nomes=todosAlimentos().flatMap(a=>[a.nome,...(a.al||[])].map(n=>[semAcento(n).replace(/-/g,' '),a])).sort((x,y)=>y[0].length-x[0].length);
+  const pos=[],t0=t;
+  for(const [n,a] of nomes){
+    const re=new RegExp('(?<=[\\s,.;+])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').split(' ').join('s? ')+'s?(?=[\\s,.;+])','g');
+    t=t.replace(re,(m,i)=>{pos.push({i,f:i+m.length,a});return '#'.repeat(m.length)});
   }
-  return {achados,perdidos};
+  pos.sort((x,y)=>x.i-y.i);
+  /* "2 bifes de alcatra" é um item só: o corte manda e a palavra "bife" some */
+  for(let k=pos.length-2;k>=0;k--){const g=pos[k],c=pos[k+1];
+    if(/^(bife|carne|porco)s?$/.test(t0.slice(g.i,g.f))&&t.slice(g.f,c.i)===' de '){c.i=g.i;pos.splice(k,1)}}
+  const achados=[],sobra=t.split('');let de=0;
+  for(const x of pos){
+    const antes=t.slice(de,x.i),m=antes.match(QTD);let q=1;
+    if(m){
+      let n=NUMS[m[1]]??+m[1];
+      if(/e meia?\s/.test(m[0]))n+=0.5;
+      const porc=semAcento(x.a.porcao);
+      if(m[2]){const base=+(porc.match(/(\d+)\s*(g|ml)\b/)?.[1]||0),g=/^(kg|quilo)/.test(m[2])?n*1000:n;q=base?Math.round(g/base*10)/10:1}
+      else if(m[3]){const pm=porc.match(new RegExp('^(\\d+)\\s*'+UNID));q=pm&&raiz(pm[2])===raiz(m[3])?Math.round(n/+pm[1]*10)/10:n}
+      else q=n;
+      for(let k=de+m.index;k<x.i;k++)sobra[k]=' ';
+    }
+    achados.push([x.a,Math.min(20,q||1)]);de=x.f;
+  }
+  const resto=sobra.join('').replace(/#+/g,' , ').replace(/\b(eu|hoje|ontem|comi|tomei|bebi|fiz|de|do|da|no|na|com|e|mais|um|uma|o|a|os|as|depois|tambem|ai|grelhad[oa]s?|cozid[oa]s?|assad[oa]s?|pouco)\b/g,' ');
+  const perdidos=resto.split(/[,.;+]/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>2);
+  return {achados,perdidos,ref};
+}
+
+/* ouvir a fala pelo navegador (Chrome e Edge, de graça) */
+let escuta=null;
+function ouvirComida(){
+  if(escuta){escuta.stop();return}
+  const Reconhece=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Reconhece){ui.voz='Este navegador não ouve. Digite ou use o microfone do teclado.';return}
+  const r=new Reconhece(),antes=ui.texto.trim();
+  r.lang='pt-BR';r.interimResults=true;r.continuous=false;
+  r.onresult=e=>{
+    const fala=[...e.results].map(x=>x[0].transcript).join(' ').trim();
+    ui.texto=(antes?antes+', ':'')+fala;
+    const {ref}=lerAlimentos(ui.texto);if(ref)ui.ref=ref;
+    const c=$('#al_texto');if(c)c.value=ui.texto;
+    const v=$('#al_prev');if(v)v.innerHTML=previaComida();
+  };
+  r.onerror=e=>{ui.voz=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microfone bloqueado. Libere o microfone para este site.':e.error==='no-speech'?'Não ouvi nada. Toque e fale de novo.':e.error==='network'?'Sem internet para ouvir a fala.':'Não consegui ouvir. Tente de novo.'};
+  r.onend=()=>{if(escuta!==r)return;escuta=null;if(ui.form==='comida')render()};
+  escuta=r;ui.voz='';
+  try{r.start()}catch(e){escuta=null;ui.voz='Não consegui ligar o microfone.'}
+}
+function calarComida(){if(escuta){const r=escuta;escuta=null;r.onresult=null;r.abort()}}
+function previaComida(){
+  if(!ui.texto.trim())return '';
+  const {achados,perdidos}=lerAlimentos(ui.texto);
+  return achados.map(([a,q])=>`<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${fmt(q)}× ${esc(a.porcao)}</div></div><span class="mut">${Math.round(a.kcal*q)} kcal</span></div>`).join('')
+    +(perdidos.length?`<p class="mut" style="margin-top:6px">Não reconheci: ${esc(perdidos.join(', '))}</p>`:'')
+    +(achados.length?bt('lerComida','✓ Está certo, adicionar','ac wide'):'');
 }
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
@@ -1475,6 +1592,7 @@ V.comida=()=>{
     <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
   return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
+  <div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}<div class="mut" style="margin-top:6px">Carboidrato ${fmt(Math.round(t.c))} g · Gordura ${fmt(Math.round(t.g))} g</div>
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div></div>
   <div class="card">${barra('💧 Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
@@ -1618,16 +1736,21 @@ Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro
 
 const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
-  novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto=''},
+  novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
+  falaComida:()=>{ACOES.novaComida(refAgora());ouvirComida()},
+  ouvir:()=>{ui.voz='';ouvirComida()},
+  qualRef:v=>{ui.ref=v},
   escolher:v=>{ui.sel=v;ui.qtd=1;$('#main').scrollTop=0},
   porcao:v=>{ui.qtd=Math.max(0.5,ui.qtd+ +v)},
   confirmar:()=>{const a=todosAlimentos().find(x=>x.nome===ui.sel);addComida(a,ui.qtd);ui.sel='';ui.busca='';aviso(a.nome+' adicionado')},
   lerComida:()=>{
+    calarComida();
     const {achados,perdidos}=lerAlimentos(ui.texto);
-    achados.forEach(([a,q])=>addComida(a,q));
-    if(!achados.length){$('#al_msg').textContent='Não reconheci nenhum alimento. Tente a busca.';return false}
-    aviso(achados.length+' itens adicionados');ui.texto=perdidos.join(', ');
-    if(!perdidos.length)ui.form=null;else setTimeout(()=>{const e=$('#al_msg');if(e)e.textContent='Não reconheci o que ficou no campo.'});
+    if(!achados.length){ui.voz='Não reconheci nenhum alimento. Tente a busca.';return}
+    achados.forEach(([x,q])=>addComida(x,q));
+    aviso(achados.length+(achados.length>1?' itens adicionados':' item adicionado'));
+    ui.texto=perdidos.join(', ');ui.voz=perdidos.length?'Não reconheci o que ficou no campo.':'';
+    if(!perdidos.length)ui.form=null;
   },
   cat:v=>{ui.cat=v;ui.busca=''},
   favorito:v=>{const f=favoritos();put('cfg','cfg',{...S.cfg.cfg,favoritos:f.includes(v)?f.filter(x=>x!==v):[...f,v]})},
@@ -1676,7 +1799,9 @@ const ACOES={
 };
 document.addEventListener('input',e=>{
   if(e.target.id==='al_busca'){ui.busca=e.target.value;$('#al_lista').innerHTML=listaAlimentos()}
-  if(e.target.id==='al_texto')ui.texto=e.target.value;
+  if(e.target.id==='al_texto'){ui.texto=e.target.value;const {ref}=lerAlimentos(ui.texto);
+    if(ref&&ref!==ui.ref){ui.ref=ref;document.querySelectorAll('[data-a="qualRef"]').forEach(b=>b.classList.toggle('ac',b.dataset.v===ref))}
+    $('#al_prev').innerHTML=previaComida()}
 });
 
 /* ---------- aparência ---------- */
@@ -1754,8 +1879,8 @@ function apito(){
 
 /* ---------- ações ---------- */
 const A={
-  aba:v=>{if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
-  voltar:()=>{ui.form=null;ui.edit=null;if(ouvindo)ditado.stop().catch(()=>{})},
+  aba:v=>{calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
+  voltar:()=>{calarComida();ui.form=null;ui.edit=null;if(ouvindo)ditado.stop().catch(()=>{})},
   falar:()=>{ui.form='fala';ui.lido=null;ui.erro=''},
   mic:()=>{if(ouvindo)ditado.stop().catch(()=>{});else ditado.start().catch(e=>{ui.erro=e?.code==='not_granted'?'Microfone não liberado. Use o microfone do teclado.':'Não consegui ligar o microfone. Use o do teclado.';render()});return false},
   entender:()=>{if(!ui.pensando){if(ouvindo)ditado.stop().then(entender,entender);else entender()}return false},
