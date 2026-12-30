@@ -2560,7 +2560,7 @@ function mapaCorpo(){
   const cor=n=>tot[n]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[n]/cheio(n)))}%,var(--card))`:'color-mix(in srgb,var(--sec) 14%,var(--card))';
   const tipo=tipoFigura();
   const parte=([p,d0])=>{const d=molda(d0,tipo);if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
-  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><g transform="matrix(.8 0 0 1 20 0)"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
   if(m){
