@@ -94,7 +94,7 @@ body.entrada .btn:not(.ac){background:#ffffff26;color:#fff}
 <body>
 <div id="app">
   <div id="fundo" hidden><video muted loop playsinline preload="none" poster="fundo.jpg" data-src="fundo.mp4"></video></div>
-  <header><img class="marca" src="logo-clara.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
+  <header><img class="marca" src="logo-branca.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
   <main id="main"></main>
   <div id="timer"><b id="tt">0:00</b><button data-a="tmais">+15s</button><button data-a="tfim">Pular</button></div>
   <nav id="nav"></nav>
@@ -768,7 +768,7 @@ function fundo(){
 }
 function telaLogin(){
   const novo=ui.novo;
-  return `<img class="logo-grande" src="logo-clara.png" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
+  return `<img class="logo-grande" src="${logoTema()}" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
   <form id="login"><label for="l_email">E-mail</label><input id="l_email" type="email" autocomplete="username" value="${esc(ui.email)}">
   <label for="l_senha" style="margin-top:8px">${novo?'Crie uma senha (6 caracteres ou mais)':'Senha'}</label><input id="l_senha" type="password" autocomplete="${novo?'new-password':'current-password'}">
   ${novo?'<label for="l_senha2" style="margin-top:8px">Repita a senha</label><input id="l_senha2" type="password" autocomplete="new-password">':''}
@@ -1135,6 +1135,10 @@ function tema(){
   if(!t)try{t=JSON.parse(localStorage.getItem(TEMA_KEY))}catch(e){}
   return {modo:'escuro',p:'#c6f24e',s:'#4ec9f2',nome:'',...t};
 }
+function logoTema(){
+  const m=tema().modo;
+  return m==='claro'||(m==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'logo-vermelha.png':'logo-branca.png';
+}
 function aplicarTema(){
   const t=tema(),p=hex(t.p)||'#c6f24e',s=hex(t.s)||'#4ec9f2';
   const claro=t.modo==='claro'||(t.modo==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);
@@ -1144,7 +1148,7 @@ function aplicarTema(){
   const st=document.documentElement.style;
   Object.entries({...v,ac:p,acx:sobre(p),act,sec:s,secx:sobre(s)}).forEach(([k,c])=>st.setProperty('--'+k,c));
   st.colorScheme=claro?'light':'dark';
-  const mc=document.querySelector('.marca');if(mc)mc.src=claro?'logo-escura.png':'logo-clara.png';
+  const mc=document.querySelector('.marca');if(mc)mc.src=logoTema();
   $('#titulo').textContent=t.nome||'Meu Treino';
   document.querySelector('meta[name="theme-color"]').content=v.bg;
   try{localStorage.setItem(TEMA_KEY,JSON.stringify(t))}catch(e){}
