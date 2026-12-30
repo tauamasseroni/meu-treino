@@ -2611,12 +2611,17 @@ abcd:[['Dia A - peito e tríceps',['Peito','Peito','Tríceps','Peito','Tríceps'
 ul:[['Superior 1',['Peito','Costas','Ombros','Bíceps','Tríceps','Peito','Costas','Ombros','Abdômen']],['Inferior 1',['Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Quadríceps','Posterior','Glúteos','Abdômen']],['Superior 2',['Costas','Peito','Ombros','Tríceps','Bíceps','Costas','Peito','Ombros','Abdômen']],['Inferior 2',['Glúteos','Quadríceps','Posterior','Panturrilha','Abdômen','Glúteos','Quadríceps','Posterior','Abdômen']]]};
 const DIVNOMES=[['auto','Pode sugerir'],['todo','Corpo todo'],['ab','AB'],['abc','ABC'],['abcd','ABCD'],['ul','Superior e inferior']];
 const FOCOQ=[['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
-const Q_PASSOS=['onde','aparelhos','objetivo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
-const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
+const Q_PASSOS=['onde','aparelhos','objetivo','ritmo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
+const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,ritmo:'auto',foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],evita:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
   /* prioridades em ordem (até 3); vazio = corpo equilibrado */
   r.foco=[].concat(r.foco||[]).filter(x=>x!=='eq');return r};
 const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
 const possiveis=r=>BANCO_EX.filter(x=>serveCom(x[2],r.onde==='nada'?[]:r.itens)&&!r.lesao.some(l=>x[3].includes(l)));
+/* o que muda, conforme o objetivo, entre pesar pouco e repetir muito ou o contrário */
+const RITMO_DICA={'Ganhar massa':'Para ganhar massa os dois funcionam de forma parecida, desde que as últimas repetições saiam difíceis. O pesado toma menos repetições e mais descanso; o leve é mais suave para as articulações.',
+'Força':'Para força, menos repetições com mais peso rende mais. Se escolher o leve, o ganho de força máxima tende a ser menor.',
+'Emagrecer':'Para emagrecer, o que mais pesa é a alimentação. Os dois ajudam a manter o músculo: escolha o que você faz com mais vontade.',
+'Condicionamento':'Para condicionamento e fôlego, mais repetições com pouco descanso ajuda mais.'};
 const novato=r=>['nunca','volta','comeco'].includes(r.nivel);
 function montaPlano(r){
   const tipo=r.divisao!=='auto'?r.divisao:r.dias<=2?'todo':r.dias===3?(novato(r)?'todo':'abc'):r.dias===4?'ul':r.dias===5?'abcd':'abc';
@@ -2629,6 +2634,8 @@ function montaPlano(r){
   /* quem nunca treinou ou está voltando pega mais leve também nos outros objetivos */
   if(r.nivel==='nunca'){series=2;if(reps==='4-6')reps='8-10'}
   if(r.nivel==='volta'){series=Math.min(series,3);if(reps==='4-6')reps='6-8'}
+  if(r.ritmo==='leve'){reps=r.objetivo==='Força'?'10-12':'15-20';desc=45}
+  if(r.ritmo==='pesado'){reps=['nunca','volta'].includes(r.nivel)?'8-10':r.objetivo==='Força'?'4-6':'6-8';desc=Math.max(desc,120)}
   const pool=possiveis(r).filter(x=>!evitado(r,x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
   const plano=dias.map(([nome,slots])=>{
     /* o 1º do ranking ganha até dois exercícios a mais no dia que trabalha aquele músculo, o 2º e o 3º ganham um */
@@ -2669,7 +2676,7 @@ function telaQuest(){
   const varias=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo].includes(v))).join('');
   if(p==='plano'){
     const pl=ui.q.plano,tem=fichas().length;
-    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
+    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div><div class="mut">Carga certa: aquela em que as últimas 2 repetições saem difíceis, mas sem perder o jeito.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
     ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
     ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
     ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b>${novato(r)?`<div class="mut">${DICA[e.nome]||''}</div>`:''}</div><span class="mut">${e.series}×${e.reps}</span>${novato(r)?comoFazer(e.nome).replace('▶ Como fazer','▶ Ver'):''}</div>`).join('')}</div>`).join('')}
@@ -2680,6 +2687,7 @@ function telaQuest(){
     onde:['Onde você vai treinar?',uma('onde',LUGARES)],
     aparelhos:['O que tem disponível?',varias('itens',APARELHOS.map(a=>[a,a]))],
     objetivo:['Qual é o seu objetivo?',uma('objetivo',['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>[o,o]))],
+    ritmo:['Como prefere fazer as séries?',`<p class="dica">${RITMO_DICA[r.objetivo]||''}</p>`+uma('ritmo',[['auto','Pode escolher por mim'],['leve','Mais repetições, com peso menor'],['pesado','Menos repetições, com peso maior']])+(['nunca','volta','comeco'].includes(r.nivel)?'<p class="mut">Começando, aprenda o movimento antes de aumentar o peso.</p>':'')],
     foco:['O que quer priorizar?','<p class="mut">Toque na ordem de importância, até 3. O 1º ganha mais atenção no plano.</p>'+opc('foco','','Corpo equilibrado, sem prioridade',!r.foco.length)+FOCOQ.map(([v,t])=>{const i=r.foco.indexOf(v);return `<button class="dose${i<0?'':' done'}" data-a="qMarca" data-v="foco|${v}" aria-pressed="${i>=0}">${i<0?'':i+1+'º · '}${t}</button>`}).join('')],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
