@@ -56,7 +56,7 @@ a.btn{display:inline-block;text-decoration:none}
 .chk{height:40px;border-radius:9px;border:2px solid var(--line);background:none;color:transparent;font-size:19px}
 .done .chk{background:var(--ac);border-color:var(--ac);color:var(--acx)}
 .list{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-.list:first-of-type{border-top:0}
+.list:first-of-type{border-top:0}.list>.grow{flex:1;min-width:0}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
 .cal i{font-style:normal;color:var(--mut);font-size:11px}
 .cal span{padding:7px 0;border-radius:8px}
@@ -1022,68 +1022,180 @@ function trazerDados(){
 
 /* ---------- início, alimentação, histórico e relatórios ---------- */
 /* nome|porção|kcal|proteína|carboidrato|gordura|outros nomes (valores aproximados) */
-const ALIMENTOS=`Arroz branco|4 colheres (100g)|128|2.5|28|0.2|arroz
+const CATEGORIAS=[];
+const ALIMENTOS=`#Arroz, massas e grãos
+Arroz branco|4 colheres (100g)|128|2.5|28|0.2|arroz
 Arroz integral|4 colheres (100g)|124|2.6|26|1
-Feijão|1 concha (100g)|76|4.8|14|0.5
+Feijão|1 concha (100g)|76|4.8|14|0.5|feijão carioca
+Feijão preto|1 concha (100g)|77|4.5|14|0.5
+Lentilha|1 concha (100g)|93|6.3|16|0.5
+Grão-de-bico|3 colheres (100g)|164|8.9|27|2.6
 Macarrão|1 prato (150g)|235|8|47|1.3|massa
+Macarrão integral|1 prato (150g)|220|9|44|1.5
+Lasanha|1 pedaço (200g)|330|17|28|16
+Nhoque|1 prato (200g)|300|7|62|2
+Risoto|1 prato (200g)|320|7|48|11
+Quinoa|4 colheres (100g)|120|4.4|21|1.9
+Milho verde|3 colheres (60g)|60|2|12|1|milho
+Ervilha|3 colheres (60g)|48|3|8|0.3
+Farofa|2 colheres (30g)|120|0.8|16|5.5
+Cuscuz|1 pedaço (100g)|113|2.2|25|0.2
+Polenta|1 porção (100g)|100|2|20|1
+#Legumes, raízes e saladas
 Batata cozida|1 média (150g)|78|1.8|18|0.2|batata
 Batata doce|1 média (150g)|116|1|27|0.2
 Batata frita|1 porção (100g)|310|3.6|41|15
-Mandioca|1 porção (100g)|125|0.6|30|0.3|aipim
+Mandioca|1 porção (100g)|125|0.6|30|0.3|aipim,macaxeira
 Purê de batata|3 colheres (100g)|110|2|16|4|pure
-Farofa|2 colheres (30g)|120|0.8|16|5.5
+Salada|1 prato|35|2|6|0.3
+Legumes cozidos|1 porção (100g)|45|2|9|0.3|legumes
+Alface|1 prato (50g)|7|0.7|1|0.1
+Tomate|1 unidade (100g)|18|0.9|4|0.2
+Cenoura|1 unidade (80g)|27|0.7|6|0.1
+Brócolis|1 xícara (90g)|25|2|4|0.4|brocolis
+Couve refogada|2 colheres (50g)|45|1.5|4|3|couve
+Abobrinha|1 porção (100g)|19|1|4|0.2
+Abóbora|1 porção (100g)|48|1.4|11|0.7
+Beterraba|1 porção (100g)|44|1.7|10|0.2
+Pepino|1 unidade (100g)|15|0.7|3.6|0.1
+Cebola|1 média (100g)|40|1.1|9|0.1
+#Carnes, ovos e peixes
 Frango grelhado|1 filé (120g)|191|38|0|3|frango
+Frango frito|1 pedaço (100g)|260|24|9|14
+Frango desfiado|4 colheres (100g)|165|31|0|3.6
+Sobrecoxa assada|1 unidade (100g)|215|25|0|12|sobrecoxa
 Carne bovina grelhada|1 bife (120g)|260|36|0|12|carne,bife
 Carne moída|4 colheres (100g)|212|27|0|11
-Peixe grelhado|1 filé (120g)|150|31|0|2.5|peixe,tilápia
-Atum|1 lata (120g)|140|30|0|1.5
+Carne de panela|1 porção (120g)|270|34|1|14
+Churrasco|1 porção (150g)|420|40|0|28|picanha,costela
 Carne de porco|1 bife (100g)|210|30|0|10|lombo
 Linguiça|1 gomo (80g)|240|13|1|20
+Salsicha|1 unidade (50g)|130|6|1|11
+Bacon|2 fatias (20g)|108|7|0|9
+Peito de peru|3 fatias (45g)|45|8|1|1
+Presunto|2 fatias (40g)|45|7|1|1.5
+Salame|5 fatias (25g)|100|6|0.5|8
+Peixe grelhado|1 filé (120g)|150|31|0|2.5|peixe,tilápia
+Salmão|1 filé (120g)|250|26|0|16
+Peixe frito|1 filé (120g)|280|26|9|15
+Atum|1 lata (120g)|140|30|0|1.5
+Sardinha|1 lata (80g)|165|20|0|9
+Camarão|1 porção (100g)|99|21|0|1.5
 Ovo|1 unidade|72|6.3|0.4|5|ovos
+Ovo frito|1 unidade|107|6.3|0.4|9|ovos fritos
 Omelete|2 ovos|185|13|1|14
+Clara de ovo|1 unidade|17|3.6|0.2|0.1|clara,claras
+#Pães e café da manhã
 Pão francês|1 unidade (50g)|150|4.5|29|1.5|pão,pães,cacetinho
 Pão integral|2 fatias (50g)|125|5|22|2
+Pão de forma|2 fatias (50g)|132|4|25|1.8
+Pão de queijo|1 unidade (40g)|120|2|14|6
+Torrada|3 unidades (30g)|115|3|22|1.5
 Tapioca|1 unidade|170|0|42|0
-Cuscuz|1 pedaço (100g)|113|2.2|25|0.2
+Crepioca|1 unidade|220|11|27|8
+Panqueca|1 unidade|180|6|20|8
+Waffle|1 unidade|220|5|25|11
 Aveia|2 colheres (30g)|115|4.3|17|2.5
 Granola|3 colheres (30g)|125|3|20|4
+Cereal matinal|1 xícara (30g)|115|2|26|0.5|sucrilhos
+Biscoito água e sal|5 unidades (30g)|130|3|21|4
+Biscoito recheado|3 unidades|145|1.8|21|6|bolacha
+Manteiga|1 colher de chá (5g)|37|0|0|4.1
+Margarina|1 colher de chá (5g)|36|0|0|4
+Geleia|1 colher (20g)|52|0|13|0
+Mel|1 colher (20g)|62|0|17|0
+Requeijão|1 colher (30g)|80|3|1|7
+#Frutas
 Banana|1 unidade|90|1.1|23|0.3|bananas
 Maçã|1 unidade|70|0.4|19|0.2|maçãs,maca
 Laranja|1 unidade|62|1.2|15|0.2
 Mamão|1 fatia (150g)|60|0.7|15|0.2
-Açaí|1 tigela (300g)|330|3|45|15|acai
+Melancia|1 fatia (200g)|60|1.2|15|0.3
+Melão|1 fatia (150g)|44|1|11|0.2
+Abacaxi|1 fatia (100g)|48|0.9|12|0.1
+Manga|1 unidade (200g)|128|1.6|33|0.6
+Morango|10 unidades (120g)|36|0.9|9|0.4
+Uva|1 cacho pequeno (100g)|69|0.7|18|0.2
+Pera|1 unidade|85|0.6|23|0.2
+Kiwi|1 unidade|46|0.9|11|0.4
+Goiaba|1 unidade (150g)|80|3.5|17|0.6
+Tangerina|1 unidade|50|1|12|0.3|bergamota,mexerica
 Abacate|3 colheres (100g)|96|1.2|6|8
+Açaí|1 tigela (300g)|330|3|45|15|acai
+#Leite e queijos
 Leite|1 copo (200ml)|122|6.4|9.4|6.6
 Leite desnatado|1 copo (200ml)|70|6.8|10|0.2
+Leite vegetal|1 copo (200ml)|80|2|9|4|leite de soja,leite de amêndoas
 Iogurte natural|1 pote (170g)|105|7|9|5|iogurte
 Iogurte proteico|1 unidade|130|15|10|3
-Queijo mussarela|2 fatias (40g)|130|9|1|10|queijo
+Iogurte com frutas|1 pote (170g)|160|5|27|3
+Queijo mussarela|2 fatias (40g)|130|9|1|10|queijo,muçarela
 Queijo branco|1 fatia (50g)|130|9|2|10|queijo minas
-Requeijão|1 colher (30g)|80|3|1|7
-Presunto|2 fatias (40g)|45|7|1|1.5
-Manteiga|1 colher de chá (5g)|37|0|0|4.1
-Azeite|1 colher (10ml)|88|0|0|10
+Queijo prato|2 fatias (40g)|140|10|1|11
+Queijo cottage|2 colheres (50g)|50|6|2|2
+Parmesão ralado|1 colher (10g)|43|3.8|0.4|3
+Creme de leite|2 colheres (30g)|65|0.8|1|6.5
+#Castanhas, gorduras e suplementos
+Castanhas|1 punhado (30g)|180|5|7|16|castanha
+Amendoim|1 punhado (30g)|170|8|5|14
+Nozes|5 unidades (25g)|165|4|3.5|16
+Amêndoas|15 unidades (20g)|116|4|4|10
 Pasta de amendoim|1 colher (20g)|120|5|4|10
-Castanhas|1 punhado (30g)|180|5|7|16|castanha,amendoim
+Azeite|1 colher (10ml)|88|0|0|10
+Óleo|1 colher (10ml)|88|0|0|10
+Maionese|1 colher (15g)|100|0|1|11
+Chia|1 colher (15g)|73|2.5|6|4.6
+Linhaça|1 colher (10g)|53|1.8|3|4
 Whey|1 dose (30g)|120|24|3|2|whey protein
-Salada|1 prato|35|2|6|0.3
-Legumes cozidos|1 porção (100g)|45|2|9|0.3|legumes
-Café sem açúcar|1 xícara|4|0.3|0|0|café,cafezinho
-Café com leite|1 xícara (200ml)|90|4.5|9|4
-Açúcar|1 colher (12g)|48|0|12|0
-Suco de laranja|1 copo (200ml)|90|1.4|21|0.4|suco
-Refrigerante|1 lata (350ml)|145|0|37|0|refri,coca
-Cerveja|1 lata (350ml)|150|1.6|12|0
-Vinho|1 taça (150ml)|125|0|4|0
+Albumina|1 dose (30g)|110|24|2|0
+Barra de proteína|1 unidade (45g)|180|15|18|6
+Creatina|1 dose (3g)|0|0|0|0
+Hipercalórico|1 dose (100g)|380|20|70|3
+#Pratos e lanches
+Prato feito|arroz, feijão, carne e salada|620|40|68|20|pf,marmita
+Estrogonofe|1 porção (150g)|260|24|6|16|strogonoff
+Feijoada|1 concha (200g)|300|20|20|16
+Parmegiana|1 filé (200g)|520|38|22|31
+Sopa de legumes|1 prato (300ml)|150|6|24|3|sopa
+Canja|1 prato (300ml)|180|14|20|5
 Pizza|1 fatia|285|12|33|12
 Hambúrguer|1 lanche|520|28|40|27|xis,hamburguer
+Cachorro-quente|1 unidade|390|14|38|20|hot dog
+Sanduíche natural|1 unidade|290|16|34|10
+Misto quente|1 unidade|300|15|27|14
 Pastel|1 unidade|300|9|30|16
 Coxinha|1 unidade|280|10|28|14
-Churrasco|1 porção (150g)|420|40|0|28|picanha,costela
+Empada|1 unidade|260|6|24|15
+Esfiha|1 unidade|210|9|26|8
+Kibe|1 unidade|220|11|16|12|quibe
+Sushi|8 peças|330|12|62|3
+Temaki|1 unidade|300|15|40|8
+Pipoca|1 saco médio (50g)|230|5|29|11
+#Doces
+Açúcar|1 colher (12g)|48|0|12|0
 Chocolate|4 quadradinhos (25g)|135|1.9|15|8
+Chocolate 70%|4 quadradinhos (25g)|150|2|11|11|chocolate amargo
+Brigadeiro|1 unidade (20g)|80|1|12|3
 Sorvete|2 bolas|220|4|26|11
 Bolo|1 fatia|260|4|38|10
-Biscoito recheado|3 unidades|145|1.8|21|6|bolacha`.split('\n').map(l=>{const [nome,porcao,kcal,p,c,g,al]=l.split('|');return {nome,porcao,kcal:+kcal,p:+p,c:+c,g:+g,al:al?al.split(','):[]}});
+Pudim|1 fatia (100g)|230|6|34|8
+Doce de leite|1 colher (20g)|62|1|11|1.5
+Paçoca|1 unidade (20g)|100|3|10|5
+#Bebidas
+Café sem açúcar|1 xícara|4|0.3|0|0|café,cafezinho
+Café com leite|1 xícara (200ml)|90|4.5|9|4
+Chá sem açúcar|1 xícara|2|0|0|0|chá
+Suco de laranja|1 copo (200ml)|90|1.4|21|0.4|suco
+Suco de uva integral|1 copo (200ml)|120|0.8|30|0
+Água de coco|1 copo (200ml)|44|0|10|0
+Vitamina de banana|1 copo (300ml)|230|9|37|6|vitamina
+Refrigerante|1 lata (350ml)|145|0|37|0|refri,coca
+Refrigerante zero|1 lata (350ml)|0|0|0|0|coca zero
+Isotônico|1 garrafa (500ml)|120|0|30|0
+Energético|1 lata (250ml)|115|0|28|0
+Cerveja|1 lata (350ml)|150|1.6|12|0
+Vinho|1 taça (150ml)|125|0|4|0
+Destilado|1 dose (50ml)|115|0|0|0|cachaça,vodka,whisky`.split('\n').flatMap(l=>{if(l[0]==='#'){CATEGORIAS.push(l.slice(1));return []}const [nome,porcao,kcal,p,c,g,al]=l.split('|');return [{nome,porcao,kcal:+kcal,p:+p,c:+c,g:+g,al:al?al.split(','):[],cat:CATEGORIAS.at(-1)}]});
 const REFEICOES=[['cafe','☕ Café da manhã'],['almoco','🍽️ Almoço'],['lanche','🍎 Lanches'],['jantar','🌙 Jantar']];
 const semAcento=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const somaDias=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return iso(x)};
@@ -1152,23 +1264,30 @@ function telaAdicionar(){
   const r=REFEICOES.find(x=>x[0]===ui.ref);
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${r[1]}</h2>${bt('voltar','Pronto','ac sm')}</div>
   ${ui.sel?cartaoPorcao():''}
-  <div class="card"><label for="al_busca">Buscar alimento</label><input id="al_busca" placeholder="arroz, frango, banana…" value="${esc(ui.busca)}" autocomplete="off"><div id="al_lista">${listaAlimentos()}</div></div>
+  <div class="card"><label for="al_busca">Buscar alimento</label><input id="al_busca" placeholder="arroz, frango, banana…" value="${esc(ui.busca)}" autocomplete="off"><div style="margin-top:8px">${filtrosComida()}</div><div id="al_lista">${listaAlimentos()}</div></div>
   <div class="card"><label for="al_texto">Ou diga tudo de uma vez (use o microfone do teclado)</label><textarea id="al_texto" placeholder="2 ovos, 1 pão francês, 1 café com leite">${esc(ui.texto)}</textarea>${bt('lerComida','Adicionar tudo','wide')}<p class="mut" id="al_msg"></p></div>
   <div class="card"><h2>Alimento que não está na lista</h2><input id="n_nome" placeholder="Nome">
     <div class="grid2" style="margin-top:8px">${campo('n_kcal','Calorias (kcal)')}${campo('n_p','Proteína (g)')}${campo('n_c','Carboidrato (g)')}${campo('n_g','Gordura (g)')}</div>
     <p class="mut" id="n_msg"></p>${bt('criarAlimento','Salvar e adicionar','wide')}</div>`;
 }
+const favoritos=()=>S.cfg.cfg?.favoritos||[];
+const combos=()=>S.cfg.cfg?.combos||[];
+const linhaAlimento=a=>{const f=favoritos().includes(a.nome);return `<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${esc(a.porcao)} · ${a.kcal} kcal · ${fmt(a.p)} g prot.</div></div><button class="btn sm" data-a="favorito" data-v="${esc(a.nome)}" aria-label="favorito" style="${f?'color:var(--act)':''}">${f?'★':'☆'}</button>${bt('escolher','+','ac',a.nome)}</div>`};
 function listaAlimentos(){
-  const q=semAcento(ui.busca.trim());
+  const q=semAcento(ui.busca.trim()),todos=todosAlimentos(),cat=ui.cat||'recentes';
+  if(!q&&cat==='combos')return combos().map(c=>`<div class="list"><div class="grow">${esc(c.nome)}<div class="mut">${c.itens.map(x=>esc(x.nome)).join(', ')} · ${Math.round(totais(c.itens).kcal)} kcal</div></div>${apagar('apagaCombo',c.id,'✕')}${bt('usarCombo','+','ac',c.id)}</div>`).join('')||'<div class="mut" style="margin-top:8px">Nenhuma ainda. Na tela Comida, toque em “Salvar como minha refeição”.</div>';
   let l;
-  if(q)l=todosAlimentos().filter(a=>semAcento(a.nome+' '+(a.al||[]).join(' ')).includes(q)).slice(0,8);
-  else{
+  if(q)l=todos.filter(a=>semAcento(a.nome+' '+(a.al||[]).join(' ')).includes(q)).slice(0,25);
+  else if(cat==='favoritos')l=todos.filter(a=>favoritos().includes(a.nome));
+  else if(cat==='recentes'){
     const rec=[...new Set(comidas().filter(x=>!x.agua).sort((a,b)=>b.id.localeCompare(a.id)).map(x=>x.nome))];
-    l=rec.map(n=>todosAlimentos().find(a=>a.nome===n)).filter(Boolean).slice(0,6);
-    if(!l.length)l=todosAlimentos().slice(0,6);
-  }
-  return l.map(a=>`<div class="list"><div>${esc(a.nome)}<div class="mut">${esc(a.porcao)} · ${a.kcal} kcal · ${fmt(a.p)} g prot.</div></div>${bt('escolher','+','ac',a.nome)}</div>`).join('')||'<div class="mut" style="margin-top:8px">Não achei. Cadastre abaixo.</div>';
+    l=rec.map(n=>todos.find(a=>a.nome===n)).filter(Boolean).slice(0,10);
+    if(!l.length)l=todos.filter(a=>a.cat===CATEGORIAS[0]).slice(0,6);
+  }else if(cat==='meus')l=S.cfg.cfg?.alimentos||[];
+  else l=ALIMENTOS.filter(a=>a.cat===cat);
+  return l.map(linhaAlimento).join('')||`<div class="mut" style="margin-top:8px">${q?'Não achei. Cadastre abaixo.':cat==='favoritos'?'Toque na ☆ de um alimento para guardar aqui.':'Nada aqui ainda.'}</div>`;
 }
+const filtrosComida=()=>chips('cat',[['recentes','🕘 Recentes'],['favoritos','★ Favoritos'],['combos','🍱 Minhas refeições'],['meus','✏️ Meus']],ui.cat||'recentes')+`<select id="al_cat" aria-label="categoria"><option value="">Ver por categoria…</option>${CATEGORIAS.map(c=>`<option ${c===ui.cat?'selected':''}>${c}</option>`).join('')}</select>`;
 function cartaoPorcao(){
   const a=todosAlimentos().find(x=>x.nome===ui.sel);if(!a)return '';
   return `<div class="card"><h2>${esc(a.nome)}</h2><div class="mut">porção: ${esc(a.porcao)}</div>
@@ -1207,7 +1326,7 @@ V.comida=()=>{
   ${REFEICOES.map(([k,r])=>{const l=itens.filter(x=>x.ref===k),ontem=doDia(somaDias(d,-1)).filter(x=>x.ref===k);
     return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${r}</h2><span class="mut">${l.length?Math.round(totais(l).kcal)+' kcal':''}</span>${bt('novaComida','+','ac sm',k)}</div>
     ${l.map(x=>`<div class="list"><div>${esc(x.nome)}<div class="mut">${fmt(x.qtd)}× · ${x.kcal} kcal · ${fmt(x.p)} g prot.</div></div>${bt('del','✕','sm danger','comida/'+x.id)}</div>`).join('')}
-    ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}</div>`}).join('')}`;
+    ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}${l.length>1?(ui.salvando===k?`<div style="margin-top:8px">${campo('cb_nome','Nome da refeição',r.replace(/^\S+ /,'')+' de sempre','text')}${bt('salvarCombo','Salvar','ac wide',k)}</div>`:bt('pedeCombo','💾 Salvar como minha refeição','sm wide',k)):''}</div>`}).join('')}`;
 };
 
 /* ---------- histórico ---------- */
@@ -1337,6 +1456,19 @@ const ACOES={
     aviso(achados.length+' itens adicionados');ui.texto=perdidos.join(', ');
     if(!perdidos.length)ui.form=null;else setTimeout(()=>{const e=$('#al_msg');if(e)e.textContent='Não reconheci o que ficou no campo.'});
   },
+  cat:v=>{ui.cat=v;ui.busca=''},
+  favorito:v=>{const f=favoritos();put('cfg','cfg',{...S.cfg.cfg,favoritos:f.includes(v)?f.filter(x=>x!==v):[...f,v]})},
+  pedeCombo:v=>{ui.salvando=v},
+  salvarCombo:v=>{
+    const itens=doDia(ui.data).filter(x=>x.ref===v).map(x=>({nome:x.nome,qtd:x.qtd,kcal:x.kcal,p:x.p,c:x.c,g:x.g}));
+    const nome=$('#cb_nome').value.trim().slice(0,40)||'Minha refeição';
+    put('cfg','cfg',{...S.cfg.cfg,combos:[{id:uid(),nome,itens},...combos()].slice(0,40)});ui.salvando='';aviso('Refeição salva');
+  },
+  usarCombo:v=>{
+    const c=combos().find(x=>x.id===v);
+    c.itens.forEach(x=>{const id=uid();put('comida',id,{...x,id,data:ui.data,ref:ui.ref})});aviso(c.nome+' adicionada');
+  },
+  apagaCombo:v=>put('cfg','cfg',{...S.cfg.cfg,combos:combos().filter(x=>x.id!==v)}),
   criarAlimento:()=>{
     const nome=$('#n_nome').value.trim().slice(0,60),a={nome,porcao:'1 porção',kcal:num($('#n_kcal').value),p:num($('#n_p').value),c:num($('#n_c').value),g:num($('#n_g').value)};
     if(!nome||!a.kcal){$('#n_msg').textContent='Informe o nome e as calorias.';return false}
@@ -1621,7 +1753,7 @@ const A={
   tmais:()=>{fimT+=15000;passo();return false},
   tfim:()=>{parar();return false}
 };
-const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame'];
+const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame','apagaCombo'];
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
@@ -1641,6 +1773,7 @@ document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='logi
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sessao)puxar().then(enviar)});
 window.addEventListener('online',()=>enviar());
 document.addEventListener('change',e=>{
+  if(e.target.id==='al_cat'&&e.target.value){ui.cat=e.target.value;ui.busca='';render()}
   if(e.target.id==='s_foco'){ui.foco=e.target.value;ui.sug=null;render()}
   if(e.target.id==='p_dias'){ui.dias=+e.target.value;render()}
   if(e.target.id==='graf'){ui.graf=e.target.value;render()}
