@@ -741,15 +741,15 @@ async function puxar(){
   }catch(e){status('sem conexão')}
 }
 async function entrar(){
-  const email=$('#l_email').value.trim(),senha=$('#l_senha').value;
+  const digitado=$('#l_email').value.trim(),email=paraEmail(digitado),senha=$('#l_senha').value;
   if(!email||!senha){ui.erroLogin='Preencha e-mail e senha.';render();return}
-  ui.entrando=true;ui.erroLogin='';ui.email=email;render();
+  ui.entrando=true;ui.erroLogin='';ui.email=digitado;render();
   try{
     guardaSessao(await auth('token?grant_type=password',{email,password:senha}));
     localStorage.removeItem('meutreino_semconta');location.reload();
   }catch(e){
     ui.entrando=false;
-    ui.erroLogin=e.status===400?(e.message.toLowerCase().includes('not confirmed')?'Falta confirmar o e-mail: toque no link que você recebeu.':'E-mail ou senha não conferem. Ainda não tem conta? Crie abaixo.'):e.status?'Não consegui entrar: '+e.message:'Sem conexão com o servidor.';
+    ui.erroLogin=e.status===400?(e.message.toLowerCase().includes('not confirmed')?'Falta confirmar o e-mail: toque no link que você recebeu.':'Nome ou senha não conferem. Ainda não tem conta? Crie abaixo.'):e.status?'Não consegui entrar: '+e.message:'Sem conexão com o servidor.';
     render();
   }
 }
@@ -766,10 +766,13 @@ function fundo(){
   if(!v.src)v.src=v.dataset.src;
   v.muted=true;v.play().catch(()=>{});
 }
+/* quem entra só com o nome ganha um endereço interno, que não recebe e-mail */
+const DOMINIO='@tauamasseroni.github.io';
+const paraEmail=v=>v.includes('@')?v:v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'.').replace(/[^a-z0-9._-]/g,'')+DOMINIO;
 function telaLogin(){
   const novo=ui.novo;
   return `<img class="logo-grande" src="${logoTema()}" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
-  <form id="login"><label for="l_email">E-mail</label><input id="l_email" type="email" autocomplete="username" value="${esc(ui.email)}">
+  <form id="login"><label for="l_email">Nome ou e-mail</label><input id="l_email" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" value="${esc(ui.email)}">
   <label for="l_senha" style="margin-top:8px">${novo?'Crie uma senha (6 caracteres ou mais)':'Senha'}</label><input id="l_senha" type="password" autocomplete="${novo?'new-password':'current-password'}">
   ${novo?'<label for="l_senha2" style="margin-top:8px">Repita a senha</label><input id="l_senha2" type="password" autocomplete="new-password">':''}
   <button class="btn ac wide">${ui.entrando?'Aguarde…':novo?'Criar conta':'Entrar'}</button></form>
@@ -778,23 +781,23 @@ function telaLogin(){
   ${bt('semConta','Usar sem conta neste aparelho','wide')}`;
 }
 async function cadastrar(){
-  const email=$('#l_email').value.trim(),senha=$('#l_senha').value,rep=$('#l_senha2').value;
-  ui.email=email;ui.okLogin='';
-  const erro=!email.includes('@')?'Escreva um e-mail válido.':senha.length<6?'A senha precisa de pelo menos 6 caracteres.':senha!==rep?'As duas senhas não são iguais.':'';
+  const digitado=$('#l_email').value.trim(),email=paraEmail(digitado),senha=$('#l_senha').value,rep=$('#l_senha2').value;
+  ui.email=digitado;ui.okLogin='';
+  const erro=!/^[^@\s]{2,}@/.test(email)?'Escreva seu nome (ou e-mail).':senha.length<6?'A senha precisa de pelo menos 6 caracteres.':senha!==rep?'As duas senhas não são iguais.':'';
   if(erro){ui.erroLogin=erro;render();return}
   ui.entrando=true;ui.erroLogin='';render();
   try{
     const r=await auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email,password:senha});
     if(r.access_token){guardaSessao(r);localStorage.removeItem('meutreino_semconta');location.reload();return}
-    ui.novo=false;ui.okLogin='Conta criada. Abra o e-mail de confirmação (veja também o spam), toque no link e depois entre aqui.';
+    ui.novo=false;ui.okLogin=email.endsWith(DOMINIO)?'Falta um ajuste no Supabase para entrar só com o nome: desligar Confirm email.':'Conta criada. Abra o e-mail de confirmação (veja também o spam), toque no link e depois entre aqui.';
   }catch(e){
     const m=e.message.toLowerCase();
-    ui.erroLogin=!e.status?'Sem conexão com o servidor.':m.includes('signups not allowed')||m.includes('signup is disabled')?'O cadastro de contas novas está fechado.':m.includes('already')?'Esse e-mail já tem conta. Toque em "Já tenho conta".':e.status===429?'Muitas tentativas. Espere alguns minutos.':m.includes('not authorized')?'O servidor não consegue enviar confirmação para este e-mail.':'Não consegui criar a conta: '+e.message;
+    ui.erroLogin=!e.status?'Sem conexão com o servidor.':m.includes('signups not allowed')||m.includes('signup is disabled')?'O cadastro de contas novas está fechado.':m.includes('already')?'Esse nome já tem conta. Toque em "Já tenho conta".':e.status===429?'Muitas tentativas. Espere alguns minutos.':m.includes('not authorized')||e.status>=500||m.includes('invalid')&&email.endsWith(DOMINIO)?(email.endsWith(DOMINIO)?'Para entrar só com o nome, desligue Confirm email no Supabase.':'O servidor não consegue enviar confirmação para este e-mail.'):'Não consegui criar a conta: '+e.message;
   }
   ui.entrando=false;render();
 }
 function telaConta(){
-  return `<div class="card"><h2>Minha conta</h2>${sessao?`<div class="mut">${esc(sessao.email)}</div>
+  return `<div class="card"><h2>Minha conta</h2>${sessao?`<div class="mut">${esc(sessao.email.replace(DOMINIO,''))}</div>
     <div style="margin-top:8px"><label for="n_senha">Nova senha</label><input id="n_senha" type="password" autocomplete="new-password"></div>
     ${bt('senha','Trocar senha','wide')}<p class="mut" id="c_msg"></p>${bt('sair','Sair da conta','wide')}`
     :`<div class="mut">Você está usando sem conta: os dados ficam só neste aparelho.</div>${bt('irLogin','Entrar na minha conta','ac wide')}`}</div>${bt('voltar','Voltar','wide')}`;
