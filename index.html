@@ -168,7 +168,7 @@ body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srg
 .corpos small{color:var(--mut);font-size:12px}
 .pele{fill:color-mix(in srgb,var(--txt) 9%,var(--card));stroke:color-mix(in srgb,var(--txt) 22%,transparent);stroke-width:1}
 .neutro{fill:color-mix(in srgb,var(--txt) 15%,var(--card))}
-.liso .pele{stroke-width:1}
+.liso .musc{stroke:color-mix(in srgb,var(--sec) 28%,transparent);stroke-width:.9}
 .dobra{fill:none;stroke:color-mix(in srgb,var(--sec) 65%,transparent);stroke-width:1.2;pointer-events:none}
 .musc{cursor:pointer;stroke:var(--card);stroke-width:1.4;transition:fill .5s,filter .15s}
 .musc:hover{filter:brightness(1.35)}
@@ -2562,7 +2562,7 @@ function mapaCorpo(){
   const cor=n=>tot[n]?`color-mix(in srgb,var(--act) ${Math.round(30+70*Math.min(1,tot[n]/cheio(n)))}%,var(--card))`:'color-mix(in srgb,var(--sec) 14%,var(--card))';
   const tipo=tipoFigura();
   const gordo=tipo?.estado==='acima',magroPorBaixo=gordo||tipo?.estado==='leve'?{...tipo,estado:'medio'}:tipo;
-  const parte=([p,d0])=>{const d=molda(d0,magroPorBaixo);if(!p)return gordo?'':`<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${gordo&&!tot[n]&&ui.musculo!==n?'transparent;stroke:transparent':cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
+  const parte=([p,d0])=>{const d=molda(d0,magroPorBaixo);if(!p)return gordo?'':`<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${gordo&&!tot[n]&&ui.musculo!==n?'transparent':cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
   const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="${gordo?'-14 0 228 420':'0 0 200 420'}" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
