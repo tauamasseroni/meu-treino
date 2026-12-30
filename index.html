@@ -89,6 +89,23 @@ body.entrada header .marca,body.entrada header h1{visibility:hidden}
 body.entrada .card{backdrop-filter:blur(6px)}
 body.entrada .btn:not(.ac){background:#ffffff26;color:#fff}
 .logo-grande{display:block;width:min(200px,56%);margin:0 auto 16px;filter:drop-shadow(0 4px 14px #000a)}
+/* computador: menu na lateral e quadros em duas colunas; o celular não muda */
+@media (min-width:900px){
+body:not(.entrada) #app{max-width:1180px;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:16px;padding:0 16px}
+body:not(.entrada) header{grid-column:1/-1;padding:16px 2px 14px}
+body:not(.entrada) nav{grid-column:1;grid-row:2;align-self:start;display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line);border-radius:14px}
+body:not(.entrada) nav button{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;font-size:15px;cursor:pointer}
+body:not(.entrada) nav button b{margin:0}
+body:not(.entrada) nav button.on{background:var(--bg)}
+body:not(.entrada) main{grid-column:2;grid-row:2;padding:0 0 20px;width:100%;max-width:640px;justify-self:center}
+body:not(.entrada) main:has(>.painel){max-width:none}
+body:not(.entrada) #timer{grid-column:2;grid-row:3;border-radius:12px;margin-bottom:12px}
+.painel{columns:2;column-gap:14px}
+.painel>*{break-inside:avoid}
+.painel>h2,.painel>.seg,.painel>.row:first-child,.painel>.seg+.chips,.painel>.seg+.chips+.grid2{column-span:all}
+#aviso{bottom:20px}
+button{cursor:pointer}
+}
 </style>
 </head>
 <body>
@@ -338,7 +355,9 @@ function render(){
   const login=nuvemLigada&&!sessao&&!localStorage.getItem('meutreino_semconta');
   $('#nav').style.display=login?'none':'';
   if(login){$('#main').innerHTML=telaLogin();return}
-  $('#main').innerHTML=ui.form==='aparencia'?telaAparencia():ui.form==='conta'?telaConta():(S.tab==='inicio'?cartaoTrazer():'')+subAbas(S.tab)+V[S.tab]();
+  const tela=ui.form==='aparencia'?telaAparencia():ui.form==='conta'?telaConta():(S.tab==='inicio'?cartaoTrazer():'')+subAbas(S.tab)+V[S.tab]();
+  /* telas de consulta viram painel de duas colunas no computador; formulários ficam em uma */
+  $('#main').innerHTML=!ui.form&&!ui.edit&&S.tab!=='treinar'&&S.tab!=='evol'?`<div class="painel">${tela}</div>`:tela;
   $('#main').scrollTop=abaAtual===S.tab+!!S.draft+ui.form+!!ui.edit?y:0;
   abaAtual=S.tab+!!S.draft+ui.form+!!ui.edit;
   $('#nav').innerHTML=TABS.map(([k,i,r])=>`<button data-a="aba" data-v="${k}" class="${k===grupoDe(S.tab)?'on':''}"><b>${i}</b>${r}</button>`).join('');
