@@ -2595,26 +2595,33 @@ abc:[['Dia A - peito, ombros e tríceps',['Peito','Ombros','Peito','Tríceps','O
 abcd:[['Dia A - peito e tríceps',['Peito','Peito','Tríceps','Peito','Tríceps','Peito','Abdômen','Tríceps','Peito']],['Dia B - costas e bíceps',['Costas','Costas','Bíceps','Costas','Bíceps','Costas','Abdômen','Bíceps','Costas']],['Dia C - pernas',['Quadríceps','Posterior','Glúteos','Quadríceps','Panturrilha','Posterior','Glúteos','Quadríceps','Panturrilha']],['Dia D - ombros e abdômen',['Ombros','Ombros','Abdômen','Ombros','Abdômen','Ombros','Ombros','Abdômen','Panturrilha']]],
 ul:[['Superior 1',['Peito','Costas','Ombros','Bíceps','Tríceps','Peito','Costas','Ombros','Abdômen']],['Inferior 1',['Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Quadríceps','Posterior','Glúteos','Abdômen']],['Superior 2',['Costas','Peito','Ombros','Tríceps','Bíceps','Costas','Peito','Ombros','Abdômen']],['Inferior 2',['Glúteos','Quadríceps','Posterior','Panturrilha','Abdômen','Glúteos','Quadríceps','Posterior','Abdômen']]]};
 const DIVNOMES=[['auto','Pode sugerir'],['todo','Corpo todo'],['ab','AB'],['abc','ABC'],['abcd','ABCD'],['ul','Superior e inferior']];
-const FOCOQ=[['eq','Corpo equilibrado',[]],['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
+const FOCOQ=[['gl','Glúteos e pernas',['Glúteos','Quadríceps','Posterior']],['pb','Peito e braços',['Peito','Bíceps','Tríceps']],['co','Costas',['Costas']],['om','Ombros',['Ombros']],['ab','Abdômen',['Abdômen']]];
 const Q_PASSOS=['onde','aparelhos','objetivo','foco','dias','divisao','tempo','nivel','nao','lesao','plano'];
-const respostas=()=>({onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:'eq',dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest});
+const respostas=()=>{const r={onde:'',itens:equip().itens.slice(),objetivo:equip().objetivo,foco:[],dias:meta(),divisao:'auto',tempo:+equip().tempo||45,nivel:'comeco',nao:[],lesao:[],obs:equip().obs,...S.cfg.cfg?.quest};
+  /* prioridades em ordem (até 3); vazio = corpo equilibrado */
+  r.foco=[].concat(r.foco||[]).filter(x=>x!=='eq');return r};
 const serveCom=(r,itens)=>!r||r.split(',').some(o=>o.split('+').every(a=>itens.includes(a)));
 const possiveis=r=>BANCO_EX.filter(x=>serveCom(x[2],r.onde==='nada'?[]:r.itens)&&!r.lesao.some(l=>x[3].includes(l)));
+const novato=r=>['nunca','volta','comeco'].includes(r.nivel);
 function montaPlano(r){
-  const tipo=r.divisao!=='auto'?r.divisao:r.dias<=2?'todo':r.dias===3?(r.nivel==='comeco'?'todo':'abc'):r.dias===4?'ul':r.dias===5?'abcd':'abc';
+  const tipo=r.divisao!=='auto'?r.divisao:r.dias<=2?'todo':r.dias===3?(novato(r)?'todo':'abc'):r.dias===4?'ul':r.dias===5?'abcd':'abc';
   let dias=DIV[tipo];
   if(tipo==='todo')dias=dias.slice(0,r.dias>=3?3:2);
   if(tipo==='ul'&&r.dias<=3)dias=dias.slice(0,2);
   const qtd=r.tempo<=30?4:r.tempo<=45?6:r.tempo<=60?7:9;
-  const [series,reps,desc]={'Força':[4,'4-6',150],'Emagrecer':[3,'15',45],'Condicionamento':[3,'15-20',30]}[r.objetivo]||[r.nivel==='comeco'?3:4,r.nivel==='comeco'?'12':'8-12',60];
-  const pool=possiveis(r).filter(x=>!r.nao.includes(x[1])),prio=FOCOQ.find(f=>f[0]===r.foco)?.[2]||[],usados=new Set(),faltou=new Set();
+  let [series,reps,desc]={'Força':[4,'4-6',150],'Emagrecer':[3,'15',45],'Condicionamento':[3,'15-20',30]}[r.objetivo]
+    ||{nunca:[2,'12-15',60],volta:[3,'12-15',60],comeco:[3,'12',60],avanc:[4,'6-12',75]}[r.nivel]||[4,'8-12',60];
+  /* quem nunca treinou ou está voltando pega mais leve também nos outros objetivos */
+  if(r.nivel==='nunca'){series=2;if(reps==='4-6')reps='8-10'}
+  if(r.nivel==='volta'){series=Math.min(series,3);if(reps==='4-6')reps='6-8'}
+  const pool=possiveis(r).filter(x=>!r.nao.includes(x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
   const plano=dias.map(([nome,slots])=>{
-    let lista=slots.slice(0,qtd);
-    /* o foco ganha um exercício a mais nos dias que já trabalham aquele músculo */
-    const extra=prio.find(m=>slots.includes(m));
-    if(extra)lista=[...lista.slice(0,2),extra,...lista.slice(2)].slice(0,qtd);
+    /* o 1º do ranking ganha até dois exercícios a mais no dia que trabalha aquele músculo, o 2º e o 3º ganham um */
+    const extras=prio.flatMap((ms,i)=>ms.filter(m=>slots.includes(m)).concat(ms.filter(m=>slots.includes(m))).slice(0,i?1:2));
+    const lista=[...slots.slice(0,2),...extras.slice(0,qtd-3),...slots.slice(2)];
     const noDia=new Set(),ex=[];
     for(const m of lista){
+      if(ex.length===qtd)break;
       const c=pool.filter(x=>x[0]===m&&!noDia.has(x[1]));
       const o=c.find(x=>!usados.has(x[1]))||c[0];
       if(!o){if(!pool.some(x=>x[0]===m))faltou.add(m);continue}
@@ -2622,6 +2629,9 @@ function montaPlano(r){
       const tempo=/Prancha|isom/.test(o[1]);
       ex.push({nome:o[1],series,reps:tempo?'30s':reps,desc,kg:0,m});
     }
+    /* o que é prioridade vem primeiro, com mais disposição */
+    const posto=m=>{const i=prio.findIndex(ms=>ms.includes(m));return i<0?9:i};
+    ex.sort((a,b)=>posto(a.m)-posto(b.m));
     return {nome,ex};
   }).filter(d=>d.ex.length);
   return {tipo,dias:plano,faltou:[...faltou]};
@@ -2633,7 +2643,7 @@ function telaQuest(){
   const varias=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo].includes(v))).join('');
   if(p==='plano'){
     const pl=ui.q.plano,tem=fichas().length;
-    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>
+    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
     ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
     ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
     ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b></div><span class="mut">${e.series}×${e.reps}</span></div>`).join('')}</div>`).join('')}
@@ -2644,11 +2654,11 @@ function telaQuest(){
     onde:['Onde você vai treinar?',uma('onde',LUGARES)],
     aparelhos:['O que tem disponível?',varias('itens',APARELHOS.map(a=>[a,a]))],
     objetivo:['Qual é o seu objetivo?',uma('objetivo',['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>[o,o]))],
-    foco:['O que quer priorizar?',uma('foco',FOCOQ)],
+    foco:['O que quer priorizar?','<p class="mut">Toque na ordem de importância, até 3. O 1º ganha mais atenção no plano.</p>'+opc('foco','','Corpo equilibrado, sem prioridade',!r.foco.length)+FOCOQ.map(([v,t])=>{const i=r.foco.indexOf(v);return `<button class="dose${i<0?'':' done'}" data-a="qMarca" data-v="foco|${v}" aria-pressed="${i>=0}">${i<0?'':i+1+'º · '}${t}</button>`}).join('')],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
     tempo:['Quanto tempo por treino?',uma('tempo',[[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[75,'Mais de 1 hora']])],
-    nivel:['Há quanto tempo você treina?',uma('nivel',[['comeco','Estou começando ou voltando'],['tempo','Treino há mais de 6 meses']])],
+    nivel:['Há quanto tempo você treina?',uma('nivel',[['nunca','Nunca treinei'],['volta','Parei e estou voltando'],['comeco','Treino há menos de 6 meses'],['tempo','De 6 meses a 2 anos'],['avanc','Mais de 2 anos']])],
     nao:['Tem algum exercício que você não gosta?','<p class="mut">Toque nos que quer deixar de fora.</p>'+[...new Set(BANCO_EX.map(x=>x[0]))].map(m=>{const l=possiveis(r).filter(x=>x[0]===m);return l.length?`<h3>${m}</h3><div class="chips" style="flex-wrap:wrap">${l.map(x=>{const on=r.nao.includes(x[1]);return bt('qMarca',(on?'✕ ':'')+x[1],'sm'+(on?' ac':''),'nao|'+x[1])}).join('')}</div>`:''}).join('')],
     lesao:['Tem alguma lesão ou dor?',opc('lesao','','Não tenho',!r.lesao.length)+varias('lesao',DOI)+`<div style="margin-top:8px">${campo('q_obs','Quer anotar alguma coisa?',r.obs,'text')}</div>`]
   }[p];
@@ -2662,7 +2672,8 @@ Object.assign(ACOES,{
   qMarca:v=>{
     const i=v.indexOf('|'),campo=v.slice(0,i),val=v.slice(i+1),r=ui.q.r;
     if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
-    if(campo==='lesao'&&!val)r.lesao=[];
+    if(campo==='foco'&&val&&!r.foco.includes(val)&&r.foco.length>=3){aviso('São até 3: toque em um para tirar');return false}
+    if((campo==='lesao'||campo==='foco')&&!val)r[campo]=[];
     else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
     else r[campo]=campo==='dias'||campo==='tempo'?+val:val;
     if(campo==='onde'){const l=LUGARES.find(x=>x[0]===val)[2];if(val!=='casa')r.itens=l.slice()}
