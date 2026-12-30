@@ -669,6 +669,7 @@ function cartaoCompleto(e,i){
   const adv=avancado(),u=ultimaVez(e.nome),sb=subida(e),um=adv?maxima(u):0,ligado=S.draft.ex[i-1]?.bi;
   return `<div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
   <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${adv&&i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Bi-set ligado':'🔗 Bi-set','sm'+(e.bi?' ac':''),i):''}</div>
+  ${e.n>e.series.length?`<div class="mut" style="margin-bottom:8px">Trocado: aqui ficou só o que você já tinha feito. O novo exercício vem logo abaixo, completo.</div>`:''}
   ${adv&&(e.bi||ligado)?`<div class="mut" style="margin-bottom:8px">${e.bi?'Bi-set: faça o próximo exercício sem descansar.':'Bi-set com o exercício de cima: descanse depois deste.'}</div>`:''}
   ${um?`<div class="mut" style="margin-bottom:8px">Máxima estimada (1 repetição): <b>${um} kg</b></div>`:''}
   ${adv&&ui.anilha===i?cartaoAnilhas(e):''}
@@ -2045,10 +2046,10 @@ const A={
   poeEx:v=>{
     const nome=v||$('#ex_nome').value.trim()||$('#ex_lista').value;
     if(!nome){$('#ex_erro').textContent='Escolha ou escreva um exercício.';return false}
-    const i=ui.troca,velho=S.draft.ex[i],novo=exDraft({nome,series:velho?velho.series.length:3,reps:velho?.alvo||(nome==='Prancha'?'30s':'12'),desc:velho?velho.desc:60,kg:0});
+    const i=ui.troca,velho=S.draft.ex[i],novo=exDraft({nome,series:velho?velho.n||velho.series.length:3,reps:velho?.alvo||(nome==='Prancha'?'30s':'12'),desc:velho?velho.desc:60,kg:0});
     const feitas=velho?velho.series.filter(x=>x.ok):[];
     if(!velho)S.draft.ex.push(novo);
-    else if(feitas.length){velho.series=feitas;S.draft.ex.splice(i+1,0,novo)}  /* o que já foi feito não se perde */
+    else if(feitas.length){velho.n=velho.n||velho.series.length;velho.series=feitas;S.draft.ex.splice(i+1,0,novo)}  /* o que já foi feito não se perde */
     else S.draft.ex[i]=novo;
     ui.troca=null;local();
   },
