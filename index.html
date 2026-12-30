@@ -715,7 +715,7 @@ V.fichas=()=>{
   if(ui.form==='sugerir')return telaSugerir();
   if(ui.edit)return telaFicha();
   const fs=fichas();
-  return `${bt('prontos','📋 Montar meu treino','wide')}<div class="grid2" style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos')}${bt('sugerir','✨ Sugerir treino')}</div>`
+  return `${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
     ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')
