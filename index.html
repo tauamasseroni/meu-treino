@@ -78,6 +78,7 @@ svg{display:block;width:100%;height:auto}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px 0;border-radius:8px;font:600 14px system-ui,sans-serif}
 .seg button.on{background:var(--ac);color:var(--acx)}
+.seg.muitas{flex-wrap:wrap}
 .seg.muitas button{flex:1 0 auto;font-size:13px;padding:9px 4px}
 .dose{width:100%;margin-top:8px;padding:12px;border-radius:11px;border:2px solid var(--line);background:none;color:var(--txt);font:600 15px system-ui,sans-serif;text-align:left}
 .dose.done{background:var(--ac);border-color:var(--ac);color:var(--acx)}
@@ -102,6 +103,18 @@ body.entrada{--txt:#f4f6f8;--mut:#b9c3cc;--line:#ffffff33;--bg:#000000b3;--card:
 body.entrada header .marca,body.entrada header h1{visibility:hidden}
 body.entrada .card{backdrop-filter:blur(6px)}
 body.entrada .btn:not(.ac){background:#ffffff26;color:#fff}
+.foto{width:100%;border-radius:10px;background:var(--line);min-height:80px;display:block}
+.anexo{display:inline-block;cursor:pointer}
+.anexo input{position:absolute;width:1px;height:1px;opacity:0}
+.papel h2{margin-top:4px}
+@media print{
+:root{--bg:#fff!important;--card:#fff!important;--txt:#000!important;--mut:#444!important;--line:#999!important;--err:#b00!important;--act:#000!important}
+html,body{height:auto;overflow:visible;background:#fff;color:#000}
+#app{display:block!important;height:auto!important;max-width:none!important}
+header,nav,#timer,#aviso,#ovl,#fundo,.nao-imprime{display:none!important}
+main{overflow:visible!important;max-width:none!important;padding:0!important}
+.card{break-inside:avoid}
+}
 .logo-grande{display:block;width:min(200px,56%);margin:0 auto 16px;filter:drop-shadow(0 4px 14px #000a)}
 /* computador: menu na lateral e quadros em duas colunas; o celular não muda */
 @media (min-width:900px){
@@ -219,7 +232,7 @@ const nivel=()=>S.cfg.cfg?.nivel||'moderado';
 const simples=()=>nivel()==='simples',avancado=()=>nivel()==='avancado';
 const NIVEIS=[['simples','🟢 Simples','Só o treino: veja o que fazer e toque para marcar.'],['moderado','🟡 Moderado','Pesos, histórico, comida e corpo.'],['avancado','🔴 Avançado','Tudo: relatório, aquecimento, drop, bi-set, anilhas e mais.']];
 const cartaoNivel=titulo=>`<div class="card"><h2>${titulo}</h2>${NIVEIS.map(([k,r,d])=>`<button class="nivel ${S.cfg.cfg?.nivel===k?'on':''}" data-a="nivel" data-v="${k}">${r}<span>${d}</span></button>`).join('')}<p class="mut" style="margin-top:8px">Dá para mudar quando quiser no 🎨.</p></div>`;
-const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
+const abaPermitida=t=>simples()?({comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',fotos:'inicio',rel:'hist',evol:'hist'}[t]||t):t==='rel'&&!avancado()?'hist':t;
 
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
@@ -335,6 +348,147 @@ const botaoDose=({r,h,ok})=>`<button class="dose ${ok?'done':''}" data-a="tomei"
 function cartaoDoses(){
   const l=doses();
   return l.length?`<div class="card"><h2>💊 Remédios de hoje</h2>${l.map(botaoDose).join('')}</div>`:'';
+}
+
+/* ---------- arquivos (fotos e laudos) ----------
+   Ficam no IndexedDB do aparelho e, com conta, em pedaços na nuvem (ids arq_…). */
+const PEDACO=80000,LIMITE_PDF=3e6;
+const bancoArq=nome=>new Promise((ok,erro)=>{const r=indexedDB.open(nome,1);r.onupgradeneeded=()=>r.result.createObjectStore('a',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>erro(r.error)});
+const NOME_ARQ='meutreino_arq'+(sessao?'_'+sessao.uid:'');
+async function idb(modo,fn,nome=NOME_ARQ){
+  const d=await bancoArq(nome);
+  return new Promise((ok,erro)=>{const t=d.transaction('a',modo),r=fn(t.objectStore('a'));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=()=>{d.close();erro(t.error)}});
+}
+async function subirArquivo(a){
+  if(!sessao)return;
+  const n=Math.ceil(a.dados.length/PEDACO);
+  for(let i=0;i<n;i++)await rest('registros?on_conflict=user_id,col,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify([{user_id:sessao.uid,col:'saude',id:'arq_'+a.id+'_'+i,dados:{p:a.dados.slice(i*PEDACO,(i+1)*PEDACO),n},apagado:false,atualizado:new Date().toISOString()}])});
+  await idb('readwrite',o=>o.put({...a,enviado:true}));
+}
+async function enviarArquivos(){
+  if(!sessao||!navigator.onLine)return;
+  try{for(const a of await idb('readonly',o=>o.getAll()))if(!a.enviado)await subirArquivo(a)}catch(e){}
+}
+async function salvarArquivo(dados){
+  const a={id:uid(),dados,enviado:false};
+  await idb('readwrite',o=>o.put(a));enviarArquivos();return a.id;
+}
+async function pegarArquivo(id){
+  const local_=await idb('readonly',o=>o.get(id));if(local_)return local_.dados;
+  if(sessao){
+    const antes=await idb('readonly',o=>o.get(id),'meutreino_arq');
+    if(antes){await idb('readwrite',o=>o.put({...antes,enviado:false}));enviarArquivos();return antes.dados}
+    const l=await rest('registros?select=id,dados&col=eq.saude&id=like.arq_'+id+'_*');
+    if(l.length&&l.length===l[0].dados.n){
+      const dados=l.sort((a,b)=>+a.id.split('_').pop()-+b.id.split('_').pop()).map(x=>x.dados.p).join('');
+      await idb('readwrite',o=>o.put({id,dados,enviado:true}));return dados;
+    }
+  }
+  return null;
+}
+async function apagarArquivo(id){
+  try{await idb('readwrite',o=>o.delete(id));if(sessao)await rest('registros?col=eq.saude&id=like.arq_'+id+'_*',{method:'DELETE'})}catch(e){}
+}
+/* reduz a foto antes de guardar; PDF vai como está */
+async function prepararArquivo(f,lado=1280){
+  if(f.type==='application/pdf'){
+    if(f.size>LIMITE_PDF)throw new Error('O PDF passa de 3 MB. Mande uma foto do laudo.');
+    return new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=erro;r.readAsDataURL(f)});
+  }
+  const img=await createImageBitmap(f).catch(()=>{throw new Error('Não consegui abrir essa imagem.')});
+  const k=Math.min(1,lado/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.72);
+}
+const cacheImg={};
+async function carregarImagens(){
+  for(const el of document.querySelectorAll('img[data-arq]:not([src])')){
+    const id=el.dataset.arq;
+    try{const d=cacheImg[id]||(cacheImg[id]=await pegarArquivo(id));if(d)el.src=d;else el.alt='foto ainda não disponível'}catch(e){el.alt='sem conexão para baixar a foto'}
+  }
+}
+
+/* ---------- fotos de evolução ---------- */
+const POSES=['Frente','Lado','Costas'];
+const fotos=()=>doTipo('foto').sort((a,b)=>(a.data+a.id).localeCompare(b.data+b.id));
+const rotFoto=f=>dataCheia(f.data)+' · '+f.pose;
+function comparacao(){
+  const l=fotos();if(!l.length)return null;
+  const depois=l.find(f=>f.id===ui.depois)||l.at(-1);
+  const antes=l.find(f=>f.id===ui.antes)||l.find(f=>f.pose===depois.pose&&f.id!==depois.id)||depois;
+  return {l,antes,depois,iguais:antes.id===depois.id};
+}
+const escolhaFoto=(id,rot,l,atual)=>`<div><label for="${id}">${rot}</label><select id="${id}">${l.map(f=>`<option value="${f.id}" ${f.id===atual?'selected':''}>${rotFoto(f)}</option>`).join('')}</select></div>`;
+
+/* ---------- lembretes ---------- */
+const lembretes=()=>({remedios:false,agua:false,treino:false,hora:'18:00',dias:[1,3,5],...S.cfg.cfg?.lembretes});
+const chaveLembrete=()=>'meutreino_avisados';
+function cartaoLembretes(){
+  const l=lembretes(),b=(k,r)=>`<button class="dose ${l[k]?'done':''}" data-a="lembrete" data-v="${k}">${l[k]?'✓ Ligado':'○ Desligado'} · ${r}</button>`;
+  return `<div class="card nao-imprime"><h2>🔔 Lembretes</h2>${b('remedios','Remédios no horário')}${b('agua','Água a cada 2 horas')}${b('treino','Dia de treino')}
+  <div style="margin-top:8px"><label>Dias de treino</label><div class="seg muitas">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((n,i)=>`<button class="${l.dias.includes(i)?'on':''}" data-a="diaTreino" data-v="${i}">${n}</button>`).join('')}</div></div>
+  <div style="margin-top:8px"><label for="lb_hora">Hora do lembrete de treino</label><input id="lb_hora" type="time" value="${l.hora}"></div>
+  <p class="mut" style="margin-top:8px">Com o app aberto ou há pouco em segundo plano, ele avisa. Para avisar com o app fechado, use o calendário do celular.</p>
+  ${bt('calendario','📅 Colocar os ligados no calendário','wide')}</div>`;
+}
+async function avisar(texto){
+  try{
+    if(window.Notification?.permission==='granted'){const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification('Meu Treino',{body:texto,icon:'icone-192.png'});return}}
+  }catch(e){}
+  aviso(texto);
+}
+function verLembretes(){
+  const l=lembretes(),d=hoje(),h=agora();
+  let feitos={};try{feitos=JSON.parse(localStorage.getItem(chaveLembrete()))||{}}catch(e){}
+  if(feitos.dia!==d)feitos={dia:d};
+  const uma=(chave,texto)=>{if(feitos[chave])return;feitos[chave]=1;avisar(texto)};
+  if(l.remedios)doses().filter(x=>!x.ok&&x.h<=h).forEach(x=>uma('r'+x.r.id+x.h,'Hora do remédio: '+x.r.nome+' ('+x.h+')'));
+  const hr=+h.slice(0,2);
+  if(l.agua&&hr>=8&&hr<=20&&agua(d)<metas().agua)uma('a'+Math.floor(hr/2),'Hora de beber água 💧');
+  if(l.treino&&l.dias.includes(new Date().getDay())&&h>=l.hora&&!treinos().some(t=>t.data===d))uma('t','Bora treinar? 🏋️');
+  localStorage.setItem(chaveLembrete(),JSON.stringify(feitos));
+}
+/* arquivo de calendário: quem avisa passa a ser o próprio celular, mesmo com o app fechado */
+function calendario(){
+  const l=lembretes(),ev=[],limpo=t=>String(t).replace(/[\\;,]/g,' ').replace(/\s+/g,' ');
+  const um=(id,hora,titulo,regra='FREQ=DAILY',dia=hoje())=>{const t=dia.replace(/-/g,'')+'T'+hora.replace(':','')+'00';
+    ev.push('BEGIN:VEVENT','UID:'+id+'@meutreino','DTSTAMP:'+t,'DTSTART:'+t,'DURATION:PT5M','RRULE:'+regra,'SUMMARY:'+limpo(titulo),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+limpo(titulo),'TRIGGER:PT0M','END:VALARM','END:VEVENT')};
+  if(l.remedios)remedios().forEach(r=>r.horarios.forEach(h=>um(r.id+h.replace(':',''),h,'Remédio: '+r.nome+(r.dose?' - '+r.dose:''))));
+  if(l.agua)for(let h=8;h<=20;h+=2)um('agua'+h,String(h).padStart(2,'0')+':00','Beber água');
+  if(l.treino&&l.dias.length){let d=hoje();while(!l.dias.includes(new Date(d+'T12:00').getDay()))d=somaDias(d,1);
+    um('treino',l.hora,'Treinar','FREQ=WEEKLY;BYDAY='+l.dias.map(i=>['SU','MO','TU','WE','TH','FR','SA'][i]).join(','),d)}
+  return ev.length?['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu Treino//PT-BR',...ev,'END:VCALENDAR'].join('\r\n'):'';
+}
+
+/* ---------- relatório para o médico ---------- */
+function dadosMedico(meses){
+  const ini=meses?somaDias(hoje(),-30*meses):'0000',no=x=>x.data>=ini;
+  const marc=marcadores().map(([k,n,u])=>{const l=exames().filter(x=>no(x)&&temNum(x.vals?.[k]));return l.length?{n,u,f:faixaDe(k),ult:l.at(-1),ant:l.at(-2),k}:null}).filter(Boolean);
+  return {marc,pa:medidas('pressao').filter(no),gl:medidas('glic').filter(no),rem:remedios(),peso:pesagens().filter(x=>x.id>=ini)};
+}
+const txtFaixa=f=>temNum(f.min)&&temNum(f.max)?fmt(f.min)+' a '+fmt(f.max):temNum(f.min)?'mín. '+fmt(f.min):temNum(f.max)?'máx. '+fmt(f.max):'';
+function textoMedico(meses){
+  const d=dadosMedico(meses),m=(l,k)=>Math.round(l.reduce((a,x)=>a+x[k],0)/l.length);
+  return ['Resumo de saúde ('+dataCheia(hoje())+')',
+    d.rem.length?'\nRemédios:\n'+d.rem.map(r=>'- '+[r.nome,r.dose,r.horarios.join(', '),r.comp].filter(Boolean).join(' · ')).join('\n'):'',
+    d.marc.length?'\nExames:\n'+d.marc.map(x=>`- ${x.n}: ${fmt(x.ult.vals[x.k])} ${x.u} em ${dataCheia(x.ult.data)}${txtFaixa(x.f)?' (ref. '+txtFaixa(x.f)+')':''}${x.ant?', antes '+fmt(x.ant.vals[x.k]):''}`).join('\n'):'',
+    d.pa.length?`\nPressão: média ${m(d.pa,'sis')}x${m(d.pa,'dia')} em ${d.pa.length} medições`:'',
+    d.gl.length?`\nGlicose: média ${m(d.gl,'valor')} mg/dL em ${d.gl.length} medições`:'',
+    d.peso.length?`\nPeso: ${fmt(d.peso.at(-1).peso)} kg`:''].filter(Boolean).join('\n');
+}
+function telaMedico(){
+  const meses=ui.meses??6,d=dadosMedico(meses),m=(l,k)=>Math.round(l.reduce((a,x)=>a+x[k],0)/l.length);
+  const bloco=(t,corpo)=>corpo?`<div class="card"><h2>${t}</h2>${corpo}</div>`:'';
+  const linha=(a,b)=>`<div class="list"><div>${a}</div><div style="text-align:right">${b}</div></div>`;
+  return `<div class="nao-imprime"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">Para o médico</h2>${bt('voltar','Voltar','ac sm')}</div>${chips('meses',[[3,'3 meses'],[6,'6 meses'],[12,'1 ano'],[0,'Tudo']],meses)}</div>
+  <div class="papel"><div class="card"><h2>Resumo de saúde</h2><div class="mut">Gerado em ${dataCheia(hoje())} · dados anotados pelo próprio paciente</div><div style="margin-top:8px">Nome: ______________________</div></div>
+  ${bloco('Remédios em uso',d.rem.map(r=>linha(`${esc(r.nome)}<div class="mut">${esc(r.comp||'')}</div>`,`${esc(r.dose)}<div class="mut">${r.horarios.join(', ')}</div>`)).join(''))}
+  ${bloco('Exames de sangue',d.marc.map(x=>linha(`${esc(x.n)}<div class="mut">${dataCheia(x.ult.data)}${x.ant?' · antes '+fmt(x.ant.vals[x.k]):''}</div>`,`<b>${fmt(x.ult.vals[x.k])} ${esc(x.u)}</b><div class="mut">${txtFaixa(x.f)?'ref. '+txtFaixa(x.f):''}</div>`)).join(''))}
+  ${bloco('Pressão',d.pa.length?`<div class="mut">Média: <b>${m(d.pa,'sis')} × ${m(d.pa,'dia')}</b> (${d.pa.length} ${d.pa.length>1?'medições':'medição'})</div>`+d.pa.slice(-10).reverse().map(x=>linha(`${dataCheia(x.data)} ${x.hora}`,`${x.sis} × ${x.dia}${x.pulso?' · '+x.pulso+' bpm':''}`)).join(''):'')}
+  ${bloco('Glicose',d.gl.length?`<div class="mut">Média: <b>${m(d.gl,'valor')} mg/dL</b> (${d.gl.length} ${d.gl.length>1?'medições':'medição'})</div>`+d.gl.slice(-10).reverse().map(x=>linha(`${dataCheia(x.data)} ${x.hora}<div class="mut">${esc(x.momento)}</div>`,fmt(x.valor)+' mg/dL')).join(''):'')}
+  ${bloco('Peso',d.peso.length?linha(dataCheia(d.peso.at(-1).id),fmt(d.peso.at(-1).peso)+' kg'):'')}</div>
+  <div class="nao-imprime">${bt('imprimir','🖨️ Imprimir ou salvar PDF','ac wide')}${bt('mandarMedico','📤 Enviar como texto','wide')}<p class="mut" id="md_msg"></p></div>`;
 }
 
 /* ---------- telas ---------- */
@@ -543,6 +697,7 @@ function render(){
   $('#nav').style.display=login?'none':'';
   if(login){$('#main').innerHTML=telaLogin();return}
   S.tab=abaPermitida(S.tab);
+  setTimeout(carregarImagens);
   const tela=ui.form==='aparencia'?telaAparencia():ui.form==='conta'?telaConta():(S.tab==='inicio'?cartaoTrazer():'')+subAbas(S.tab)+V[S.tab]();
   /* telas de consulta viram painel de duas colunas no computador; formulários ficam em uma */
   $('#main').innerHTML=!ui.form&&!ui.edit&&S.tab!=='treinar'&&S.tab!=='evol'?`<div class="painel">${tela}</div>`:tela;
@@ -937,7 +1092,7 @@ async function puxar(){
   try{
     const todas=[];
     for(let i=0;;i+=1000){
-      const p=await rest('registros?select=col,id,dados,apagado&order=col,id&limit=1000&offset='+i);
+      const p=await rest('registros?select=col,id,dados,apagado&id=not.like.arq_*&order=col,id&limit=1000&offset='+i);
       todas.push(...p);if(p.length<1000)break;
     }
     for(const col of COLS){
@@ -1359,11 +1514,18 @@ V.hist=()=>{
 
 V.saude=()=>{
   if(ui.form==='exame')return formExame();
+  if(ui.form==='medico')return telaMedico();
+  if(ui.form==='laudo'){
+    const x=S.saude[ui.laudo];if(!x){ui.form=null;return V.saude()}
+    const d=ui.arquivo,pdf=d?.startsWith('data:application/pdf');
+    return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">Laudo ${dataCheia(x.data)}</h2>${bt('voltar','Voltar','ac sm')}</div>
+    <div class="card">${!d?'<div class="mut">'+(ui.erroArq||'Carregando…')+'</div>':pdf?`<a class="btn ac wide" style="display:block;text-align:center" href="${d}" download="laudo-${x.data}.pdf">Baixar o PDF</a>`:`<img class="foto" src="${d}" alt="laudo">`}</div>${apagar('tiraLaudo',x.id,'Remover o laudo')}`;
+  }
   if(ui.form==='marcador')return telaMarcador();
   const l=exames(),com=marcadores().map(m=>{const r=l.filter(x=>temNum(x.vals?.[m[0]]));return r.length?[m,r.at(-1),r.at(-2)]:null}).filter(Boolean);
-  return `<div class="card"><h2>🩸 Exames de sangue</h2><div class="mut">O app guarda e compara. Quem interpreta o resultado é o médico.</div>${bt('novoExame','+ Registrar exame','ac wide')}</div>
+  return `<div class="card"><h2>🩸 Exames de sangue</h2><div class="mut">O app guarda e compara. Quem interpreta o resultado é o médico.</div>${bt('novoExame','+ Registrar exame','ac wide')}${l.length||medidas('pressao').length||remedios().length?bt('medico','📄 Relatório para o médico','wide'):''}</div>
   ${com.length?`<div class="card"><h2>Últimos resultados</h2><div class="mut">Toque para ver o gráfico e informar a faixa.</div>${com.map(([[k,n,u],ult,ant])=>`<div class="list" data-a="marcador" data-v="${esc(k)}" style="cursor:pointer"><div>${esc(n)}<div class="mut">${dataCheia(ult.data)}${ant?' · antes '+fmt(ant.vals[k]):''}</div></div><div style="text-align:right"><b>${fmt(ult.vals[k])} ${esc(u)}</b><div class="mut">${situacao(k,ult.vals[k])||'sem faixa ›'}</div></div></div>`).join('')}</div>`:''}
-  ${l.length?`<div class="card"><h2>Exames registrados</h2>${l.slice().reverse().map(x=>`<div class="list"><div><b>${dataCheia(x.data)}</b><div class="mut">${x.lab?esc(x.lab)+' · ':''}${Object.keys(x.vals||{}).length} ${Object.keys(x.vals||{}).length===1?'resultado':'resultados'}</div></div>${apagar('apagaExame',x.id)}</div>`).join('')}</div>`:''}`;
+  ${l.length?`<div class="card"><h2>Exames registrados</h2>${l.slice().reverse().map(x=>`<div class="list"><div><b>${dataCheia(x.data)}</b><div class="mut">${x.lab?esc(x.lab)+' · ':''}${Object.keys(x.vals||{}).length} ${Object.keys(x.vals||{}).length===1?'resultado':'resultados'}</div>${x.arq?bt('verLaudo','👁 Ver laudo','sm',x.id):`<label class="btn sm anexo">📎 Guardar laudo<input type="file" accept="image/*,application/pdf" data-laudo="${x.id}"></label>`}</div>${apagar('apagaExame',x.id)}</div>`).join('')}</div>`:''}`;
 };
 
 V.pressao=()=>{
@@ -1392,6 +1554,18 @@ V.remedios=()=>{
   <p class="mut" id="rm_erro" style="color:var(--err)"></p>${bt('salvarRemedio','Adicionar','ac wide')}</div>
   ${l.length?`<div class="card"><h2>Meus remédios</h2>${l.map(r=>`<div class="list"><div>${esc(r.nome)}<div class="mut">${[esc(r.dose),r.horarios.join(', ')].filter(Boolean).join(' · ')}</div>${r.comp?`<div class="mut">Composição: ${esc(r.comp)}</div>`:''}<a class="btn sm" style="margin-top:6px" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent('bula '+r.nome+' composição Anvisa')}">📄 Ver bula</a></div>${apagar('apagaExame',r.id)}</div>`).join('')}</div>`:''}
   <p class="mut" style="margin:0 2px">O app mostra os remédios do dia, mas não toca alarme com ele fechado.</p>`;
+};
+
+V.fotos=()=>{
+  const c=comparacao();
+  return `<div class="card"><h2>📸 Nova foto</h2><div class="grid2"><div><label for="ft_data">Dia</label><input id="ft_data" type="date" value="${hoje()}"></div><div><label for="ft_pose">Posição</label><select id="ft_pose">${POSES.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
+  <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher foto<input type="file" accept="image/*" id="ft_arq"></label><p class="mut" id="ft_msg"></p></div>
+  ${c?`<div class="card"><h2>Antes e depois</h2><div class="grid2">${escolhaFoto('ft_antes','Antes',c.l,c.antes.id)}${escolhaFoto('ft_depois','Depois',c.l,c.depois.id)}</div>
+  <div class="grid2" style="margin-top:8px"><img class="foto" data-arq="${c.antes.arq}" alt="antes"><img class="foto" data-arq="${c.depois.arq}" alt="depois"></div>
+  ${bt('lerFotos',ui.lendo?'Analisando…':c.iguais?'🤖 Leitura da IA desta foto':'🤖 Leitura da IA das duas','ac wide')}
+  <p class="mut" style="margin-top:6px">Ao tocar, as fotos escolhidas são enviadas à Anthropic (Claude) para a leitura. É uma opinião geral, não avaliação médica.</p>
+  ${ui.erroIA?`<p style="color:var(--err)">${esc(ui.erroIA)}</p>`:''}${c.depois.leitura?`<div class="dica" style="white-space:pre-wrap;margin-top:8px">${esc(c.depois.leitura)}</div>`:''}</div>
+  <div class="card"><h2>Minhas fotos</h2>${c.l.slice().reverse().map(f=>`<div class="list"><img data-arq="${f.arq}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--line)"><div class="grow">${rotFoto(f)}</div>${apagar('apagaFoto',f.id)}</div>`).join('')}</div>`:''}`;
 };
 
 /* ---------- relatório ---------- */
@@ -1432,7 +1606,7 @@ V.rel=()=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Relatório'],['evol','Evolução']],rel:'hist',evol:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
@@ -1546,7 +1720,7 @@ function telaAparencia(){
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
   <div class="card"><h2>Minhas cores</h2><div class="grid2"><div><label for="cor_p">Principal</label><input id="cor_p" type="color" value="${t.p}"></div><div><label for="cor_s">Secundária</label><input id="cor_s" type="color" value="${t.s}"></div></div></div>
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
-  ${cartaoInstalar(true)}${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
+  ${cartaoLembretes()}${cartaoInstalar(true)}${bt('voltar','Pronto','ac wide')}${bt('temaPadrao','Voltar ao padrão','wide')}`;
 }
 Object.assign(ACOES,{
   aparencia:()=>{ui.form='aparencia';ui.edit=null},
@@ -1688,7 +1862,7 @@ const A={
     if(Number.isNaN(min)||Number.isNaN(max)||(min!==null&&max!==null&&min>max)){$('#r_erro').textContent='Confira os números da faixa.';return false}
     put('cfg','cfg',{...S.cfg.cfg,refs:{...S.cfg.cfg?.refs,[k]:{min,max}}});aviso('Faixa salva');
   },
-  apagaExame:v=>put('saude',v,null),
+  apagaExame:v=>{if(S.saude[v]?.arq)apagarArquivo(S.saude[v].arq);put('saude',v,null)},
   salvarPressao:()=>{
     const sis=Math.round(num($('#pa_sis').value)),dia=Math.round(num($('#pa_dia').value)),pulso=Math.round(num($('#pa_pulso').value));
     if(!(sis>=50&&sis<=300&&dia>=30&&dia<=200&&sis>dia)){$('#pa_erro').textContent='Confira a máxima e a mínima (ex.: 120 e 80).';return false}
@@ -1709,6 +1883,32 @@ const A={
     /* guarda só os últimos 90 dias, para o registro não crescer sem fim */
     const tomadas=Object.fromEntries(Object.entries({...r.tomadas,[d]:feitas.includes(h)?feitas.filter(x=>x!==h):[...feitas,h]}).sort().slice(-90));
     put('saude',id,{...r,tomadas});
+  },
+  medico:()=>{ui.form='medico';$('#main').scrollTop=0},
+  meses:v=>{ui.meses=+v},
+  imprimir:()=>{window.print();return false},
+  mandarMedico:()=>{
+    const t=textoMedico(ui.meses??6),copiar=()=>navigator.clipboard.writeText(t).then(()=>$('#md_msg').textContent='Copiado! É só colar na mensagem.');
+    navigator.share?navigator.share({text:t}).catch(()=>{}):copiar();return false;
+  },
+  verLaudo:v=>{
+    ui.form='laudo';ui.laudo=v;ui.arquivo='';ui.erroArq='';$('#main').scrollTop=0;
+    pegarArquivo(S.saude[v].arq).then(d=>{ui.arquivo=d||'';ui.erroArq=d?'':'O arquivo não está neste aparelho.';render()},()=>{ui.erroArq='Sem conexão para baixar o laudo.';render()});
+  },
+  tiraLaudo:v=>{const {arq,...x}=S.saude[v];apagarArquivo(arq);put('saude',v,x);ui.form=null},
+  apagaFoto:v=>{apagarArquivo(S.saude[v].arq);put('saude',v,null)},
+  lerFotos:()=>{if(!ui.lendo)lerComIA()},
+  lembrete:v=>{
+    const l=lembretes();
+    if(!l[v]&&window.Notification?.permission==='default')Notification.requestPermission();
+    put('cfg','cfg',{...S.cfg.cfg,lembretes:{...l,[v]:!l[v]}});
+  },
+  diaTreino:v=>{const l=lembretes(),i=+v;put('cfg','cfg',{...S.cfg.cfg,lembretes:{...l,dias:l.dias.includes(i)?l.dias.filter(x=>x!==i):[...l.dias,i].sort()}})},
+  calendario:()=>{
+    const ics=calendario();
+    if(!ics){aviso('Ligue pelo menos um lembrete antes.');return false}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='meu-treino-lembretes.ics';a.click();
+    aviso('Abra o arquivo baixado no calendário');return false;
   },
   salvarCorpo:()=>{
     const d=$('#m_data').value||hoje(),o={...S.corpo[d],id:d};let n=0;
@@ -1753,7 +1953,7 @@ const A={
   tmais:()=>{fimT+=15000;passo();return false},
   tfim:()=>{parar();return false}
 };
-const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame','apagaCombo'];
+const PEDE_DOIS=['apagaFicha','apagaTreino','apagaCorpo','descartar','tiraEx','apagaExame','apagaCombo','apagaFoto','tiraLaudo'];
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
@@ -1779,6 +1979,46 @@ document.addEventListener('change',e=>{
   if(e.target.id==='graf'){ui.graf=e.target.value;render()}
   if(e.target.id==='med'){ui.med=e.target.value;render()}
 });
+/* ---------- anexos, IA, sem internet e lembretes ---------- */
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='ft_antes'){ui.antes=t.value;ui.erroIA='';render()}
+  if(t.id==='ft_depois'){ui.depois=t.value;ui.erroIA='';render()}
+  if(t.id==='lb_hora'&&t.value)put('cfg','cfg',{...S.cfg.cfg,lembretes:{...lembretes(),hora:t.value}});
+  if(t.type!=='file'||!t.files[0])return;
+  try{
+    if(t.id==='ft_arq'){
+      const data=$('#ft_data').value||hoje(),pose=$('#ft_pose').value;
+      $('#ft_msg').textContent='Guardando…';
+      const arq=await salvarArquivo(await prepararArquivo(t.files[0],1100)),id=uid();
+      put('saude',id,{id,tipo:'foto',data,pose,arq});ui.antes=ui.depois='';aviso('Foto guardada');render();
+    }else if(t.dataset.laudo){
+      const id=t.dataset.laudo;aviso('Guardando o laudo…');
+      const arq=await salvarArquivo(await prepararArquivo(t.files[0],1800));
+      put('saude',id,{...S.saude[id],arq});aviso('Laudo guardado');render();
+    }
+  }catch(err){aviso(err.message||'Não consegui guardar o arquivo.')}
+});
+async function lerComIA(){
+  const c=comparacao();if(!c)return;
+  if(!sessao){ui.erroIA='Entre na sua conta para usar a leitura da IA.';render();return}
+  ui.lendo=true;ui.erroIA='';render();
+  try{
+    const lista=c.iguais?[c.depois]:[c.antes,c.depois],imagens=[];
+    for(const f of lista){const d=await pegarArquivo(f.arq);if(!d)throw new Error('foto');imagens.push({rotulo:(c.iguais?'Foto':f===c.antes?'Antes':'Depois')+': '+rotFoto(f),dados:d.split(',')[1]})}
+    const r=await fetch(SB_URL+'/functions/v1/ler-fotos',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({imagens})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.texto)throw Object.assign(new Error('ia'),{codigo:j.erro});
+    put('saude',c.depois.id,{...c.depois,leitura:j.texto});ui.depois=c.depois.id;ui.antes=c.antes.id;
+  }catch(e){
+    ui.erroIA={sem_chave:'A IA ainda não foi ligada: falta a chave da Anthropic no Supabase.',nao_liberado:'Esta conta não está liberada para usar a IA.',recusado:'A IA preferiu não analisar essa foto. Tente outra.',sem_saldo:'A conta da Anthropic está sem créditos ou a chave não é válida.'}[e.codigo]||'Não consegui a leitura agora. Confira a internet e tente de novo.';
+  }
+  ui.lendo=false;render();
+}
+if(nuvemLigada&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('online',enviarArquivos);
+setInterval(verLembretes,60000);setTimeout(verLembretes,5000);setTimeout(enviarArquivos,4000);
+
 S.tab=S.draft?'treinar':'inicio';
 render();
 conectar();
