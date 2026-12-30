@@ -735,7 +735,7 @@ async function entrar(){
     localStorage.removeItem('meutreino_semconta');location.reload();
   }catch(e){
     ui.entrando=false;
-    ui.erroLogin=e.status===400?'E-mail ou senha não conferem.':e.status?'Não consegui entrar: '+e.message:'Sem conexão com o servidor.';
+    ui.erroLogin=e.status===400?(e.message.toLowerCase().includes('not confirmed')?'Falta confirmar o e-mail: toque no link que você recebeu.':'E-mail ou senha não conferem. Ainda não tem conta? Crie abaixo.'):e.status?'Não consegui entrar: '+e.message:'Sem conexão com o servidor.';
     render();
   }
 }
@@ -745,12 +745,33 @@ async function trocarSenha(){
   try{await auth('user',{password:s},'PUT',await token());$('#n_senha').value='';$('#c_msg').textContent='Senha alterada.'}
   catch(e){$('#c_msg').textContent='Não consegui alterar: '+e.message}
 }
-const telaLogin=()=>`<div class="card"><h2>Entrar</h2>
+function telaLogin(){
+  const novo=ui.novo;
+  return `<div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
   <form id="login"><label for="l_email">E-mail</label><input id="l_email" type="email" autocomplete="username" value="${esc(ui.email)}">
-  <label for="l_senha" style="margin-top:8px">Senha</label><input id="l_senha" type="password" autocomplete="current-password">
-  <button class="btn ac wide">${ui.entrando?'Entrando…':'Entrar'}</button></form>
-  <p class="mut" style="color:var(--err)">${esc(ui.erroLogin)}</p></div>
+  <label for="l_senha" style="margin-top:8px">${novo?'Crie uma senha (6 caracteres ou mais)':'Senha'}</label><input id="l_senha" type="password" autocomplete="${novo?'new-password':'current-password'}">
+  ${novo?'<label for="l_senha2" style="margin-top:8px">Repita a senha</label><input id="l_senha2" type="password" autocomplete="new-password">':''}
+  <button class="btn ac wide">${ui.entrando?'Aguarde…':novo?'Criar conta':'Entrar'}</button></form>
+  <p class="mut" style="color:var(--err)">${esc(ui.erroLogin)}</p>${ui.okLogin?`<p style="color:var(--act);margin-top:6px">${esc(ui.okLogin)}</p>`:''}</div>
+  ${bt('trocaLogin',novo?'Já tenho conta':'Sou novo aqui: criar conta','wide')}
   ${bt('semConta','Usar sem conta neste aparelho','wide')}`;
+}
+async function cadastrar(){
+  const email=$('#l_email').value.trim(),senha=$('#l_senha').value,rep=$('#l_senha2').value;
+  ui.email=email;ui.okLogin='';
+  const erro=!email.includes('@')?'Escreva um e-mail válido.':senha.length<6?'A senha precisa de pelo menos 6 caracteres.':senha!==rep?'As duas senhas não são iguais.':'';
+  if(erro){ui.erroLogin=erro;render();return}
+  ui.entrando=true;ui.erroLogin='';render();
+  try{
+    const r=await auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email,password:senha});
+    if(r.access_token){guardaSessao(r);localStorage.removeItem('meutreino_semconta');location.reload();return}
+    ui.novo=false;ui.okLogin='Conta criada. Abra o e-mail de confirmação (veja também o spam), toque no link e depois entre aqui.';
+  }catch(e){
+    const m=e.message.toLowerCase();
+    ui.erroLogin=!e.status?'Sem conexão com o servidor.':m.includes('signups not allowed')||m.includes('signup is disabled')?'O cadastro de contas novas está fechado.':m.includes('already')?'Esse e-mail já tem conta. Toque em "Já tenho conta".':e.status===429?'Muitas tentativas. Espere alguns minutos.':m.includes('not authorized')?'O servidor não consegue enviar confirmação para este e-mail.':'Não consegui criar a conta: '+e.message;
+  }
+  ui.entrando=false;render();
+}
 function telaConta(){
   return `<div class="card"><h2>Minha conta</h2>${sessao?`<div class="mut">${esc(sessao.email)}</div>
     <div style="margin-top:8px"><label for="n_senha">Nova senha</label><input id="n_senha" type="password" autocomplete="new-password"></div>
@@ -1222,6 +1243,7 @@ const A={
   salvarBalanca:()=>{const d=hoje();put('corpo',d,{...S.corpo[d],...ui.bal.res,id:d});ui.bal.res=null;ui.bal.status='Salvo ✓'},
   diag:()=>{const t=ui.bal.log.join('\n'),a=$('#diag');const falhou=()=>{a.hidden=false;a.value=t;a.select()};try{navigator.clipboard.writeText(t).then(()=>{ui.bal.status='Diagnóstico copiado.';mostraBal()},falhou)}catch(e){falhou()}return false},
   conta:()=>{if(!nuvemLigada)return false;ui.form='conta'},
+  trocaLogin:()=>{ui.email=$('#l_email').value.trim();ui.novo=!ui.novo;ui.erroLogin='';ui.okLogin=''},
   semConta:()=>localStorage.setItem('meutreino_semconta','1'),
   irLogin:()=>{localStorage.removeItem('meutreino_semconta');ui.form=null},
   senha:()=>{trocarSenha();return false},
@@ -1261,7 +1283,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.d){const [i,j,k]=t.dataset.d.split(',');S.draft.ex[i].series[j][k]=t.value;local()}
   if(t.dataset.f){const p=t.dataset.f.split(',');if(p.length===1)ui.edit.nome=t.value;else ui.edit.ex[p[0]][p[1]]=t.value}
 });
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login'&&!ui.entrando)entrar()});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login'&&!ui.entrando)(ui.novo?cadastrar:entrar)()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sessao)puxar().then(enviar)});
 window.addEventListener('online',()=>enviar());
 document.addEventListener('change',e=>{
