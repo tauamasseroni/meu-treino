@@ -1562,9 +1562,8 @@ V.fotos=()=>{
   <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher foto<input type="file" accept="image/*" id="ft_arq"></label><p class="mut" id="ft_msg"></p></div>
   ${c?`<div class="card"><h2>Antes e depois</h2><div class="grid2">${escolhaFoto('ft_antes','Antes',c.l,c.antes.id)}${escolhaFoto('ft_depois','Depois',c.l,c.depois.id)}</div>
   <div class="grid2" style="margin-top:8px"><img class="foto" data-arq="${c.antes.arq}" alt="antes"><img class="foto" data-arq="${c.depois.arq}" alt="depois"></div>
-  ${bt('lerFotos',ui.lendo?'Analisando…':c.iguais?'🤖 Leitura da IA desta foto':'🤖 Leitura da IA das duas','ac wide')}
-  <p class="mut" style="margin-top:6px">Ao tocar, as fotos escolhidas são enviadas à Anthropic (Claude) para a leitura. É uma opinião geral, não avaliação médica.</p>
-  ${ui.erroIA?`<p style="color:var(--err)">${esc(ui.erroIA)}</p>`:''}${c.depois.leitura?`<div class="dica" style="white-space:pre-wrap;margin-top:8px">${esc(c.depois.leitura)}</div>`:''}</div>
+  ${bt('enviarIA',c.iguais?'📤 Enviar esta foto para minha IA':'📤 Enviar as duas para minha IA','ac wide')}
+  <p class="mut" id="ia_msg" style="margin-top:6px">Abre o compartilhar do celular: escolha o Claude, o Gemini ou outra IA. A foto e o pedido vão para o app escolhido, e a resposta aparece lá.</p></div>
   <div class="card"><h2>Minhas fotos</h2>${c.l.slice().reverse().map(f=>`<div class="list"><img data-arq="${f.arq}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--line)"><div class="grow">${rotFoto(f)}</div>${apagar('apagaFoto',f.id)}</div>`).join('')}</div>`:''}`;
 };
 
@@ -1897,7 +1896,7 @@ const A={
   },
   tiraLaudo:v=>{const {arq,...x}=S.saude[v];apagarArquivo(arq);put('saude',v,x);ui.form=null},
   apagaFoto:v=>{apagarArquivo(S.saude[v].arq);put('saude',v,null)},
-  lerFotos:()=>{if(!ui.lendo)lerComIA()},
+  enviarIA:()=>{enviarParaIA();return false},
   lembrete:v=>{
     const l=lembretes();
     if(!l[v]&&window.Notification?.permission==='default')Notification.requestPermission();
@@ -1982,8 +1981,8 @@ document.addEventListener('change',e=>{
 /* ---------- anexos, IA, sem internet e lembretes ---------- */
 document.addEventListener('change',async e=>{
   const t=e.target;
-  if(t.id==='ft_antes'){ui.antes=t.value;ui.erroIA='';render()}
-  if(t.id==='ft_depois'){ui.depois=t.value;ui.erroIA='';render()}
+  if(t.id==='ft_antes'){ui.antes=t.value;render()}
+  if(t.id==='ft_depois'){ui.depois=t.value;render()}
   if(t.id==='lb_hora'&&t.value)put('cfg','cfg',{...S.cfg.cfg,lembretes:{...lembretes(),hora:t.value}});
   if(t.type!=='file'||!t.files[0])return;
   try{
@@ -1999,21 +1998,34 @@ document.addEventListener('change',async e=>{
     }
   }catch(err){aviso(err.message||'Não consegui guardar o arquivo.')}
 });
-async function lerComIA(){
+const PEDIDO_IA=`São fotos de evolução do meu treino. Responda em português, curto e respeitoso:
+1) o que dá para notar (com duas fotos, o que mudou de postura, volume e definição);
+2) até 3 sugestões de treino e hábito para o próximo mês;
+3) o que ajustar na luz, distância ou pose para comparar melhor.
+Não estime percentual de gordura nem faça diagnóstico.`;
+/* manda as fotos para o app de IA da própria pessoa: não usa chave nem gasta nada do dono do app */
+async function enviarParaIA(){
   const c=comparacao();if(!c)return;
-  if(!sessao){ui.erroIA='Entre na sua conta para usar a leitura da IA.';render();return}
-  ui.lendo=true;ui.erroIA='';render();
+  const msg=t=>{const e=$('#ia_msg');if(e)e.textContent=t};
   try{
-    const lista=c.iguais?[c.depois]:[c.antes,c.depois],imagens=[];
-    for(const f of lista){const d=await pegarArquivo(f.arq);if(!d)throw new Error('foto');imagens.push({rotulo:(c.iguais?'Foto':f===c.antes?'Antes':'Depois')+': '+rotFoto(f),dados:d.split(',')[1]})}
-    const r=await fetch(SB_URL+'/functions/v1/ler-fotos',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({imagens})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok||!j.texto)throw Object.assign(new Error('ia'),{codigo:j.erro});
-    put('saude',c.depois.id,{...c.depois,leitura:j.texto});ui.depois=c.depois.id;ui.antes=c.antes.id;
-  }catch(e){
-    ui.erroIA={sem_chave:'A IA ainda não foi ligada: falta a chave da Anthropic no Supabase.',nao_liberado:'Esta conta não está liberada para usar a IA.',recusado:'A IA preferiu não analisar essa foto. Tente outra.',sem_saldo:'A conta da Anthropic está sem créditos ou a chave não é válida.'}[e.codigo]||'Não consegui a leitura agora. Confira a internet e tente de novo.';
-  }
-  ui.lendo=false;render();
+    const lista=c.iguais?[c.depois]:[c.antes,c.depois],arquivos=[];
+    for(const [i,f] of lista.entries()){
+      const d=cacheImg[f.arq]||await pegarArquivo(f.arq);if(!d)throw new Error('foto');
+      const b=Uint8Array.from(atob(d.split(',')[1]),x=>x.charCodeAt(0));
+      arquivos.push(new File([b],(c.iguais?'foto':i?'depois':'antes')+'-'+f.data+'.jpg',{type:'image/jpeg'}));
+    }
+    const texto=PEDIDO_IA+'\n'+lista.map((f,i)=>(c.iguais?'Foto':i?'Depois':'Antes')+': '+rotFoto(f)).join('\n');
+    const copiar=()=>navigator.clipboard?.writeText(texto).catch(()=>{});
+    if(navigator.canShare?.({files:arquivos})){
+      copiar();  /* alguns apps recebem só a foto: o pedido fica copiado para colar */
+      await navigator.share({files:arquivos,text:texto});
+      msg('Se o pedido não aparecer lá, é só colar: ele está copiado.');
+    }else{
+      await copiar();
+      arquivos.forEach(a=>{const l=document.createElement('a');l.href=URL.createObjectURL(a);l.download=a.name;l.click()});
+      msg('Baixei as fotos e copiei o pedido. Anexe as fotos na sua IA e cole o texto.');
+    }
+  }catch(e){if(e.name!=='AbortError')msg('Não consegui enviar. Confira a internet e tente de novo.')}
 }
 if(nuvemLigada&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('online',enviarArquivos);
