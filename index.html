@@ -2496,6 +2496,31 @@ const COSTAS=[['ant.e',ANTEBRACO],['omb.p',OMBRO_DENTRO],['omb.l',OMBRO_FORA],
 ['glu.x','M101 205C112 201 130 200 135 214C139 231 128 245 113 245C106 245 101 239 101 232Z'],['glu.d','M103 196C114 191 128 193 133 208C124 200 113 198 103 202Z'],
 ['pos.s','M106 249C111 251 116 251 119 250C119 270 117 288 113 299C107 283 104 265 106 249Z'],['pos.b','M121 250C128 249 133 246 136 243C137 265 133 286 127 299C123 286 121 268 121 250Z'],
 ['pan.g','M108 310C116 314 119 330 117 346C115 355 112 356 111 353C107 338 105 322 108 310Z'],['pan.g','M120 310C130 315 135 332 130 348C127 356 121 358 119 353C118 338 117 322 120 310Z'],['pan.s','M111 360C115 364 119 364 123 360C123 374 119 388 116 393C113 385 111 372 111 360Z']];
+/* o desenho acompanha o nível: avançado mostra cada músculo, moderado junta as partes de um mesmo músculo, simples só os grupos grandes */
+const junta=(lista,trocas)=>[...lista.filter(([p])=>!trocas.some(t=>t[0].includes(p))),...trocas.map(t=>[t[1],t[2]])];
+const OMBRO_TODO='M135 81C144 81 150 83 153 86C160 91 164 98 164 106C165 115 162 121 157 122C153 110 145 96 134 89Z';
+const BICEPS_TODO='M152 121C160 122 166 133 168 145C170 157 168 166 162 168C154 160 148 143 148 130Z';
+const TRICEPS_TODO='M151 123C160 117 168 134 169 151C169 161 167 168 162 169C156 166 155 160 154 151C150 143 148 132 151 123Z';
+const QUADRI_TODO='M124 202C135 208 138 228 137 248C136 268 132 284 126 293C120 301 108 302 105 292C102 278 101 258 104 238C106 222 112 206 124 202Z';
+const PANTU_FRENTE='M118 312C129 314 133 326 131 340C128 356 122 369 112 362C107 345 106 324 118 312Z';
+const GLUTEO_TODO='M101 201C112 190 128 193 133 208C139 220 139 231 128 243C118 249 101 243 101 232Z';
+const POSTERIOR_TODO='M106 249C115 253 128 248 136 243C137 265 133 286 127 299C122 292 118 288 113 299C107 283 104 265 106 249Z';
+const PANTU_COSTAS='M108 310C113 312 117 315 120 310C130 315 135 332 130 350C126 362 121 376 116 393C112 382 108 366 107 345C105 330 105 314 108 310Z';
+const FRENTE_NIVEL={
+  moderado:junta(FRENTE,[[['pei.m','pei.i'],'pei.m','M101 104C114 100 130 99 146 102C149 107 149 112 148 116C141 128 123 133 108 129C103 127 101 123 101 119Z'],
+    [['bic.l','bic.c','bic.b'],'bic.l',BICEPS_TODO],[['abd.r'],'abd.r','M101 133Q110 130 116 134C119 148 117 165 114 182C113 196 108 208 101 213Z'],
+    [['qua.l','qua.r','qua.m'],'qua.r',QUADRI_TODO],[['pan.g','pan.s'],'pan.g',PANTU_FRENTE]]),
+  simples:junta(FRENTE,[[['pei.s','pei.m','pei.i'],'pei.m','M101 90C112 85 128 85 136 91C146 98 150 108 148 116C141 128 123 133 108 129C103 127 101 123 101 119Z'],
+    [['omb.a','omb.l'],'omb.l',OMBRO_TODO],[['bic.l','bic.c','bic.b'],'bic.l',BICEPS_TODO],
+    [['abd.r','abd.o'],'abd.r','M101 133C114 135 128 134 139 128C135 148 130 166 128 182C122 198 112 208 101 213Z'],
+    [['qua.l','qua.r','qua.m'],'qua.r',QUADRI_TODO],[['pan.g','pan.s'],'pan.g',PANTU_FRENTE]])};
+const COSTAS_NIVEL={
+  moderado:junta(COSTAS,[[['cos.r','cos.d'],'cos.d','M128 90C141 90 148 101 145 112C142 134 132 154 122 170C114 176 108 172 102 180V144C108 130 116 92 128 90Z'],
+    [['tri.t','tri.l','tri.m'],'tri.t',TRICEPS_TODO],[['glu.x','glu.d'],'glu.x',GLUTEO_TODO],
+    [['pos.s','pos.b'],'pos.b',POSTERIOR_TODO],[['pan.g','pan.s'],'pan.g',PANTU_COSTAS]]),
+  simples:junta(COSTAS,[[['cos.t','cos.r','cos.d','cos.l'],'cos.d','M101 64C110 68 111 76 133 83C143 90 148 101 145 112C141 134 134 154 124 171L124 195C117 199 108 201 101 196Z'],
+    [['omb.p','omb.l'],'omb.p',OMBRO_TODO],[['tri.t','tri.l','tri.m'],'tri.t',TRICEPS_TODO],[['glu.x','glu.d'],'glu.x',GLUTEO_TODO],
+    [['pos.s','pos.b'],'pos.b',POSTERIOR_TODO],[['pan.g','pan.s'],'pan.g',PANTU_COSTAS]])};
 /* silhueta opcional conforme sexo e medidas: só alarga ou estreita o desenho em cada altura do corpo */
 function tipoFigura(){
   if(!S.cfg.cfg?.corpoMeu)return null;
@@ -2547,9 +2572,9 @@ function mapaCorpo(){
   }
   const feitos=nomes.filter(n=>tot[n]).sort((a,b)=>tot[b]-tot[a]);
   /* no simples: só o desenho com os grupos grandes e uma linha sobre o que foi tocado */
-  if(simp)return `<div class="card"><h2>Seu corpo nesta semana</h2><div class="corpos">${figura(FRENTE,'frente')}${figura(COSTAS,'costas')}</div>
+  if(simp)return `<div class="card"><h2>Seu corpo nesta semana</h2><div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
     <p class="mut" style="text-align:center">${m?`<b>${m}</b>: ${tot[m]?fmt(tot[m])+' séries nesta semana':'ainda não treinou nesta semana'}`:'Quanto mais forte a cor, mais você treinou.'}</p></div>`;
-  return `<div class="card"><h2>Seu corpo</h2>${chips('mapaDias',[[7,'Esta semana'],[30,'30 dias']],ui.mapaDias)}<div class="corpos">${figura(FRENTE,'frente')}${figura(COSTAS,'costas')}</div>
+  return `<div class="card"><h2>Seu corpo</h2>${chips('mapaDias',[[7,'Esta semana'],[30,'30 dias']],ui.mapaDias)}<div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
   <div class="escala">nada<i></i>meta cheia</div>${det}${feitos.length?`<div class="chips" style="margin:8px 0 0">${feitos.map(n=>bt('musculo',n+' '+fmt(tot[n]),'sm'+(n===m?' ac':''),n)).join('')}</div>`:''}</div>`;
 }
 
