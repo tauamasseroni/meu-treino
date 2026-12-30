@@ -1575,6 +1575,31 @@ V.inicio=()=>{
 };
 
 /* ---------- comida ---------- */
+/* pratos prontos do moderado: um toque lança todos os itens */
+const PRATO_PRINCIPAL=[
+  ['Arroz, feijão, frango e salada',[['Arroz branco',1],['Feijão',1],['Frango grelhado',1],['Salada',1]]],
+  ['Arroz, feijão, carne e salada',[['Arroz branco',1],['Feijão',1],['Carne bovina grelhada',1],['Salada',1]]],
+  ['Arroz integral, feijão, peixe e legumes',[['Arroz integral',1],['Feijão',1],['Peixe grelhado',1],['Legumes cozidos',1]]],
+  ['Macarrão com carne moída',[['Macarrão',1.5],['Carne moída',1]]],
+  ['Frango, batata doce e salada',[['Frango grelhado',1],['Batata doce',1],['Salada',1]]]];
+const PRATOS={
+  cafe:[['Pão com manteiga e café com leite',[['Pão francês',1],['Manteiga',1],['Café com leite',1]]],
+    ['Ovos, pão e café',[['Ovo frito',2],['Pão francês',1],['Café sem açúcar',1]]],
+    ['Tapioca com queijo e café',[['Tapioca',1],['Queijo branco',1],['Café sem açúcar',1]]],
+    ['Iogurte, banana e granola',[['Iogurte natural',1],['Banana',1],['Granola',1]]]],
+  almoco:PRATO_PRINCIPAL,
+  lanche:[['Sanduíche natural e água de coco',[['Sanduíche natural',1],['Água de coco',1]]],
+    ['Whey, banana e aveia',[['Whey',1],['Banana',1],['Aveia',1]]],
+    ['Pão de queijo e café',[['Pão de queijo',2],['Café sem açúcar',1]]],
+    ['Iogurte proteico e fruta',[['Iogurte proteico',1],['Maçã',1]]]],
+  jantar:[...PRATO_PRINCIPAL,['Omelete e salada',[['Omelete',1],['Salada',1]]],['Sopa de legumes e torradas',[['Sopa de legumes',1],['Torrada',1]]],['Pizza (3 fatias) e refrigerante',[['Pizza',3],['Refrigerante',1]]]]
+};
+const itensPrato=i=>PRATOS[ui.ref][i][1].map(([n,q])=>[todosAlimentos().find(a=>a.nome===n),q]).filter(x=>x[0]);
+const cartaoPratos=()=>`<div class="card"><h2>Pratos prontos</h2><p class="mut">Um toque lança o prato inteiro. Depois dá para tirar ou mudar o que quiser.</p>${PRATOS[ui.ref].map(([nome],i)=>`<div class="list"><div class="grow">${esc(nome)}<div class="mut">${Math.round(itensPrato(i).reduce((t,[a,q])=>t+a.kcal*q,0))} kcal</div></div>${bt('usarPrato','+','ac',i)}</div>`).join('')}</div>`;
+/* gramas ou ml de uma porção; 0 quando o alimento é contado por unidade */
+const baseDe=nome=>+(todosAlimentos().find(a=>a.nome===nome)?.porcao.match(/(\d+)\s*(g|ml)\b/)?.[1]||0);
+const unidadeDe=nome=>todosAlimentos().find(a=>a.nome===nome)?.porcao.match(/\d+\s*(g|ml)\b/)?.[1]||'g';
+const quanto=x=>nivelComida()==='avancado'&&baseDe(x.nome)?Math.round(baseDe(x.nome)*x.qtd)+' '+unidadeDe(x.nome):fmt(x.qtd)+'×';
 function telaAdicionar(){
   const r=REFEICOES.find(x=>x[0]===ui.ref);
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${r[1]}</h2>${bt('voltar','Pronto','ac sm')}</div>
@@ -1584,10 +1609,11 @@ function telaAdicionar(){
     <textarea id="al_texto" aria-label="o que você comeu" placeholder="o que você falar aparece aqui, ou digite">${esc(ui.texto)}</textarea>
     <p class="mut" id="al_msg">${esc(ui.voz||'')}</p><div id="al_prev">${previaComida()}</div></div>
   ${ui.sel?cartaoPorcao():''}
+  ${nivelComida()==='moderado'?cartaoPratos():''}
   <div class="card"><label for="al_busca">Buscar alimento</label><input id="al_busca" placeholder="arroz, frango, banana…" value="${esc(ui.busca)}" autocomplete="off"><div style="margin-top:8px">${filtrosComida()}</div><div id="al_lista">${listaAlimentos()}</div></div>
-  <div class="card"><h2>Alimento que não está na lista</h2><input id="n_nome" placeholder="Nome">
+  ${nivelComida()==='moderado'?'':`<div class="card"><h2>Alimento que não está na lista</h2><input id="n_nome" placeholder="Nome">
     <div class="grid2" style="margin-top:8px">${campo('n_kcal','Calorias (kcal)')}${campo('n_p','Proteína (g)')}${campo('n_c','Carboidrato (g)')}${campo('n_g','Gordura (g)')}</div>
-    <p class="mut" id="n_msg"></p>${bt('criarAlimento','Salvar e adicionar','wide')}</div>`;
+    <p class="mut" id="n_msg"></p>${bt('criarAlimento','Salvar e adicionar','wide')}</div>`}`;
 }
 const favoritos=()=>S.cfg.cfg?.favoritos||[];
 const combos=()=>S.cfg.cfg?.combos||[];
@@ -1609,9 +1635,13 @@ function listaAlimentos(){
 const filtrosComida=()=>chips('cat',[['recentes','🕘 Recentes'],['favoritos','★ Favoritos'],['combos','🍱 Minhas refeições'],['meus','✏️ Meus']],ui.cat||'recentes')+`<select id="al_cat" aria-label="categoria"><option value="">Ver por categoria…</option>${CATEGORIAS.map(c=>`<option ${c===ui.cat?'selected':''}>${c}</option>`).join('')}</select>`;
 function cartaoPorcao(){
   const a=todosAlimentos().find(x=>x.nome===ui.sel);if(!a)return '';
+  if(nivelComida()==='moderado')return `<div class="card"><h2>${esc(a.nome)}</h2><div class="mut">quanto comeu? (normal = ${esc(a.porcao)})</div>
+    <div class="grid2" style="margin-top:10px">${[['Pouco',.5],['Normal',1],['Bastante',1.5],['O dobro',2]].map(([r,q])=>bt('porcaoPronta',r+' · '+Math.round(a.kcal*q)+' kcal',q===1?'ac':'',q)).join('')}</div></div>`;
+  const base=baseDe(a.nome);
   return `<div class="card"><h2>${esc(a.nome)}</h2><div class="mut">porção: ${esc(a.porcao)}</div>
     <div class="row" style="justify-content:center;margin:10px 0">${bt('porcao','−','',-0.5)}<span class="big">${fmt(ui.qtd)}×</span>${bt('porcao','+','',0.5)}</div>
-    <div style="text-align:center" class="mut">${Math.round(a.kcal*ui.qtd)} kcal · ${fmt(a.p*ui.qtd)} g de proteína</div>${bt('confirmar','Adicionar','ac wide')}</div>`;
+    <div style="text-align:center" class="mut">${Math.round(a.kcal*ui.qtd)} kcal · ${fmt(a.p*ui.qtd)} g de proteína</div>
+    ${base?`<div style="margin-top:10px">${campo('al_gramas','Peso exato ('+unidadeDe(a.nome)+'), se você pesou','','numeric')}</div>`:''}${bt('confirmar','Adicionar','ac wide')}</div>`;
 }
 function addComida(a,qtd,data=ui.data,ref=ui.ref){
   const id=uid();
@@ -1687,7 +1717,7 @@ function previaComida(){
 }
 /* o que já foi lançado: tocar para corrigir a quantidade, a refeição ou os números */
 function linhaComida(x){
-  const linha=`<div class="list"><button class="item-com" data-a="comAbre" data-v="${x.id}" aria-expanded="${ui.com?.id===x.id}">${esc(x.nome)}<span class="mut">${fmt(x.qtd)}× · ${x.kcal} kcal · ${fmt(x.p)} g prot.</span></button>${bt('comAbre','✎','sm',x.id)}${bt('del','✕','sm danger','comida/'+x.id)}</div>`;
+  const linha=`<div class="list"><button class="item-com" data-a="comAbre" data-v="${x.id}" aria-expanded="${ui.com?.id===x.id}">${esc(x.nome)}<span class="mut">${quanto(x)} · ${x.kcal} kcal · ${fmt(x.p)} g prot.</span></button>${bt('comAbre','✎','sm',x.id)}${bt('del','✕','sm danger','comida/'+x.id)}</div>`;
   if(ui.com?.id!==x.id)return linha;
   return linha+`<div class="dica"><div class="row" style="justify-content:center">${bt('comQtd','−','',-0.5)}<span class="big">${fmt(x.qtd)}×</span>${bt('comQtd','+','',0.5)}</div>
     <div class="chips" style="flex-wrap:wrap;margin:8px 0">${REFEICOES.map(([k,r])=>bt('comRef',r,'sm'+(x.ref===k?' ac':''),k)).join('')}</div>
@@ -1695,14 +1725,23 @@ function linhaComida(x){
     <div style="margin-top:8px">${bt('comSalva','Salvar','ac wide')}</div>`}</div>`;
 }
 const NIVEIS_COMIDA=[['simples','Simples'],['moderado','Moderado'],['avancado','Avançado']];
-const COMIDA_DIZ={simples:'Um toque por refeição, sem anotar alimentos.',moderado:'Anota os alimentos e vê calorias, proteína e água.',avancado:'Tudo: carboidrato, gordura, metas e correção dos números.'};
+const COMIDA_DIZ={simples:'Um toque por refeição, sem anotar alimentos.',moderado:'Pratos e porções prontas, sem pesar nada.',avancado:'Registro exato: peso em gramas, carboidrato, gordura e metas.'};
 const escolheComida=()=>`${chips('nivelComida',NIVEIS_COMIDA,nivelComida())}<div class="mut">${COMIDA_DIZ[nivelComida()]} Vale só para a comida.</div>`;
 const marcas=d=>S.comida['marca_'+d]?.marcas||{};
-const ROTULOS={bem:'Comi bem',mais:'Exagerei',nao:'Não comi',agua:'Bebi bastante',pouca:'Bebi pouca'};
+/* beliscos fora das refeições: a caloria é a de uma porção típica da lista */
+const EXTRAS=[['bolo','🍰 Bolo','Bolo'],['doce','🍫 Doce','Chocolate'],['salgado','🥟 Salgado','Coxinha'],['fritura','🍟 Fritura','Batata frita'],['refri','🥤 Refrigerante','Refrigerante'],['alcool','🍺 Bebida alcoólica','Cerveja']];
+const kcalExtra=k=>todosAlimentos().find(a=>a.nome===EXTRAS.find(e=>e[0]===k)?.[2])?.kcal||0;
+const totalExtras=e=>Object.entries(e||{}).reduce((t,[k,n])=>t+kcalExtra(k)*n,0);
+function cartaoExtras(d){
+  const e=marcas(d).extras||{},tem=EXTRAS.filter(x=>e[x[0]]);
+  return `<div class="card"><h2>Comeu algo fora de hora?</h2><p class="mut">Um toque para cada pedaço, copo ou lata.</p><div class="grid2">${EXTRAS.map(([k,r])=>bt('extra',r+(e[k]?' · '+e[k]:''),e[k]?'ac':'',k)).join('')}</div>
+    ${tem.length?`<p class="mut" style="margin-top:8px">Extras do dia: cerca de ${Math.round(totalExtras(e))} kcal.</p><div class="chips" style="flex-wrap:wrap;margin:0">${tem.map(([k,r])=>bt('tiraExtra','Tirar '+r.slice(r.indexOf(' ')+1).toLowerCase(),'sm',k)).join('')}</div>`:''}</div>`;
+}
+const ROTULOS={bem:'Comida normal',mais:'Exagerei',nao:'Pulei',agua:'Bebi bastante',pouca:'Bebi pouca'};
 function comidaSimples(d){
   const m=marcas(d),linha=(k,titulo,ops)=>`<div class="card"><h2>${titulo}</h2><div class="chips" style="flex-wrap:wrap;margin:0">${ops.map(v=>`<button class="btn${m[k]===v?' ac':''}" data-a="marcaComida" data-v="${k}|${v}" aria-pressed="${m[k]===v}">${m[k]===v?'✓ ':''}${ROTULOS[v]}</button>`).join('')}</div></div>`;
   const semana=Array.from({length:7},(_,i)=>somaDias(hoje(),i-6)).filter(x=>Object.keys(marcas(x)).length).length;
-  return REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias.</div>`;
+  return `<p class="mut" style="margin:0 2px 10px">Normal é um prato ou lanche do seu costume, sem repetir.</p>`+REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+cartaoExtras(d)+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias, com ${Math.round(Array.from({length:7},(_,i)=>totalExtras(marcas(somaDias(hoje(),-i)).extras)).reduce((a,b)=>a+b,0))} kcal em extras.</div>`;
 }
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
@@ -1861,7 +1900,9 @@ const ACOES={
   qualRef:v=>{ui.ref=v},
   escolher:v=>{ui.sel=v;ui.qtd=1;$('#main').scrollTop=0},
   porcao:v=>{ui.qtd=Math.max(0.5,ui.qtd+ +v)},
-  confirmar:()=>{const a=todosAlimentos().find(x=>x.nome===ui.sel);addComida(a,ui.qtd);ui.sel='';ui.busca='';aviso(a.nome+' adicionado')},
+  porcaoPronta:v=>{const a=todosAlimentos().find(x=>x.nome===ui.sel);addComida(a,+v);ui.sel='';ui.busca='';aviso(a.nome+' adicionado')},
+  usarPrato:v=>{const l=itensPrato(+v);l.forEach(([a,q])=>addComida(a,q));aviso(PRATOS[ui.ref][+v][0]+' adicionado')},
+  confirmar:()=>{const a=todosAlimentos().find(x=>x.nome===ui.sel),g=num($('#al_gramas')?.value||''),base=baseDe(a.nome);addComida(a,base&&g>0&&g<=5000?g/base:ui.qtd);ui.sel='';ui.busca='';aviso(a.nome+' adicionado')},
   lerComida:()=>{
     calarComida();
     const {achados,perdidos}=lerAlimentos(ui.texto);
@@ -2856,6 +2897,8 @@ Object.assign(ACOES,{
 
 Object.assign(ACOES,{
   nivelComida:v=>{put('cfg','cfg',{...S.cfg.cfg,nivelComida:v});ui.com=null},
+  extra:k=>{const d=ui.data,m={...marcas(d)},e={...m.extras};e[k]=(e[k]||0)+1;m.extras=e;put('comida','marca_'+d,{id:'marca_'+d,data:d,marcas:m})},
+  tiraExtra:k=>{const d=ui.data,m={...marcas(d)},e={...m.extras};if(--e[k]<=0)delete e[k];m.extras=e;if(!Object.keys(e).length)delete m.extras;put('comida','marca_'+d,{id:'marca_'+d,data:d,marcas:m})},
   marcaComida:v=>{
     const [k,val]=v.split('|'),d=ui.data,m={...marcas(d)};
     if(m[k]===val)delete m[k];else m[k]=val;
