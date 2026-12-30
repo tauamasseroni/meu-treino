@@ -62,7 +62,7 @@ svg{display:block;width:100%;height:auto}
 </head>
 <body>
 <div id="app">
-  <header><h1>Meu Treino</h1><div id="sync">salvo neste aparelho</div></header>
+  <header><h1>Meu Treino</h1><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
   <main id="main"></main>
   <div id="timer"><b id="tt">0:00</b><button data-a="tmais">+15s</button><button data-a="tfim">Pular</button></div>
   <nav id="nav"></nav>
@@ -70,7 +70,12 @@ svg{display:block;width:100%;height:auto}
 <div id="ovl" role="status" aria-live="polite"></div>
 <script>
 const TABS=[['treinar','🏋️','Treinar'],['fichas','📋','Plano'],['hist','📅','Histórico'],['evol','📈','Evolução'],['corpo','⚖️','Corpo']];
-const KEY='meutreino_v1', COLS=['fichas','treinos','corpo','cfg'];
+const SB_URL='https://gdeymuzrenloceobqrha.supabase.co', SB_KEY='sb_publishable_TdgPhiphufK3Pm1cW1bU2g_Uz9kwayH';
+const SESSAO='meutreino_sessao';
+let sessao=null;
+if(!window.claude)try{sessao=JSON.parse(localStorage.getItem(SESSAO))}catch(e){}
+/* cada conta tem o seu próprio armazenamento no aparelho */
+const KEY='meutreino_v1'+(sessao?'_'+sessao.uid:''), COLS=['fichas','treinos','corpo','cfg'];
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -93,6 +98,7 @@ function put(col,id,obj){
   S.fila[col+'/'+id]=obj;local();enviar();
 }
 async function enviar(){
+  if(sessao)return enviarNuvem();
   if(!db||enviando)return;enviando=true;
   try{
     let k;
@@ -145,7 +151,7 @@ function ultimaVez(nome){
 }
 
 /* ---------- telas ---------- */
-let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]}};
+let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
 const V={};
 const bt=(a,txt,cls='',v='')=>`<button class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${txt}</button>`;
 const apagar=(a,v,txt='Apagar')=>bt(a,ui.apagar===a+v?'Toque de novo':txt,'sm danger',v);
@@ -294,7 +300,10 @@ V.corpo=()=>{
 let abaAtual='';
 function render(){
   const y=$('#main').scrollTop;
-  $('#main').innerHTML=V[S.tab]();
+  const login=nuvemLigada&&!sessao&&!localStorage.getItem('meutreino_semconta');
+  $('#nav').style.display=login?'none':'';
+  if(login){$('#main').innerHTML=telaLogin();return}
+  $('#main').innerHTML=ui.form==='conta'?telaConta():(S.tab==='treinar'?cartaoTrazer():'')+V[S.tab]();
   $('#main').scrollTop=abaAtual===S.tab+!!S.draft+ui.form+!!ui.edit?y:0;
   abaAtual=S.tab+!!S.draft+ui.form+!!ui.edit;
   $('#nav').innerHTML=TABS.map(([k,i,r])=>`<button data-a="aba" data-v="${k}" class="${k===S.tab?'on':''}"><b>${i}</b>${r}</button>`).join('');
@@ -638,6 +647,106 @@ function cartaoBalanca(){
     ${ui.bal.log.length?`<div style="text-align:center;margin-top:6px">${bt('diag','Copiar diagnóstico','sm')}</div><textarea id="diag" hidden></textarea>`:''}</div>`;
 }
 
+/* ---------- conta e nuvem (só fora do Claude) ---------- */
+const nuvemLigada=!window.claude;
+const temDados=o=>o&&['fichas','treinos','corpo','cfg'].some(c=>Object.keys(o[c]||{}).length);
+const semConta=()=>{try{return JSON.parse(localStorage.getItem('meutreino_v1'))}catch(e){return null}};
+function guardaSessao(r){
+  sessao={uid:r.user.id,email:r.user.email,acesso:r.access_token,renova:r.refresh_token,expira:Date.now()+r.expires_in*1000};
+  localStorage.setItem(SESSAO,JSON.stringify(sessao));
+}
+async function auth(caminho,corpo,metodo='POST',token){
+  const r=await fetch(SB_URL+'/auth/v1/'+caminho,{method:metodo,headers:{apikey:SB_KEY,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:corpo&&JSON.stringify(corpo)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.msg||j.error_description||j.message||'erro '+r.status),{status:r.status});
+  return j;
+}
+let renovando=null;
+async function token(){
+  if(!sessao)throw new Error('sem sessão');
+  if(Date.now()<sessao.expira-60000)return sessao.acesso;
+  renovando=renovando||auth('token?grant_type=refresh_token',{refresh_token:sessao.renova}).then(guardaSessao)
+    .catch(e=>{if(e.status===400||e.status===401){localStorage.removeItem(SESSAO);location.reload()}throw e})
+    .finally(()=>renovando=null);
+  await renovando;return sessao.acesso;
+}
+async function rest(caminho,opc={}){
+  const t=await token();
+  const r=await fetch(SB_URL+'/rest/v1/'+caminho,{...opc,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',...opc.headers}});
+  if(!r.ok)throw new Error('erro '+r.status);
+  return opc.method?null:r.json();
+}
+async function enviarNuvem(){
+  if(enviando)return;enviando=true;
+  try{
+    let chaves;
+    while((chaves=Object.keys(S.fila).slice(0,200)).length){
+      const vals=chaves.map(k=>S.fila[k]);
+      const linhas=chaves.map((k,i)=>{const [col,id]=k.split('/');return {user_id:sessao.uid,col,id,dados:vals[i],apagado:!vals[i],atualizado:new Date().toISOString()}});
+      await rest('registros?on_conflict=user_id,col,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(linhas)});
+      chaves.forEach((k,i)=>{if(S.fila[k]===vals[i])delete S.fila[k]});local();
+    }
+    status('☁️ '+sessao.email.split('@')[0]);
+  }catch(e){status('sem conexão, falta enviar')}
+  enviando=false;
+}
+async function puxar(){
+  if(!sessao)return;
+  try{
+    const todas=[];
+    for(let i=0;;i+=1000){
+      const p=await rest('registros?select=col,id,dados,apagado&order=col,id&limit=1000&offset='+i);
+      todas.push(...p);if(p.length<1000)break;
+    }
+    for(const col of COLS){
+      const o={};todas.forEach(l=>{if(l.col===col&&!l.apagado&&l.dados)o[l.id]=l.dados});
+      S[col]=comFila(col,o);
+    }
+    local();status('☁️ '+sessao.email.split('@')[0]);atualizar();
+  }catch(e){status('sem conexão')}
+}
+async function entrar(){
+  const email=$('#l_email').value.trim(),senha=$('#l_senha').value;
+  if(!email||!senha){ui.erroLogin='Preencha e-mail e senha.';render();return}
+  ui.entrando=true;ui.erroLogin='';ui.email=email;render();
+  try{
+    guardaSessao(await auth('token?grant_type=password',{email,password:senha}));
+    localStorage.removeItem('meutreino_semconta');location.reload();
+  }catch(e){
+    ui.entrando=false;
+    ui.erroLogin=e.status===400?'E-mail ou senha não conferem.':e.status?'Não consegui entrar: '+e.message:'Sem conexão com o servidor.';
+    render();
+  }
+}
+async function trocarSenha(){
+  const s=$('#n_senha').value;
+  if(s.length<6){$('#c_msg').textContent='Use pelo menos 6 caracteres.';return}
+  try{await auth('user',{password:s},'PUT',await token());$('#n_senha').value='';$('#c_msg').textContent='Senha alterada.'}
+  catch(e){$('#c_msg').textContent='Não consegui alterar: '+e.message}
+}
+const telaLogin=()=>`<div class="card"><h2>Entrar</h2>
+  <form id="login"><label for="l_email">E-mail</label><input id="l_email" type="email" autocomplete="username" value="${esc(ui.email)}">
+  <label for="l_senha" style="margin-top:8px">Senha</label><input id="l_senha" type="password" autocomplete="current-password">
+  <button class="btn ac wide">${ui.entrando?'Entrando…':'Entrar'}</button></form>
+  <p class="mut" style="color:var(--err)">${esc(ui.erroLogin)}</p></div>
+  ${bt('semConta','Usar sem conta neste aparelho','wide')}`;
+function telaConta(){
+  return `<div class="card"><h2>Minha conta</h2>${sessao?`<div class="mut">${esc(sessao.email)}</div>
+    <div style="margin-top:8px"><label for="n_senha">Nova senha</label><input id="n_senha" type="password" autocomplete="new-password"></div>
+    ${bt('senha','Trocar senha','wide')}<p class="mut" id="c_msg"></p>${bt('sair','Sair da conta','wide')}`
+    :`<div class="mut">Você está usando sem conta: os dados ficam só neste aparelho.</div>${bt('irLogin','Entrar na minha conta','ac wide')}`}</div>${bt('voltar','Voltar','wide')}`;
+}
+function cartaoTrazer(){
+  if(!sessao||localStorage.getItem('meutreino_migrado')||!temDados(semConta()))return '';
+  return `<div class="card"><h2>Dados deste celular</h2><div class="mut">Há treinos ou medições salvos aqui sem conta. Eles são seus?</div>
+  ${bt('trazer','São meus, trazer para a conta','ac wide')}${bt('naoTrazer','Não são meus','wide')}</div>`;
+}
+function trazerDados(){
+  const a=semConta();if(!a)return;
+  for(const c of COLS)for(const [id,v] of Object.entries(a[c]||{}))put(c,id,c==='cfg'?{...v,...S.cfg.cfg}:v);
+  localStorage.setItem('meutreino_migrado',sessao.uid);
+}
+
 /* ---------- descanso ---------- */
 let fimT=0,tick=0,audio=null;
 function descanso(s){
@@ -728,6 +837,13 @@ const A={
   som:()=>{put('cfg','cfg',{...S.cfg.cfg,som:!somLigado()});if(somLigado()){try{audio=audio||new AudioContext();audio.resume()}catch(e){}apito()}mostraBal()},
   salvarBalanca:()=>{const d=hoje();put('corpo',d,{...S.corpo[d],...ui.bal.res,id:d});ui.bal.res=null;ui.bal.status='Salvo ✓'},
   diag:()=>{const t=ui.bal.log.join('\n'),a=$('#diag');const falhou=()=>{a.hidden=false;a.value=t;a.select()};try{navigator.clipboard.writeText(t).then(()=>{ui.bal.status='Diagnóstico copiado.';mostraBal()},falhou)}catch(e){falhou()}return false},
+  conta:()=>{if(!nuvemLigada)return false;ui.form='conta'},
+  semConta:()=>localStorage.setItem('meutreino_semconta','1'),
+  irLogin:()=>{localStorage.removeItem('meutreino_semconta');ui.form=null},
+  senha:()=>{trocarSenha();return false},
+  sair:()=>{const t=sessao.acesso;auth('logout?scope=local',null,'POST',t).catch(()=>{});localStorage.removeItem(SESSAO);location.reload();return false},
+  trazer:trazerDados,
+  naoTrazer:()=>localStorage.setItem('meutreino_migrado','nao'),
   apagaCorpo:v=>put('corpo',v,null),
   copiar:()=>{
     const txt=JSON.stringify({fichas:S.fichas,treinos:S.treinos,corpo:S.corpo,cfg:S.cfg});
@@ -761,6 +877,9 @@ document.addEventListener('input',e=>{
   if(t.dataset.d){const [i,j,k]=t.dataset.d.split(',');S.draft.ex[i].series[j][k]=t.value;local()}
   if(t.dataset.f){const p=t.dataset.f.split(',');if(p.length===1)ui.edit.nome=t.value;else ui.edit.ex[p[0]][p[1]]=t.value}
 });
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login'&&!ui.entrando)entrar()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sessao)puxar().then(enviar)});
+window.addEventListener('online',()=>enviar());
 document.addEventListener('change',e=>{
   if(e.target.id==='s_foco'){ui.foco=e.target.value;ui.sug=null;render()}
   if(e.target.id==='p_dias'){ui.dias=+e.target.value;render()}
@@ -770,6 +889,7 @@ document.addEventListener('change',e=>{
 render();
 conectar();
 ligarExtras();
+if(sessao){status('☁️ '+sessao.email.split('@')[0]);puxar().then(enviar)}
 </script>
 </body>
 </html>
