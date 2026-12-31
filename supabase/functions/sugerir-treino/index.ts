@@ -27,8 +27,8 @@ const ESQUEMA = {
   },
   required: ["nome", "ex"],
 };
-// o primeiro é o fixado; o segundo é o apelido do mais novo, caso o primeiro saia do ar
-const MODELOS = ["gemini-3.8-flash", "gemini-flash-latest"];
+// o primeiro é o fixado; os outros entram se ele sair do ar ou estiver sobrecarregado (o último é o mais leve)
+const MODELOS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -69,12 +69,12 @@ Em cada exercício: "desc" é o descanso em segundos; "kg" é a carga total suge
         method: "POST",
         headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
         body: corpo,
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(30_000),
       });
       status = r.status;
       if (!r.ok) {
         console.error(modelo, status, (await r.text()).slice(0, 500));
-        if (status === 404 || status >= 500) continue;
+        if (status === 404 || status === 429 || status >= 500) continue;
         break;
       }
       const j = await r.json();

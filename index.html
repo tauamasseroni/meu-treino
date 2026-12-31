@@ -1748,9 +1748,9 @@ function previaPrato(){
   return l.length?listaPrato(l):'<p class="mut" style="color:var(--err)">Não achei os alimentos nesse texto. Copie a resposta inteira da IA, ou peça a ela para responder no formato do pedido.</p>';
 }
 /* leitura automática: a foto vai para a função no Supabase, que pergunta ao Gemini. A chave fica lá, nunca aqui */
-const ERROS_SUG={sem_chave:'A sugestão com IA ainda não foi ligada: falta a chave do Gemini no Supabase. Por enquanto, veja a lista básica abaixo.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
+const ERROS_SUG={ia:'O Gemini está sobrecarregado agora. Espere um minuto e tente de novo.',sem_chave:'A sugestão com IA ainda não foi ligada: falta a chave do Gemini no Supabase. Por enquanto, veja a lista básica abaixo.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
   limite:'O limite grátis do Gemini acabou por agora. Tente mais tarde.',nao_liberado:'Esta conta não está liberada para a sugestão com IA.',sem_login:'Entre de novo na sua conta para usar a sugestão.'};
-const ERROS_PRATO={sem_chave:'A leitura automática ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
+const ERROS_PRATO={ia:'O Gemini está sobrecarregado agora. Espere um minuto e tente de novo.',sem_chave:'A leitura automática ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
   limite:'Acabou a cota grátis por agora. Espere um pouco e tente de novo.',nao_liberado:'Esta conta não está liberada para a leitura automática.',sem_login:'Entre na sua conta de novo para usar a leitura automática.'};
 const lendoAuto=()=>!!sessao&&nuvemLigada;
 async function lerFotoPrato(){
