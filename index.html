@@ -1742,6 +1742,12 @@ const lidosPrato=()=>ui.prato.itens||lerPrato(ui.prato.resp);
 function perguntasPrato(l){
   return l.map((x,i)=>(x.q||[]).map((q,j)=>`<div style="margin:10px 0"><b>${esc(q.pergunta)}</b><div class="chips" style="flex-wrap:wrap;margin:6px 0 0">${q.opcoes.map((o,k)=>bt('pratoResp',esc(o.texto),q.esc===k?'ac':'',i+','+j+','+k)).join('')}</div></div>`).join('')).join('');
 }
+/* prato sem bebida: pergunta, e a resposta entra com um toque (dá para corrigir como os outros) */
+const BEBIDAS=[['nada','Não'],['agua','Água'],['suco','Suco',{nome:'Suco de laranja (250 g)',kcal:115,p:1.5,c:26,g:0.3}],['refri','Refrigerante',{nome:'Refrigerante (350 g)',kcal:148,p:0,c:37,g:0}],['zero','Refri zero',{nome:'Refrigerante zero (350 g)',kcal:0,p:0,c:0,g:0}],['cafe','Café puro',{nome:'Café sem açúcar (100 g)',kcal:4,p:0.2,c:0.7,g:0}],['leite','Café com leite',{nome:'Café com leite (200 g)',kcal:80,p:4,c:8,g:3.5}],['outra','Outra']];
+function bebidaPrato(f){
+  if(f.itens.some(x=>x.bebida&&!x.perg))return '';
+  return `<div style="margin:10px 0"><b>Bebeu alguma coisa?</b><div class="chips" style="flex-wrap:wrap;margin:6px 0 0">${BEBIDAS.map(([k,r])=>bt('pratoBebida',r,f.bebida===k?'ac':'',k)).join('')}</div>${f.bebida==='agua'?'<p class="mut" style="margin-top:4px">Ao adicionar, entram 250 ml na água do dia.</p>':''}</div>`;
+}
 function listaPrato(l){
   if(!l.length)return '<p class="mut">Nenhum alimento na lista.</p>';
   const ab=ui.prato.aberto;
@@ -1798,7 +1804,7 @@ async function lerFotoPrato(){
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!Array.isArray(j.itens))erro=ERROS_PRATO[j.erro]||'Não consegui ler a foto. Tente de novo.';
     else if(!j.itens.length)erro='Não achei comida nessa foto. Tente outra, de cima e com boa luz.';
-    else itens=j.itens.map(x=>({nome:x.nome+(x.gramas?' ('+Math.round(x.gramas)+' g)':''),kcal:Math.round(x.kcal),p:x.p,c:x.c,g:x.g,q:x.perguntas||[]}));
+    else itens=j.itens.map(x=>({nome:x.nome+(x.gramas?' ('+Math.round(x.gramas)+' g)':''),kcal:Math.round(x.kcal),p:x.p,c:x.c,g:x.g,q:x.perguntas||[],bebida:!!x.bebida}));
   }catch(e){erro='Sem conexão. Confira a internet e tente de novo.'}
   if(ui.prato!==f||f.img!==img)return;  /* trocou a foto ou saiu enquanto lia */
   f.lendo=false;f.erro=erro;f.itens=itens||anterior;
@@ -1813,7 +1819,7 @@ function cartaoPrato(){
   <div class="chips" style="flex-wrap:wrap">${REFEICOES.map(([k,r])=>bt('pratoRef',r,'sm'+(ui.ref===k?' ac':''),k)).join('')}</div>
   ${auto?'':'<p><b>1.</b> Tire a foto</p>'}${foto}
   ${f.lendo?'<p class="mut" role="status" style="text-align:center">Olhando a foto…</p>':''}
-  ${f.itens&&!manual?perguntasPrato(f.itens):''}
+  ${f.itens&&!manual?bebidaPrato(f)+perguntasPrato(f.itens):''}
   ${f.itens&&!manual?listaPrato(f.itens):''}
   ${auto&&f.img&&!f.lendo&&f.itens?`<label for="pr_obs" style="margin-top:12px">Quer contar mais alguma coisa?</label><input id="pr_obs" type="text" maxlength="200" value="${esc(f.obs||'')}" placeholder="ex.: pão com manteiga, era meia porção" style="width:100%">${bt('pratoLer','↻ Calcular de novo com isso','wide')}${f.notas?.length?`<p class="mut" style="margin-top:6px">Já levei em conta: ${f.notas.map(esc).join(' · ')}</p>`:''}`:''}
   ${f.erro?`<p style="color:var(--err)" role="alert">${esc(f.erro)}</p>${bt('pratoLer','Tentar de novo','ac wide')}${manual?'<p class="mut" style="margin-top:12px">Ou use a sua IA:</p>':''}`:''}
@@ -2057,6 +2063,12 @@ const ACOES={
   pratoLer:()=>{lerFotoPrato();return false},
   pratoRef:v=>{ui.ref=v},
   pratoEnvia:()=>{enviarPrato();return false},
+  pratoBebida:k=>{
+    const f=ui.prato;
+    if(k==='outra'){const i=$('#pr_obs');if(i){i.placeholder='escreva o que bebeu e toque em Calcular de novo';i.focus();i.scrollIntoView({block:'center'})}return false}
+    const item=BEBIDAS.find(b=>b[0]===k)?.[2];
+    f.bebida=k;f.aberto=null;f.itens=f.itens.filter(x=>!x.perg).concat(item?[{...item,q:[],bebida:true,perg:true}]:[]);
+  },
   pratoResp:v=>{
     const [i,j,k]=v.split(',').map(Number),f=ui.prato,x=f.itens[i],q=x.q[j],nova=q.opcoes[k],velha=q.soma||{kcal:0,p:0,c:0,g:0};
     const troca=c=>Math.max(0,Math.round(((x[c]||0)-velha[c]+(nova[c]||0))*10)/10);
@@ -2068,7 +2080,8 @@ const ACOES={
   pratoCola:()=>{navigator.clipboard.readText().then(t=>{ui.prato.resp=t;ui.prato.itens=null;render()}).catch(()=>avisoPrato('Toque e segure na caixa abaixo e escolha Colar.'));return false},
   pratoSalva:()=>{
     const l=lidosPrato();if(!l.length)return false;
-    l.forEach(({q,...x},i)=>{const id=uid()+i;put('comida',id,{id,data:ui.data,ref:ui.ref,qtd:1,...x})});
+    l.forEach(({q,bebida,perg,...x},i)=>{const id=uid()+i;put('comida',id,{id,data:ui.data,ref:ui.ref,qtd:1,...x})});
+    if(ui.prato.bebida==='agua')ACOES.agua(250);
     ui.form=null;aviso(l.length===1?'1 alimento adicionado':l.length+' alimentos adicionados');
   },
   falaComida:()=>{ACOES.novaComida(refAgora());ouvirComida()},
@@ -2462,7 +2475,7 @@ document.addEventListener('change',e=>{
 });
 /* ---------- anexos, IA, sem internet e lembretes ---------- */
 document.addEventListener('change',async e=>{
-  if(e.target.id==='pr_arq'){const arq=e.target.files[0];if(arq)prepararArquivo(arq,1100).then(d=>{Object.assign(ui.prato,{img:d,resp:'',msg:'',erro:'',itens:null,lendo:false,obs:'',notas:[],aberto:null});render();if(lendoAuto())lerFotoPrato()},err=>aviso(err.message));return}
+  if(e.target.id==='pr_arq'){const arq=e.target.files[0];if(arq)prepararArquivo(arq,1100).then(d=>{Object.assign(ui.prato,{img:d,resp:'',msg:'',erro:'',itens:null,lendo:false,obs:'',notas:[],bebida:'',aberto:null});render();if(lendoAuto())lerFotoPrato()},err=>aviso(err.message));return}
   const t=e.target;
   if(t.id==='ft_antes'){ui.antes=t.value;render()}
   if(t.id==='ft_depois'){ui.depois=t.value;render()}

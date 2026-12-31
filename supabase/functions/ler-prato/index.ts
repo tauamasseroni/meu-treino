@@ -24,7 +24,7 @@ const numero = { type: "NUMBER" }, texto = { type: "STRING" };
 const objeto = (properties: Record<string, unknown>) => ({ type: "OBJECT", properties, required: Object.keys(properties) });
 const lista = (items: unknown) => ({ type: "ARRAY", items });
 const ESQUEMA = lista(objeto({
-  nome: texto, gramas: numero, kcal: numero, p: numero, c: numero, g: numero,
+  nome: texto, bebida: { type: "BOOLEAN" }, gramas: numero, kcal: numero, p: numero, c: numero, g: numero,
   perguntas: lista(objeto({ pergunta: texto, opcoes: lista(objeto({ texto, kcal: numero, p: numero, c: numero, g: numero })) })),
 }));
 // o primeiro é o fixado; os outros entram se ele sair do ar ou estiver sobrecarregado (o último é o mais leve)
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     const n = (v: unknown) => Math.max(0, Math.round(Number(v) * 10) / 10 || 0);
     return responder({
       itens: achados.slice(0, 20).map((x) => ({
-        nome: String(x?.nome ?? "Alimento").slice(0, 50),
+        nome: String(x?.nome ?? "Alimento").slice(0, 50), bebida: x?.bebida === true,
         gramas: n(x?.gramas), kcal: n(x?.kcal), p: n(x?.p), c: n(x?.c), g: n(x?.g),
         perguntas: (Array.isArray(x?.perguntas) ? x.perguntas : []).slice(0, 3).map((q: any) => ({
           pergunta: String(q?.pergunta ?? "").slice(0, 80),
