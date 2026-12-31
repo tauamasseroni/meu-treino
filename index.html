@@ -365,13 +365,10 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .musc{stroke:color-mix(in srgb,var(--sec) 45%,transparent);stroke-width:1}
 .neutro{fill:color-mix(in srgb,var(--sec) 10%,var(--card))}
 .corpos svg{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--sec) 35%,transparent))}
-/* modo claro: contorno escuro e corpo preenchido, sem brilho, senão o boneco some no branco */
-html.claro .corpos svg{--sec:var(--corpo);filter:none}
-html.claro .corpos .pele{fill:color-mix(in srgb,var(--sec) 24%,var(--card));stroke:var(--sec);stroke-width:1.3}
-html.claro .corpos .musc{stroke:color-mix(in srgb,var(--sec) 80%,transparent)}
-html.claro .corpos .neutro{fill:color-mix(in srgb,var(--sec) 30%,var(--card))}
-html.claro .corpos .musc.usa{stroke:#3a1500;stroke-width:1.2}
-html.claro .anim .longe .pele{fill:color-mix(in srgb,var(--sec) 10%,var(--card));stroke:color-mix(in srgb,var(--sec) 45%,var(--card))}
+/* modo claro: o mesmo desenho delicado, só com os traços um pouco mais escuros para não sumir no branco */
+html.claro .corpos .pele{stroke:var(--corpo);stroke-width:1.1}
+html.claro .corpos .musc{stroke:color-mix(in srgb,var(--corpo) 70%,transparent)}
+html.claro .corpos .musc.usa{stroke:#7a3500}
 /* composição corporal */
 .placar{display:flex;align-items:center;gap:16px}.placar>svg{width:140px;flex:none}
 .marcas{fill:none;stroke:color-mix(in srgb,var(--sec) 55%,transparent);stroke-width:2;stroke-dasharray:1 5}
@@ -2793,7 +2790,7 @@ function aplicarTema(){
   Object.entries({...v,ac:p,acx:sobre(p),act,sec:s,secx:sobre(s)}).forEach(([k,c])=>st.setProperty('--'+k,c));
   st.colorScheme=claro?'light':'dark';
   let corpo=s;
-  for(let i=0;i<12&&luz(corpo)>0.12;i++)corpo=mistura(corpo,'#1c2a3a',0.2);
+  for(let i=0;i<12&&luz(corpo)>0.22;i++)corpo=mistura(corpo,'#1c2a3a',0.15);
   st.setProperty('--corpo',corpo);document.documentElement.classList.toggle('claro',claro);
   const mc=document.querySelector('.marca');if(mc)mc.src=logoTema();
   $('#titulo').textContent=t.nome||'Meu Treino';
