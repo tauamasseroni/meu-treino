@@ -3496,11 +3496,13 @@ function larguraEm(t,y){
   for(let i=1;i<ALTURAS.length;i++)if(y<=ALTURAS[i])return l[i-1]+(l[i]-l[i-1])*(y-ALTURAS[i-1])/(ALTURAS[i]-ALTURAS[i-1]);
   return l.at(-1);
 }
+/* o quanto o desenho é alargado em relação ao original */
+const LARGO=1.12;
 function molda(d,t){
-  if(!t)return d;
+  t=t||{estado:'medio',f:false};
   let x=0,y=0;
   /* o tronco alarga ou estreita; o braço só acompanha o ombro, sem entortar no quadril */
-  const braco=(larguraEm(t,95)-1)*42+(t.estado==='acima'?11:t.estado==='leve'?3:0),nx=(a,b)=>{const dx=a-100;return +(Math.abs(dx)>42&&b<290?a+Math.sign(dx)*braco:100+dx*larguraEm(t,b)).toFixed(1)};
+  const braco=(larguraEm(t,95)-1)*42+(t.estado==='acima'?11:t.estado==='leve'?3:0),nx=(a,b)=>{const dx=a-100;const x2=Math.abs(dx)>42&&b<290?a+Math.sign(dx)*braco:100+dx*larguraEm(t,b);return +(100+(x2-100)*LARGO).toFixed(1)};
   return d.match(/[MLCQHVZ][^MLCQHVZ]*/g).map(c=>{
     const k=c[0],v=(c.slice(1).match(/-?[\d.]+/g)||[]).map(Number);
     if(k==='Z')return 'Z';
@@ -3659,6 +3661,7 @@ const movDe=nome=>MOVS[QUAL_MOV.find(q=>q[1].test(String(nome).toLowerCase()))?.
 const v3=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],escala=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],ponto=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=a=>escala(a,1/(Math.hypot(...a)||1));
 /* a posição no instante k (0 a 1): mistura as duas e encosta o boneco no chão, no banco ou na barra */
+let bonecaF=false;
 function esqueleto(m,k){
   const A=m.de,B=m.para,mistura=(x,y)=>unit([0,1,2].map(i=>x[i]+(y[i]-x[i])*k));
   const dir=(n,lado)=>{const c=lado<0&&(A[n+'2']||B[n+'2'])?n+'2':n,v=mistura(unit(A[c]||A[n]),unit(B[c]||B[n]));return [v[0]*lado,v[1],v[2]]};
@@ -3667,8 +3670,8 @@ function esqueleto(m,k){
   const J={quadril:[0,0,0]};J.peito=v3(J.quadril,eixo,50);J.cabeca=v3(J.peito,eixo,22);
   for(const L of [1,-1]){
     const s=L>0?'E':'D';
-    J['ombro'+s]=v3(v3(J.peito,lat,L*20),eixo,(m.ombros||0)*k-2);J['cot'+s]=v3(J['ombro'+s],dir('u',L),31);J['mao'+s]=v3(J['cot'+s],dir('f',L),29);
-    J['bac'+s]=v3(J.quadril,lat,L*10);J['joe'+s]=v3(J['bac'+s],dir('t',L),45);J['torn'+s]=v3(J['joe'+s],dir('s',L),43);
+    J['ombro'+s]=v3(v3(J.peito,lat,L*(bonecaF?17:20)),eixo,(m.ombros||0)*k-2);J['cot'+s]=v3(J['ombro'+s],dir('u',L),31);J['mao'+s]=v3(J['cot'+s],dir('f',L),29);
+    J['bac'+s]=v3(J.quadril,lat,L*(bonecaF?11:10));J['joe'+s]=v3(J['bac'+s],dir('t',L),45);J['torn'+s]=v3(J['joe'+s],dir('s',L),43);
     const c=dir('s',L);let pe=unit([0,-c[2],c[1]]);if(pe[2]<0&&Math.abs(c[2])<.8)pe=[0,-pe[1],-pe[2]];if(Math.abs(c[2])>=.8)pe=[0,-1,0];
     J['pe'+s]=v3(J['torn'+s],pe,14);if((m.pontaPe||0)*k)J['pe'+s][1]+=m.pontaPe*k;
   }
@@ -3703,12 +3706,14 @@ function desenhaBoneco(m,k,vista,musc,carga){
   const PELE='var(--bpele)',ROUPA='var(--broupa)',FIO='var(--bfio)';
   const membro=(a,b,w,cor=PELE)=>{linha(a,b,w+2,FIO,(fundo(a)+fundo(b))/2-.3);linha(a,b,w,cor)};
   /* tronco: uma caixa arredondada entre os ombros e o quadril */
-  const caixa=[];for(const [c,l,f] of [[J.peito,19,9],[J.quadril,13,9]])for(const L of [-1,1])for(const F of [-1,1])caixa.push(v3(v3(c,lat,L*l),frente,F*f));
+  const caixa=[];for(const [c,l,f] of [[J.peito,bonecaF?16:19,9],[J.quadril,bonecaF?15:13,9]])for(const L of [-1,1])for(const F of [-1,1])caixa.push(v3(v3(c,lat,L*l),frente,F*f));
   const meioT=v3(J.quadril,eixo,25),zT=fundo(meioT);
   o.push([zT,`<polygon points="${casco(caixa.map(xy)).join(' ')}" fill="${PELE}" stroke="${FIO}" stroke-width="6" stroke-linejoin="round"/><polygon points="${casco(caixa.map(xy)).join(' ')}" fill="${PELE}" stroke="${PELE}" stroke-width="4" stroke-linejoin="round"/>`]);
   membro(J.peito,v3(J.peito,eixo,14),8);
   const [cx,cy]=xy(J.cabeca),zc=fundo(J.cabeca),[nx,ny]=xy(v3(J.cabeca,frente,9));
   o.push([zc,`<circle cx="${cx}" cy="${cy}" r="11" fill="${PELE}" stroke="${FIO}" stroke-width="1"/>`+(fundo(frente)>-.3?`<circle cx="${nx}" cy="${ny}" r="2.4" fill="${FIO}"/>`:'')]);
+  if(bonecaF){const cabelo=v3(v3(J.cabeca,frente,-11),eixo,2),ponta=v3(v3(J.cabeca,frente,-15),eixo,-16);
+    linha(cabelo,ponta,8,FIO,fundo(cabelo)+(fundo(frente)<0?.4:-.4));const [hx,hy]=xy(cabelo);o.push([fundo(cabelo)+(fundo(frente)<0?.5:-.5),`<circle cx="${hx}" cy="${hy}" r="6" fill="${FIO}"/>`])}
   for(const s of ['E','D']){
     membro(J['ombro'+s],J['cot'+s],10);membro(J['cot'+s],J['mao'+s],8.5);
     membro(J['bac'+s],J['joe'+s],15,PELE);membro(J['joe'+s],J['torn'+s],11);membro(J['torn'+s],J['pe'+s],7,ROUPA);
@@ -3771,6 +3776,7 @@ function animar(){
   cancelAnimationFrame(quadroAnim);
   const caixa=document.getElementById('anim');if(!caixa)return;
   const nome=ui.anima,m=movDe(nome);if(!m)return;
+  bonecaF=!!tipoFigura()?.f;
   const x=todosEx().find(z=>z[1]===nome),musc=musPartes({nome,m:x?.[0]}),carga=cargaDe(nome),vistas=vistasDe(m);
   caixa.classList.toggle('deitado',vistas[1].startsWith('cima'));
   caixa.innerHTML=vistas.map(v=>`<figure><svg viewBox="${quadroDe(m,v)}" role="img" aria-label="${esc(nome)}, visto de ${v.replace('B','')}">${cenario(m,v)}<g data-vista="${v}"></g></svg><small>${v==='lado'?'de lado':v.startsWith('cima')?'de cima':'de '+v}</small></figure>`).join('');
@@ -3784,28 +3790,31 @@ function animar(){
   };
   passo(performance.now());
 }
-/* boneco de lado, olhando para a direita, no mesmo desenho do de frente e do de costas */
+/* boneco de lado, olhando para a direita. O braço fica esticado para a frente para não cobrir peito, barriga e costas */
 const LADO_CORPO='M93 58C92 68 86 72 82 80C75 92 76 104 80 118C85 134 91 148 91 164C90 178 81 188 77 200C73 214 76 226 82 232C84 252 86 272 91 298C84 312 80 330 85 350C89 372 93 386 93 400L88 409C88 414 92 416 98 416H128C133 416 133 408 127 407L109 401C107 388 108 372 107 356C110 334 111 316 108 300C114 290 122 262 123 236C123 220 119 210 117 198C118 180 119 166 118 150C123 132 130 122 129 108C128 94 120 84 114 74C110 68 108 62 108 56Z';
-const LADO_BRACO='M97 78C109 76 116 88 114 102C113 114 112 120 112 130C113 146 111 156 108 166C112 182 116 200 117 214C121 224 122 240 115 244C108 246 107 232 108 224C101 206 95 186 94 170C90 156 87 140 89 126C90 116 87 108 87 98C87 86 90 80 97 78Z';
-const LADO_TRONCO=[['cos.t','M91 64C94 70 97 74 99 78C92 82 87 90 85 100C80 92 80 84 85 77Z'],['cos.r','M84 90C88 88 90 96 89 108C85 108 82 106 80 102Z'],
-['cos.d','M80 108C86 112 90 118 92 130C95 144 97 156 96 164C90 158 83 134 80 108Z'],['cos.l','M92 164C96 168 99 176 100 186C93 188 89 186 86 189C88 180 92 174 92 164Z'],
-['pei.s','M113 84C119 88 124 95 126 101C121 100 117 100 113 101Z'],['pei.m','M113 103C117 102 122 102 127 104C128 110 127 115 126 118L113 116Z'],['pei.i','M113 118L125 120C122 126 118 130 113 131Z'],
-['abd.r','M112 134C114 134 117 133 118 136C117 150 116 170 116 190C114 194 112 196 110 196C112 176 112 154 112 134Z'],['abd.o','M96 140C102 144 108 146 110 148C110 164 109 180 108 190C103 184 100 176 99 166C98 156 97 148 96 140Z'],
+const LADO_CORPO_F='M93 58C92 68 86 72 83 80C77 92 79 104 83 118C88 134 96 148 95 164C93 178 77 186 72 200C67 216 72 229 82 233C84 253 86 272 91 298C84 312 81 330 86 350C90 372 94 386 94 400L89 409C89 414 93 416 99 416H126C131 416 131 408 125 407L108 401C106 388 107 372 106 356C109 334 110 316 107 300C113 290 122 262 123 236C123 220 116 210 114 198C114 180 112 166 113 152C119 142 136 136 139 123C137 106 122 88 113 74C110 68 108 62 108 56Z';
+const LADO_CABELO='M115 14C96 2 78 14 80 36C80 50 70 58 68 80C76 76 84 66 88 54C90 46 88 36 92 28C98 20 108 18 115 14Z';
+const LADO_BRACO='M88 91C87 80 98 73 109 77C120 78 131 80 142 83C153 80 165 84 175 87C183 84 194 86 194 92C194 98 185 100 176 97C165 99 153 103 142 100C132 103 120 106 108 106C97 107 89 100 88 91Z';
+const LADO_TRONCO=[['cos.t','M91 64C94 70 97 74 99 76C93 77 87 82 83 92C80 86 81 79 85 76Z'],['cos.r','M83 94C87 98 90 103 90 110C86 110 83 108 81 104Z'],
+['cos.d','M80 110C86 112 92 118 94 130C96 144 97 156 96 164C90 158 83 134 80 110Z'],['cos.l','M92 166C96 170 99 176 100 186C93 188 89 186 86 189C88 180 92 176 92 166Z'],
+['pei.s','M112 108C117 107 123 108 127 111C122 111 117 112 112 113Z'],['pei.m','M112 115C118 114 123 114 128 115C128 118 127 121 126 123L112 122Z'],['pei.i','M112 124L126 125C123 130 119 133 112 134Z'],
+['abd.r','M112 137C114 137 117 136 118 139C117 152 116 170 116 190C114 194 112 196 110 196C112 176 112 156 112 137Z'],['abd.o','M96 138C102 142 108 144 110 148C110 164 109 180 108 190C103 184 100 176 99 166C98 156 97 148 96 138Z'],
 ['glu.d','M86 192C92 187 102 188 106 196C99 196 91 198 84 202Z'],['glu.x','M82 204C90 198 104 200 108 210C107 224 96 231 84 229C77 222 77 212 82 204Z'],
 ['qua.r','M113 214C118 220 121 232 120 246C119 264 115 280 110 290C112 266 114 240 113 214Z'],['qua.l','M109 210C112 232 111 262 106 292C100 276 98 250 100 232C101 222 104 214 109 210Z'],['qua.m','M112 274C116 276 116 286 112 294C109 296 108 292 108 290C110 285 111 280 112 274Z'],
 ['pos.b','M93 236C98 250 98 272 97 292C93 282 90 264 89 250Z'],['pos.s','M86 236C87 252 89 268 93 286C88 280 85 266 84 252Z'],
 ['pan.g','M93 308C99 318 99 336 94 352C86 344 84 326 87 316C89 311 91 309 93 308Z'],['pan.s','M96 340C102 348 103 366 99 382C95 372 93 358 93 354Z']];
-const LADO_BRACOS=[['omb.p','M97 80C92 84 89 90 89 100C90 106 92 110 95 112C94 100 96 90 99 84Z'],['omb.l','M101 80C107 86 108 100 103 116C97 112 96 98 98 88Z'],['omb.a','M105 82C111 86 113 94 112 104C110 110 107 113 106 114C108 102 108 92 105 82Z'],
-['bic.l','M106 119C110 120 111 128 110 138C110 148 108 156 105 160C106 148 105 134 106 119Z'],['bic.c','M102 122C104 130 105 144 104 156C101 148 100 134 102 122Z'],['bic.b','M107 158C108 160 109 162 108 164C106 168 104 169 102 168C104 165 106 162 107 158Z'],
-['tri.l','M91 114C95 118 95 136 95 156C91 150 89 138 90 128Z'],['tri.t','M96 114C100 120 101 134 99 148C96 140 95 128 96 114Z'],['tri.m','M97 152C99 154 100 158 99 166C96 164 95 160 95 158Z'],
-['ant.e','M96 172C100 180 104 196 108 216C104 214 98 196 95 182Z'],['ant.f','M106 172C110 182 114 198 115 214C112 216 108 196 104 184Z']];
+const LADO_BRACOS=[['omb.p','M92 87C94 82 98 80 101 80C98 86 98 95 101 104C95 102 91 95 92 87Z'],['omb.l','M104 80C109 80 113 82 116 85C113 92 110 97 106 103C101 96 101 86 104 80Z'],['omb.a','M115 81C118 82 120 83 121 84C119 91 115 99 110 104C113 97 117 89 115 81Z'],
+['bic.l','M120 84C126 81 136 83 141 87C134 90 126 90 120 84Z'],['bic.c','M118 90C126 91 134 91 140 90C134 95 124 95 118 90Z'],['bic.b','M141 89C144 88 147 90 148 92C145 93 142 92 141 89Z'],
+['tri.l','M104 101C112 97 122 98 130 100C122 105 110 105 104 101Z'],['tri.t','M114 96C122 94 132 96 140 98C132 100 122 100 114 96Z'],['tri.m','M131 101C135 100 139 99 142 98C141 101 136 103 131 101Z'],
+['ant.e','M146 87C154 84 164 87 173 90C164 93 154 93 146 87Z'],['ant.f','M146 98C154 95 164 94 173 96C164 99 154 102 146 98Z']];
 /* onde fica cada grupo, em palavras de quem não sabe o nome dos músculos */
 const ONDE_FICA={pei:'frente do tronco, o peitoral',cos:'atrás do tronco, as costas',omb:'no ombro',bic:'na frente do braço',tri:'atrás do braço',ant:'do cotovelo até a mão',
   abd:'na barriga',qua:'na frente da coxa',pos:'atrás da coxa',glu:'no bumbum',pan:'na batata da perna'};
 V.musculos=()=>{
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],mix=!!ui.misturar,sel=(ui.musSel||[]).filter(n=>nomes.includes(n)),m=sel.join(' + ');
-  const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
-  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  const tipo=tipoFigura(),porBaixo=tipo&&(tipo.estado==='acima'||tipo.estado==='leve')?{...tipo,estado:'medio'}:tipo;
+  const parte=([p,d0])=>{const d=molda(d0,porBaixo);if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
+  const figura=(l,nome)=>`<div><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="21" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
   const chave=sel.length===1&&Object.keys(MUS_PARTE).find(p=>musNome(p)===sel[0])?.slice(0,3),tem=l=>l.some(([p])=>p&&sel.includes(musNome(p)));
   const lados=m?[tem(FRENTE_NIVEL[nivel()]||FRENTE)&&'de frente',tem(COSTAS_NIVEL[nivel()]||COSTAS)&&'de costas'].filter(Boolean).join(' e '):'';
   if(ui.anima&&movDe(ui.anima)){
@@ -3819,7 +3828,7 @@ V.musculos=()=>{
       <div class="card inteiro">${sel.length?listaDoMusculo(sel):''}</div>`;
   }
   const figuraLado=()=>{const parte=([p,d])=>{const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
-    return `<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, de lado"><ellipse class="pele" cx="102" cy="34" rx="21" ry="26"/><path class="pele" d="M121 32L127 42L120 45Z"/><path class="pele" d="${LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</svg><small>de lado</small></div>`};
+    return `<div><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, de lado"><g transform="translate(-42 0) scale(1.22 1)"><ellipse class="pele" cx="102" cy="34" rx="18" ry="26"/><path class="pele" d="M118 30L124 42L117 45Z"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></svg><small>de lado</small></div>`};
   return `<div class="card inteiro"><h2>Toque no músculo</h2>
     <div class="modos">${bt('musModo','Um músculo',mix?'':'on','')}${bt('musModo','🔀 Misturar',mix?'on':'','1')}</div>
     <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${[ONDE_FICA[chave],lados&&'veja no boneco '+lados].filter(Boolean).join(' · ')}</span>`:`<span>${mix?'Toque em dois ou mais músculos.':'Toque numa parte do boneco para ver o nome.'}</span>`}</div>
@@ -3834,7 +3843,7 @@ function mapaCorpo(){
   const tipo=tipoFigura();
   const liso=!!S.cfg.cfg?.corpoLiso,gordo=tipo?.estado==='acima',magroPorBaixo=gordo||tipo?.estado==='leve'?{...tipo,estado:'medio'}:tipo;
   const parte=([p,d0])=>{const d=molda(d0,magroPorBaixo);if(!p)return gordo||liso?'':`<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${(gordo||liso)&&!tot[n]&&ui.musculo!==n?(liso?'transparent;stroke:transparent':'transparent'):cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
-  const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="${gordo?'-14 0 228 420':'0 0 200 420'}" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
+  const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
   if(m){
@@ -3940,10 +3949,11 @@ const RECORTE={tr:'100,60 134,60 134,82 141,126 150,216 100,216',braco:'134,60 2
 let nRec=0;
 /* o desenho: braço e perna "e" à esquerda, como nos relatórios */
 function bonecoRegioes(cores,costas){
+  const t0=tipoFigura(),tipo=t0&&{...t0,estado:'medio'};
   const lado=suf=>{const id='rg'+(++nRec);
-    return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}>${[['braco','b'+suf],['tr','tr'],['perna','p'+suf]].map(([r,k])=>`<clipPath id="${id}${r}"><polygon points="${RECORTE[r]}"/></clipPath><path d="${SILHUETA}" fill="${cores[k]}" clip-path="url(#${id}${r})"/>`).join('')}
-    ${(costas?COSTAS:FRENTE).map(([,d])=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`).join('')}</g>`};
-  return `<ellipse cx="100" cy="34" rx="20" ry="26" fill="${CORES_REG.sem}"/>${lado('e')}${lado('d')}`;
+    return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}>${[['braco','b'+suf],['tr','tr'],['perna','p'+suf]].map(([r,k])=>`<clipPath id="${id}${r}"><polygon points="${RECORTE[r]}"/></clipPath><path d="${molda(SILHUETA,tipo)}" fill="${cores[k]}" clip-path="url(#${id}${r})"/>`).join('')}
+    ${(costas?COSTAS:FRENTE).map(([,d])=>`<path d="${molda(d,tipo)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`).join('')}</g>`};
+  return `<ellipse cx="100" cy="34" rx="21" ry="26" fill="${CORES_REG.sem}"/>${tipo?.f?`<path d="${CABELO}" fill="${CORES_REG.sem}"/>`:''}${lado('e')}${lado('d')}`;
 }
 function figuraSeg(x,pre,f){
   if(!SEGS.some(s=>x[pre+s[0]]))return '';
