@@ -396,6 +396,12 @@ html.claro .corpos .musc.usa{stroke:#7a3500}
 .matriz rect.aqui{fill:color-mix(in srgb,var(--act) 22%,transparent);stroke:var(--act)}
 .matriz text{fill:var(--mut);font-size:11px}.matriz .alvo-p{fill:none;stroke:var(--sec);stroke-width:1.5}
 .datas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.datas .btn{flex:none}
+.inteiro>.btn+.chips{margin-top:10px}
+/* no celular o botão redondo de + fica por cima do canto direito */
+@media (max-width:899px){.row.meta-treinos{padding-right:70px}}
+.paleta{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.paleta button{height:42px;border-radius:11px;border:2px solid transparent;padding:0;cursor:pointer}
+.paleta button.on{border-color:var(--txt);box-shadow:0 0 0 2px var(--card) inset}
 /* ---------- exportar ---------- */
 .dose .quantos{float:right;font-weight:400;font-size:13px;opacity:.75}
 .folha{background:#fff;color:#000;border-radius:8px;padding:16px;font-size:12px}
@@ -2124,7 +2130,7 @@ function telaCopia(){
 function cartaoMetas(){
   const m=metas(),alvo=num(S.cfg.cfg?.metas?.peso),linha=(r,v)=>`<div class="list"><span>${r}</span><b>${v}</b></div>`;
   return `<div class="card"><h2>Minhas metas</h2>${linha('Peso alvo',alvo?fmt(alvo)+' kg':'não escolhido')+linha('Gordura alvo',num(S.cfg.cfg?.metas?.gordura)?fmt(num(S.cfg.cfg.metas.gordura))+' %':'não escolhida')}${abaPermitida('comida')==='comida'?linha('Calorias por dia',fmt(m.kcal)+' kcal')+linha('Proteína por dia',fmt(m.p)+' g')+linha('Água por dia',fmt(m.agua)+' ml'):''}
-    <div class="row list"><span class="grow">Treinos por semana: <b>${meta()}</b></span>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>${bt('pesoAlvo','Mudar metas','wide')}</div>`;
+    <div class="row list meta-treinos"><span class="grow">Treinos por semana: <b>${meta()}</b></span>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>${bt('pesoAlvo','Mudar metas','wide')}</div>`;
 }
 V.inicio=()=>{
   const h=new Date().getHours(),oi=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',nome=sessao?', '+sessao.email.split('@')[0].split(/[._\d]/)[0]:'';
@@ -2837,11 +2843,16 @@ function mudaTema(m){
   const t={...tema(),...m};
   put('cfg','cfg',{...S.cfg.cfg,tema:t});aplicarTema();
 }
+const CORES=['#ff2d2d','#ff6b35','#ff9f1c','#ffd60a','#c6f24e','#39d353',
+  '#00a85a','#14b8a6','#22e4ff','#38bdf8','#2f7bff','#1e3a8a',
+  '#7c6cff','#a855f7','#e040fb','#ff4fa3','#ff8fab','#9f1239',
+  '#d4a017','#8b5e3c','#64748b','#cbd5e1','#ffffff','#111111'];
 function telaAparencia(){
   const t=tema();
   return `${cartaoNivel('Como você quer usar')}<div class="card so-grande"><h2>Tamanho na tela do computador</h2>${chips('tamanho',[['p','Pequeno'],['m','Médio'],['g','Grande']],tamanho())}</div><div class="card"><h2>Tema</h2>${chips('modo',[['escuro','🌙 Escuro'],['claro','☀️ Claro'],['auto','📱 Igual ao celular']],t.modo)}</div>
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
-  <div class="card"><h2>Minhas cores</h2><div class="grid2"><div><label for="cor_p">Principal</label><input id="cor_p" type="color" value="${t.p}"></div><div><label for="cor_s">Secundária</label><input id="cor_s" type="color" value="${t.s}"></div></div></div>
+  <div class="card"><h2>Minhas cores</h2>${[['p','Principal','corP'],['s','Secundária','corS']].map(([k,r,a])=>`<label for="cor_${k}">${r}</label><div class="paleta">${CORES.map(c=>`<button data-a="${a}" data-v="${c}" aria-label="cor ${r.toLowerCase()} ${c}" aria-pressed="${c===t[k]}" class="${c===t[k]?'on':''}" style="background:${c}"></button>`).join('')}</div>
+    <div class="row" style="margin-bottom:12px"><span class="mut grow">Outra cor:</span><input id="cor_${k}" type="color" value="${t[k]}" style="width:90px"></div>`).join('')}</div>
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
   <div class="card"><h2>Comida: quanto quer anotar</h2>${escolheComida()}</div>
   <div class="card"><h2>Desenho do corpo</h2>${chips('corpoMeu',[[0,'Padrão'],[1,'Parecido comigo']],S.cfg.cfg?.corpoMeu?1:0)}<p class="mut">"Parecido comigo" usa o sexo do seu perfil e a última medição (peso, gordura). É uma silhueta aproximada.</p>
@@ -2859,6 +2870,8 @@ Object.assign(ACOES,{
   corpoMeu:v=>put('cfg','cfg',{...S.cfg.cfg,corpoMeu:+v===1}),
   sexo:v=>put('cfg','cfg',{...S.cfg.cfg,perfil:{...perfil(),sexo:v}}),
   modo:v=>mudaTema({modo:v}),
+  corP:v=>mudaTema({p:v}),
+  corS:v=>mudaTema({s:v}),
   par:v=>mudaTema({p:PARES[v][0],s:PARES[v][1]}),
   temaPadrao:()=>mudaTema({modo:'escuro',p:'#22e4ff',s:'#7c6cff',nome:''})
 });
