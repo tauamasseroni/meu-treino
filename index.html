@@ -3876,10 +3876,11 @@ function bonecoMusculos(vista,pri,aj){
   return lado?pernas('E',true)+bracos('E',true)+tronco+pernas('D')+bracos('D'):pernas('E')+pernas('D')+tronco+bracos('E')+bracos('D');
 }
 /* o que se segura, na ponta das mãos */
-function cargaEm(m,q,vista,carga,cx){
+function cargaEm(m,q,vista,carga,cx,umPeso){
   const P=q.P,lado=vista==='lado',F='var(--bferro)',l=(a,b,w,c=F)=>`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
     anilha=(p,r)=>r>20?`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${F}" stroke-width="6"/><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="${F}"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${F}"/>`;
   let s='';
+  if(['mochila','garrafa','toalha','anilha','bola','maquina'].includes(carga))return objetoEm(m,q,vista,carga,cx);
   if(m===MOVS.rolinho&&lado){const h=P.maoD;s+=anilha([h[0],h[1]+6],22)}
   if(carga==='barra'){
     const nasCostas=m===MOVS.agachaBarra||m===MOVS.bomdia,a=nasCostas?P.ombroE:P.maoE,b=nasCostas?P.ombroD:P.maoD,c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -3893,6 +3894,11 @@ function cargaEm(m,q,vista,carga,cx){
     if(lado)return anilha(onde,carga==='barra'?27:carga==='kettlebell'?14:13);
     const w=carga==='barra'?90:18;return l([onde[0]-w,onde[1]],[onde[0]+w,onde[1]],7)+anilha([onde[0]-w,onde[1]],11)+anilha([onde[0]+w,onde[1]],11);
   }
+  /* um peso só, segurado com as duas mãos */
+  if((carga==='halter'||carga==='kettlebell')&&umPeso){
+    const c=meio('maoE','maoD');
+    return carga==='kettlebell'?anilha([c[0],c[1]+14],14):l([c[0],c[1]-13],[c[0],c[1]+13],7)+anilha([c[0],c[1]-13],11)+anilha([c[0],c[1]+13],11);
+  }
   for(const n of ['E','D']){
     const h=P['mao'+n];
     if(carga==='halter')s+=lado?anilha(h,13):l([h[0]-13,h[1]],[h[0]+13,h[1]],7)+anilha([h[0]-13,h[1]],9)+anilha([h[0]+13,h[1]],9);
@@ -3905,6 +3911,72 @@ function cargaEm(m,q,vista,carga,cx){
     }
   }
   return s;
+}
+/* o que não é halter nem barra: fica na mão, nas costas, no quadril ou nos pés, conforme o exercício */
+function objetoEm(m,q,vista,carga,cx){
+  const P=q.P,lado=vista==='lado',F='var(--bferro)',B='var(--bbanco)';
+  const l=(a,b,w,c=F)=>`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  const meio=(a,b)=>[(P[a][0]+P[b][0])/2,(P[a][1]+P[b][1])/2],maos=meio('maoE','maoD');
+  const flexao=[MOVS.flexao,MOVS.flexaoJoelho,MOVS.flexaoInc,MOVS.flexaoDec].includes(m),quadril=m===MOVS.pelvica||m===MOVS.ponte;
+  const bolsa=([x,y])=>`<g transform="translate(${x} ${y})"><path d="M-9 -20q9 -12 18 0" stroke="#4f8fe8" stroke-width="5" fill="none"/><rect x="-21" y="-20" width="42" height="46" rx="13" fill="#3b76c9" stroke="#cfe0ff" stroke-width="2"/><rect x="-13" y="3" width="26" height="15" rx="5" fill="none" stroke="#cfe0ff" stroke-width="2"/></g>`;
+  const garrafa=([x,y])=>`<g transform="translate(${x} ${y})"><rect x="-5" y="-12" width="10" height="9" rx="2" fill="#cfe9ff"/><rect x="-11" y="-5" width="22" height="38" rx="7" fill="#58b7e8" stroke="#cfe9ff" stroke-width="2"/></g>`;
+  const disco=([x,y])=>`<circle cx="${x}" cy="${y}" r="21" fill="${F}" opacity=".92"/><circle cx="${x}" cy="${y}" r="13" fill="none" stroke="${B}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="${B}"/>`;
+  if(carga==='mochila'){
+    if(flexao||m===MOVS.panturrilha){
+      if(vista==='frente')return '';
+      const c=meio('peito','quadril');
+      if(!lado)return bolsa([c[0],c[1]-20]);
+      const f=q.frente,t=Math.hypot(f[0],f[1])||1;return bolsa([c[0]-f[0]/t*38,c[1]-f[1]/t*38]);
+    }
+    if(quadril)return bolsa([P.quadril[0],P.quadril[1]-30]);
+    if(m===MOVS.panturrilhaSent){const j=meio('joeE','joeD');return bolsa([j[0],j[1]-26])}
+    if(m===MOVS.agacha)return vista==='costas'?'':bolsa([P.peito[0]+(lado?30:0),P.peito[1]+14]);
+    if(m===MOVS.lateral)return l(P.maoD,[P.maoD[0],P.maoD[1]+14],4,'#4f8fe8')+bolsa([P.maoD[0],P.maoD[1]+32]);
+    const alto=m===MOVS.desenv,c=[maos[0],maos[1]+(alto?0:34)];
+    if(vista==='costas'&&!alto&&m!==MOVS.frances)return '';/* a mochila fica na frente do corpo */
+    return (lado?'':l(P.maoE,c,4,'#4f8fe8')+l(P.maoD,c,4,'#4f8fe8'))+bolsa(c);
+  }
+  if(carga==='garrafa'){
+    if(m===MOVS.frances)return garrafa(maos);
+    return lado?garrafa(P.maoD):garrafa(P.maoE)+garrafa(P.maoD);
+  }
+  if(carga==='anilha'){
+    if(vista==='costas')return '';
+    if(m===MOVS.mergulhoBanco)return disco([P.quadril[0]+(lado?14:0),P.quadril[1]-14]);
+    return disco(maos);
+  }
+  if(carga==='bola'){
+    if(m===MOVS.flexoraDeitado){const t=meio('tornE','tornD');return `<circle cx="${t[0]}" cy="${t[1]+40}" r="34" fill="#e84a8a" opacity=".8"/>`}
+    return `<circle cx="${maos[0]}" cy="${maos[1]}" r="26" fill="#e84a8a" opacity=".85"/>`;
+  }
+  const T='#e8b44a';
+  if(carga==='toalha'){
+    if(m===MOVS.flexoraDeitado){const t=meio('tornE','tornD');return l([t[0]-26,t[1]+14],[t[0]+26,t[1]+14],11,T)}
+    if(m===MOVS.remadaSent){const x=lado?cx[0]+cx[2]-12:maos[0];return l(P.maoD,[x,cx[1]+cx[3]*.3],7,T)}
+    if(m===MOVS.rosca){const j=meio('joeE','joeD');return l(P.maoE,[j[0],j[1]-30],7,T)+l(P.maoD,[j[0],j[1]-30],7,T)}
+    return lado?l([P.maoD[0]-12,P.maoD[1]],[P.maoD[0]+12,P.maoD[1]],9,T):l(P.maoE,P.maoD,8,T);
+  }
+  /* máquina: o apoio ou a pega que empurra o peso */
+  const rolo=p=>`<circle cx="${p[0]}" cy="${p[1]}" r="14" fill="${B}" stroke="${F}" stroke-width="4"/>`;
+  const pes=meio('tornE','tornD'),joelhos=meio('joeE','joeD');
+  if(m===MOVS.legpress){
+    const dx=pes[0]-P.quadril[0],dy=pes[1]-P.quadril[1],t=Math.hypot(dx,dy)||1,u=[dx/t,dy/t],c=[pes[0]+u[0]*24,pes[1]+u[1]*24];
+    return lado?l([c[0]-u[1]*48,c[1]+u[0]*48],[c[0]+u[1]*48,c[1]-u[0]*48],14)+l(c,[c[0]+u[0]*34,c[1]+u[1]*34],9):l([pes[0]-60,pes[1]+22],[pes[0]+60,pes[1]+22],14);
+  }
+  if([MOVS.extensora,MOVS.flexoraSentado,MOVS.flexoraDeitado,MOVS.flexoraPe].includes(m))return lado?rolo(P.tornD):rolo(P.tornE)+rolo(P.tornD);
+  if(m===MOVS.abdSentado||m===MOVS.aducao){
+    if(lado)return rolo(joelhos);
+    const d=m===MOVS.aducao?-1:1;return ['E','D'].map(n=>{const j=P['joe'+n],s=Math.sign(j[0]-P.quadril[0])||1,x=j[0]+s*d*22;return l([x,j[1]-20],[x,j[1]+20],12,B)}).join('');
+  }
+  if(m===MOVS.pelvica||m===MOVS.coice)return m===MOVS.coice?rolo(P.tornD):rolo([P.quadril[0],P.quadril[1]-26]);
+  if(m===MOVS.panturrilhaSent)return rolo([joelhos[0],joelhos[1]-20]);
+  if(m===MOVS.panturrilha||m===MOVS.agacha||m===MOVS.agachaBarra){const o=meio('ombroE','ombroD');return lado?rolo([o[0],o[1]-12]):rolo([P.ombroE[0],P.ombroE[1]-12])+rolo([P.ombroD[0],P.ombroD[1]-12])}
+  if(m===MOVS.abdPolia){const o=meio('ombroE','ombroD');return rolo([o[0]+(lado?26:0),o[1]+8])}
+  /* braços: pega na mão e, de lado, o braço da máquina que vem de cima */
+  const pega=h=>l([h[0],h[1]-13],[h[0],h[1]+13],8);
+  if(!lado)return pega(P.maoE)+pega(P.maoD);
+  const alto=[Math.min(P.maoD[0]+34,cx[0]+cx[2]-8),cx[1]+8];
+  return l(alto,P.maoD,6)+`<circle cx="${alto[0]}" cy="${alto[1]}" r="8" fill="${F}"/>`+pega(P.maoD);
 }
 /* banco, chão, parede e barra, atrás do boneco. O banco é desenhado encostado no corpo, na inclinação dele */
 function cenarioM(m,vista,cx){
@@ -3933,7 +4005,20 @@ function cenarioM(m,vista,cx){
   if(m.apoio&&vista==='lado')s+=l([P.maoD[0]-34,P.maoD[1]+6],[P.maoD[0]+34,P.maoD[1]+6],10,'var(--bferro)');
   return s;
 }
-const cargaDe=nome=>/el.stico/i.test(nome)?'elastico':/polia|pulley|corda|cross|puxada|pulldown|face pull/i.test(nome)?'polia':/kettlebell/i.test(nome)?'kettlebell':/halter|concentrada|martelo|arnold|zottman|garrafa|rosca alternada|supino alternado/i.test(nome)?'halter':/barra(?! fixa)|smith|supino (reto|inclinado|declinado|fechado)$|terra$|stiff$|rosca direta$|rosca 21|encolhimento de ombros|agachamento livre/i.test(nome)&&!/na barra$|barra fixa/i.test(nome)?'barra':'';
+/* o que o nome diz que se usa; se não disser, vale o aparelho do exercício na lista */
+function cargaDe(nome){
+  if(/el.stico/i.test(nome))return 'elastico';
+  const dito=[['mochila',/mochila/],['garrafa',/garrafa/],['toalha',/toalha/],['anilha',/anilha|com peso/],['bola',/na bola|com bola/],['maquina',/m.quina|gravitron|extensora|flexora$|mesa flexora|leg press|abdutora|adutora|peck/]].find(x=>x[1].test(nome.toLowerCase()));
+  if(dito&&!/v.cuo|polia/i.test(nome))return dito[0];
+  if(/polia|pulley|corda|cross|puxada|pulldown|face pull/i.test(nome))return 'polia';
+  if(/kettlebell/i.test(nome)&&!/halter/i.test(nome))return 'kettlebell';
+  if(/halter|concentrada|martelo|arnold|zottman|rosca alternada|supino alternado/i.test(nome))return 'halter';
+  if(/(barra(?! fixa)|smith|supino (reto|inclinado|declinado|fechado)$|terra$|stiff$|rosca direta$|rosca 21|encolhimento de ombros|agachamento livre)/i.test(nome)&&!/na barra$|barra fixa/i.test(nome))return 'barra';
+  const a=[...BANCO_EX,...RESERVA].find(x=>x[1]===nome)?.[2].split(/[,+]/)[0]||'';
+  return {Barra:'barra',Smith:'barra',Halteres:'halter',Kettlebell:'kettlebell','Polia / crossover':'polia','Máquinas':'maquina',Anilhas:'anilha'}[a]||'';
+}
+/* quando é um peso só, nas duas mãos */
+const pesoUnico=nome=>/goblet|sum|franc.s(?!.*unilateral)|pullover|russo|balan.o/i.test(nome);
 /* deitado, o desenho mostra de lado e de cima; em pé ou sentado, de frente, de lado e de costas */
 const vistasDe=m=>{const a=Math.abs(m.de.p),b=Math.abs(m.para.p);
   if(a>=48&&a<150)return ['lado',m.de.p>0?'cimaB':'cima'];
@@ -3943,6 +4028,7 @@ function quadroDe(m,vista){
   let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
   for(const k of [0,.5,1])for(const [n,p] of Object.entries(quadro(m,k,vista).P)){const r=n==='cabeca'||n==='quadril'||n==='peito'?44:24;x1=Math.min(x1,p[0]-r);x2=Math.max(x2,p[0]+r);y1=Math.min(y1,p[1]-r);y2=Math.max(y2,p[1]+r)}
   if(m.trave>90)y2+=30;
+  if(m===MOVS.legpress&&vista==='lado'){x1-=50;x2+=50;y1-=20}
   const w=Math.max(x2-x1,190),h=Math.max(y2-y1,vistasDe(m).includes('frente')||vistasDe(m).includes('costas')?430:190),mx=(x1+x2)/2,my=(y1+y2)/2;
   return [mx-w/2,h>y2-y1&&h>=430?y2-h:my-h/2,w,h].map(v=>Math.round(v));
 }
@@ -4099,7 +4185,7 @@ function animar(){
     if(Math.abs(k-visto)>.004){visto=k;for(const f of figs){umDeCada=reveza&&{n:reveza,k:[kDe(1),kDe(-1)]};const q=quadro(m,k,f.v);umDeCada=null;f.q=q;
       for(const g of f.partes){const M=q.M[g.dataset.m];if(M)g.setAttribute('transform','matrix('+M.map(n=>n.toFixed(3)).join(' ')+')')}
       if(m.ombros&&f.v!=='lado')ergueOmbros(f.el,m.ombros*k*ESCALA);
-      f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}
+      f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx,pesoUnico(nome))}
       for(const f of figs)if(f.v!=='lado'){const c=f.el.querySelector('g[data-m="tronco"] ellipse'),M=f.q.M.tronco;
         const alto=Math.hypot(M[2],M[3]);c.setAttribute('transform',`translate(100 58) scale(1 ${Math.min(2.2,1/(alto||1)).toFixed(3)}) translate(-100 -58)`)}
       for(const o of inchados)inchaContorno(o,m,o.tronco?k:kDe(o.L));
