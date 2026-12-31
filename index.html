@@ -145,6 +145,9 @@ body:not(.entrada) #timer{grid-column:2;grid-row:3;border-radius:12px;margin-bot
 #aviso{bottom:20px}
 button{cursor:pointer}
 .painel>.fala-comida{column-span:all}
+.painel>.inteiro{column-span:all}.inteiro>.btn+.chips{margin-top:10px}
+@media (min-width:900px){.refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:stretch}}
+@media (min-width:1400px){.refs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 }
 /* telas grandes: aumenta tudo junto; o tamanho (pequeno, médio, grande) é escolhido na tela 🎨 */
 .so-grande{display:none}
@@ -1753,7 +1756,8 @@ V.inicio=()=>{
   ${simples()?`<div class="fim">${cartaoInstalar()}</div>`:dicas.map(x=>`<div class="card mut fim">💡 ${esc(x)}</div>`).join('')+`<div class="fim">${cartaoInstalar()}</div>`}</div>
   <div>${simples()?mapaCorpo():`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${macros(tot,m)}${barra('Água',agua(d),m.agua,'ml')}
-    ${linhaGasto()}<div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div>${bt('pesoAlvo','🎯 Metas','wide')}</div>`}
+    <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div>${bt('pesoAlvo','🎯 Metas','wide')}</div>`}
+  ${cartaoHojeGasto()}
   ${avancado()?`<div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Abrir','sm','peso')}</div>`:''}
   ${avancado()&&medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
   ${cartaoDoses()}`}${simples()?cartaoDoses():''}</div>
@@ -2063,14 +2067,14 @@ const ROTULOS={bem:'Comida normal',mais:'Exagerei',nao:'Pulei',agua:'Bebi bastan
 function comidaSimples(d){
   const m=marcas(d),linha=(k,titulo,ops)=>`<div class="card"><h2>${titulo}</h2><div class="chips" style="flex-wrap:wrap;margin:0">${ops.map(v=>`<button class="btn${m[k]===v?' ac':''}" data-a="marcaComida" data-v="${k}|${v}" aria-pressed="${m[k]===v}">${m[k]===v?'✓ ':''}${ROTULOS[v]}</button>`).join('')}</div></div>`;
   const semana=Array.from({length:7},(_,i)=>somaDias(hoje(),i-6)).filter(x=>Object.keys(marcas(x)).length).length;
-  return `<p class="mut" style="margin:0 2px 10px">Normal é um prato ou lanche do seu costume, sem repetir.</p>`+REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+cartaoExtras(d)+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias, com ${Math.round(Array.from({length:7},(_,i)=>totalExtras(marcas(somaDias(hoje(),-i)).extras)).reduce((a,b)=>a+b,0))} kcal em extras.</div>`;
+  return `<div class="inteiro"><p class="mut" style="margin:0 2px 10px">Normal é um prato ou lanche do seu costume, sem repetir.</p><div class="refs">`+REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+`</div><div class="tres">`+cartaoExtras(d)+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias, com ${Math.round(Array.from({length:7},(_,i)=>totalExtras(marcas(somaDias(hoje(),-i)).extras)).reduce((a,b)=>a+b,0))} kcal em extras.</div></div></div>`;
 }
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='prato')return cartaoPrato();
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
-  return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
-  <div style="margin-bottom:10px">${escolheComida()}</div>
+  return `<div class="inteiro"><div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
+  <div style="margin-bottom:10px">${escolheComida()}</div></div>
   ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${macros(t,m)}${nivelComida()!=='avancado'?'':`
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div>`}</div>
@@ -2836,11 +2840,11 @@ Object.assign(ui,{perPeso:90,perKcal:14,musculo:'',mapaDias:7});
 V.peso=()=>{
   const todos=pesagens(),l=ui.perPeso?todos.filter(x=>x.id>somaDias(hoje(),-ui.perPeso)):todos;
   const ult=todos.at(-1),dados=l.map(x=>[x.id,x.peso]),h=num(perfil().altura);
-  return `${simples()?cartaoMetas():''}<div class="topo"><div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
+  return `<div class="topo"><div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
   ${ult?resumoNum([[fmt(ult.peso)+' kg','agora'],[l.length>1?dif(l[0].peso,l.at(-1).peso)+' kg':'—','no período'],[h?fmt(Math.round(ult.peso/(h/100)**2*10)/10):'—','IMC']]):''}</div>
   ${ult?`${chips('perPeso',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.perPeso)}
   <div class="duas"><div class="card"><h2>Evolução do peso</h2>${desenha(dados,'kg',{titulo:'peso por dia'})}${l.length>1?`<div class="mut">Menor ${fmt(Math.min(...l.map(x=>x.peso)))} kg, maior ${fmt(Math.max(...l.map(x=>x.peso)))} kg</div>`:''}</div>
-  <div class="card"><h2>Pesagens</h2>${todos.map((x,i)=>({x,a:todos[i-1]})).reverse().slice(0,60).map(({x,a})=>`<div class="list"><div class="grow"><b>${fmt(x.peso)} kg</b><div class="mut">${br(x.id)}/${x.id.slice(2,4)}${x.gord?', '+fmt(x.gord)+'% de gordura':''}</div></div><span class="mut">${a?dif(a.peso,x.peso):''}</span>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div></div>`:'<div class="card mut">Salve seu primeiro peso para ver o gráfico.</div>'}`;
+  <div class="card"><h2>Pesagens</h2>${todos.map((x,i)=>({x,a:todos[i-1]})).reverse().slice(0,60).map(({x,a})=>`<div class="list"><div class="grow"><b>${fmt(x.peso)} kg</b><div class="mut">${br(x.id)}/${x.id.slice(2,4)}${x.gord?', '+fmt(x.gord)+'% de gordura':''}</div></div><span class="mut">${a?dif(a.peso,x.peso):''}</span>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div></div>`:'<div class="card mut">Salve seu primeiro peso para ver o gráfico.</div>'}${simples()?cartaoMetas():''}`;
 };
 
 /* ---------- histórico de calorias ---------- */
@@ -2857,12 +2861,24 @@ function gastoTreino(t,peso){
   return (met-1)*peso*min/60;
 }
 /* o resuminho do dia, na tela de início; o gráfico fica em Histórico, Calorias */
-function linhaGasto(){
-  const b=S.cfg.cfg?.gasto&&basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso);
-  if(!avancado()&&!S.cfg.cfg?.gasto)return '';
-  if(!b||!peso)return `<div class="row" style="margin-top:10px"><span class="mut grow">Gasto x ingerido</span>${bt('irPara','Ver','sm','kcal')}</div>`;
-  const d=hoje(),treino=Math.round(treinos().filter(t=>t.data===d).reduce((a,t)=>a+gastoTreino(t,peso),0)),gasto=Math.round(b.v*1.2)+treino,come=Math.round(totais(doDia(d)).kcal),falta=gasto-come;
-  return `<div class="row" style="margin-top:10px"><div class="grow"><b>${falta>=0?'Faltam '+fmt(falta):'Passou '+fmt(-falta)} kcal</b><div class="mut">gasta cerca de ${fmt(gasto)} hoje${treino?', com '+fmt(treino)+' de treino':''}</div></div>${bt('irPara','Ver','sm','kcal')}</div>`;
+/* o dia em duas barras: o que entrou e o que saiu, com o gasto separado por cor */
+function cartaoHojeGasto(){
+  const liga=S.cfg.cfg?.gasto;
+  if(!liga&&!avancado())return '';
+  const titulo='<h2>Ingeridas x gastas</h2>';
+  if(!liga)return `<div class="card">${titulo}<div class="mut">Quanto você comeu e quanto gastou no dia.</div>${bt('gasto','Ligar','ac wide')}</div>`;
+  const b=basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso);
+  if(!b||!peso)return `<div class="card">${titulo}<div class="mut">Faltam seus dados (peso, altura, idade e sexo) para estimar o gasto.</div>${bt('irPara','Completar','wide','kcal')}</div>`;
+  const d=hoje(),soma=ativ=>Math.round(treinos().filter(t=>t.data===d&&('km' in t)===ativ).reduce((a,t)=>a+gastoTreino(t,peso),0));
+  const partes=[['#7a8699','Corpo parado',b.v],['#9085e9','Rotina',Math.round(b.v*1.2)-b.v],['#d95926','Treino',soma(false)],['#199e70','Atividade',soma(true)]].filter(x=>x[2]);
+  const gasto=partes.reduce((a,x)=>a+x[2],0),come=Math.round(totais(doDia(d)).kcal),falta=gasto-come,max=Math.max(gasto,come)||1;
+  const ponto=c=>`<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:5px"></i>`;
+  const linha=(rot,v,pedacos)=>`<div style="margin-top:10px"><div class="row" style="justify-content:space-between"><span>${rot}</span><b>${fmt(v)} kcal</b></div><div style="display:flex;gap:2px;height:16px;border-radius:5px;overflow:hidden;background:var(--line)">${pedacos.map(([c,n,q])=>`<i title="${n}: ${q} kcal" style="width:${q/max*100}%;background:${c}"></i>`).join('')}</div></div>`;
+  return `<div class="card">${titulo}
+    <div class="big">${falta>=0?'Faltam '+fmt(falta):'Passou '+fmt(-falta)} kcal</div><div class="mut">${falta>=0?'para empatar com o gasto do dia':'do que você gasta no dia'}</div>
+    ${linha('Ingeridas',come,come?[['#3987e5','Comida',come]]:[])}${linha('Gastas',gasto,partes)}
+    <div class="mut" style="display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:8px">${partes.map(([c,n,q])=>`<span style="white-space:nowrap">${ponto(c)}${n} ${fmt(q)}</span>`).join('')}</div>
+    ${bt('irPara','Ver o gráfico dos dias','wide','kcal')}</div>`;
 }
 function cartaoGasto(dd){
   if(!S.cfg.cfg?.gasto)return `<div class="card"><h2>Gasto x ingerido</h2><p class="mut">Um gráfico por dia com quanto você comeu e quanto gastou, contando treinos e atividades.</p>${bt('gasto','Ligar','ac wide')}</div>`;
@@ -3213,10 +3229,11 @@ V.bio=()=>{
   const partes=[['Água',kgDe(x,'agua'),'#38bdf8'],['Proteína',kgDe(x,'prot'),'#34d399'],['Gordura',gkg,'#fbbf24'],['Sais minerais',kgDe(x,'osso'),'#a78bfa']].filter(y=>y[1]);
   const C=2*Math.PI*44,mud=(rot,a,b,un)=>a&&b?`<div><b>${dif(a,b)}${un}</b><span>${rot}</span></div>`:'';
   const outros=[['Gordura visceral',x.visc,''],['Metabolismo basal',x.tmb,' kcal'],['Massa livre de gordura',livre&&r1v(livre),' kg'],['Gordura subcutânea',x.sub,'%'],['SMI',x.smi,' kg/m²'],['Idade do corpo',x.idadec,' anos'],['Cintura/quadril',x.whr,'']].filter(y=>y[1]);
-  return `${l.length>1?bt('comparar','⇄ Comparar duas medições','ac wide'):''}${cartaoMetas()}${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}
+  return `<div class="inteiro">${l.length>1?bt('comparar','⇄ Comparar duas medições','ac wide'):''}${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}</div>
   <div class="topo"><div class="card placar">${x.score?`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" class="marcas"/><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="5"/><circle class="arco" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*Math.min(1,x.score/100)} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" font-size="30" font-weight="700" fill="var(--txt)">${x.score}</text><text x="50" y="72" text-anchor="middle" font-size="9" fill="var(--mut)">de 100 pontos</text></svg>`:''}
     <div><div class="big">${txt1(x.peso)} kg</div><div class="mut">medição de ${br(x.id)}/${x.id.slice(2,4)}</div>${imc?`<div class="mut">IMC ${txt1(imc)}</div>`:''}</div></div>
   ${ant?`<div class="numeros">${mud('peso',ant.peso,x.peso,' kg')}${mud('músculo',kgDe(ant,'musc'),kgDe(x,'musc'),' kg')}${mud('gordura',ant.gord,x.gord,'%')}</div>`:''}</div>
+  ${cartaoMetas()}
   ${corpoRegioes(x,f)}
   ${partes.length>1?`<div class="card"><h2>Composição</h2><div class="row">${rosca(partes,txt1(x.peso),'kg')}<div class="grow">${partes.map(([n,v,c])=>`<div class="list"><span class="grow"><i class="ponto-c" style="background:${c}"></i>${n}</span><b>${txt1(v)} kg</b></div>`).join('')}</div></div></div>`:''}
   <div class="card"><h2>Análise geral</h2>${regua('Peso',x.peso,f?.peso,'kg')}${regua('Músculo',kgDe(x,'musc'),f?.musc,'kg')}${regua('Músculo esquelético',kgDe(x,'msk'),f?.msk,'kg')}${regua('Gordura corporal',gkg,f?.gkg,'kg')}${regua('Água',kgDe(x,'agua'),f?.agua,'kg')}${regua('Proteína',kgDe(x,'prot'),f?.prot,'kg')}${regua('Sais minerais',kgDe(x,'osso'),f?.osso,'kg')}</div>
