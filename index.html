@@ -104,6 +104,7 @@ svg{display:block;width:100%;height:auto}
 .depois-g{display:block}.depois-g .btn{margin-top:8px}
 .mus-ex{margin-top:12px;text-align:left}.mus-ex .list{gap:8px;align-items:center}.mus-ex .list .btn{margin:0;flex:none}.mus-mais{min-width:40px;font-size:20px}
 .mus-ex .opcoes{flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.mus-grupo{margin:12px 0 2px;font-weight:700;color:#ff8a00}.mus-sel{justify-content:center;margin:0 0 8px}
 .mus-nome{text-align:center;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px;color:var(--mut)}
 .mus-nome.on{border:2px solid #ff8a00;background:rgba(255,138,0,.14)}
 .mus-nome b{display:block;font-size:26px;line-height:1.15;color:#ff8a00}.mus-nome.on span{color:var(--txt);font-size:14px}
@@ -3463,29 +3464,35 @@ const CABELO='M80 38C76 1 124 1 120 38C117 23 108 17 100 17C92 17 83 23 80 38ZM1
 function exerciciosDoMusculo(nomes){
   const tem=equip().itens.length,vistos=new Set();
   return todosEx().filter(x=>{const k=x[1].toLowerCase();if(vistos.has(k)||(tem&&!serve(x[2])))return false;vistos.add(k);return true})
-    .map(x=>{const c=musConta({nome:x[1],m:x[0],series:[{}]});return {nome:x[1],w:Math.max(0,...nomes.map(n=>c[n]||0))}})
-    .filter(x=>x.w>0).sort((a,b)=>b.w-a.w||a.nome.localeCompare(b.nome));
+    .map(x=>{const c=musConta({nome:x[1],m:x[0],series:[{}]}),p=nomes.map(n=>c[n]||0);return {nome:x[1],p,n:p.filter(v=>v>0).length,soma:p.reduce((a,v)=>a+v,0)}})
+    .filter(x=>x.n).sort((a,b)=>b.n-a.n||b.soma-a.soma||a.nome.localeCompare(b.nome));
 }
-function listaDoMusculo(titulo,nomes){
-  const l=exerciciosDoMusculo(nomes),mostra=ui.todosMus===titulo?l:l.slice(0,6);
-  return `<div class="mus-ex"><b>Exercícios de ${titulo}</b>${equip().itens.length?'<div class="mut">só os que dão para fazer com os seus aparelhos</div>':''}
-  ${mostra.map(x=>`<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${x.w===1?'principal':'ajuda'}</div></div>${comoFazer(x.nome)}${bt('musEx',ui.poeMus===x.nome?'✕':'+','sm mus-mais',x.nome)}</div>
+/* com um músculo ou vários: os que pegam em mais deles vêm primeiro */
+function listaDoMusculo(nomes){
+  const l=exerciciosDoMusculo(nomes),chave=nomes.join('+'),mix=nomes.length>1,mostra=ui.todosMus===chave?l:l.slice(0,mix?10:6);
+  const junto=n=>n===nomes.length?'Trabalham '+(n===2?'os dois':'todos os '+n)+' juntos':n===1?'Trabalham só um deles':'Trabalham '+n+' deles';
+  const papel=x=>mix?nomes.map((n,i)=>x.p[i]?`${n}: ${x.p[i]===1?'principal':'ajuda'}`:'').filter(Boolean).join(' · '):x.p[0]===1?'principal':'ajuda';
+  return `<div class="mus-ex"><b>Exercícios de ${nomes.join(' + ')}</b>${mix?'<div class="mut">do que mais trabalha para o que menos trabalha</div>':''}${equip().itens.length?'<div class="mut">só os que dão para fazer com os seus aparelhos</div>':''}
+  ${mix&&l.length&&l[0].n<nomes.length?'<p class="mut">Nenhum exercício pega todos de uma vez.</p>':''}
+  ${mostra.map((x,i)=>`${mix&&(!i||mostra[i-1].n!==x.n)?`<div class="mus-grupo">${junto(x.n)}</div>`:''}<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${papel(x)}</div></div>${comoFazer(x.nome)}${bt('musEx',ui.poeMus===x.nome?'✕':'+','sm mus-mais',x.nome)}</div>
     ${ui.poeMus===x.nome?`<div class="row opcoes">${S.draft?bt('musPoe','No treino de agora','sm ac',''):''}${fichas().map(f=>bt('musPoe',esc(f.nome),'sm',f.id)).join('')}${!S.draft&&!fichas().length?'<span class="mut">Monte um treino primeiro, na aba Treino.</span>':''}</div>`:''}`).join('')||'<div class="mut">Nenhum com os seus aparelhos.</div>'}
-  ${l.length>6?bt('musTodos',ui.todosMus===titulo?'Mostrar menos':'Ver todos ('+l.length+')','sm wide',titulo):''}</div>`;
+  ${l.length>mostra.length||ui.todosMus===chave?bt('musTodos',ui.todosMus===chave?'Mostrar menos':'Ver todos ('+l.length+')','sm wide',chave):''}</div>`;
 }
 /* onde fica cada grupo, em palavras de quem não sabe o nome dos músculos */
 const ONDE_FICA={pei:'frente do tronco, o peitoral',cos:'atrás do tronco, as costas',omb:'no ombro',bic:'na frente do braço',tri:'atrás do braço',ant:'do cotovelo até a mão',
   abd:'na barriga',qua:'na frente da coxa',pos:'atrás da coxa',glu:'no bumbum',pan:'na batata da perna'};
 V.musculos=()=>{
-  const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musAlvo)?ui.musAlvo:'';
-  const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${m===n?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
+  const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],mix=!!ui.misturar,sel=(ui.musSel||[]).filter(n=>nomes.includes(n)),m=sel.join(' + ');
+  const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
   const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
-  const chave=m&&Object.keys(MUS_PARTE).find(p=>musNome(p)===m)?.slice(0,3),tem=l=>l.some(([p])=>p&&musNome(p)===m);
+  const chave=sel.length===1&&Object.keys(MUS_PARTE).find(p=>musNome(p)===sel[0])?.slice(0,3),tem=l=>l.some(([p])=>p&&sel.includes(musNome(p)));
   const lados=m?[tem(FRENTE_NIVEL[nivel()]||FRENTE)&&'de frente',tem(COSTAS_NIVEL[nivel()]||COSTAS)&&'de costas'].filter(Boolean).join(' e '):'';
   return `<div class="card inteiro"><h2>Toque no músculo</h2>
-    <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${ONDE_FICA[chave]||''}${lados?' · veja no boneco '+lados:''}</span>`:'<span>Toque numa parte do boneco para ver o nome.</span>'}</div>
+    <div class="modos">${bt('musModo','Um músculo',mix?'':'on','')}${bt('musModo','🔀 Misturar',mix?'on':'','1')}</div>
+    <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${[ONDE_FICA[chave],lados&&'veja no boneco '+lados].filter(Boolean).join(' · ')}</span>`:`<span>${mix?'Toque em dois ou mais músculos.':'Toque numa parte do boneco para ver o nome.'}</span>`}</div>
+    ${mix&&sel.length?`<div class="row opcoes mus-sel">${sel.map(n=>bt('musAlvo',n+' ✕','sm',n)).join('')}${bt('musLimpa','Limpar','sm')}</div>`:''}
     <div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
-    ${m?listaDoMusculo(m,[m]):'<p class="mut" style="text-align:center">Aparecem os exercícios que trabalham o músculo que você tocar.</p>'}</div>`;
+    ${sel.length?listaDoMusculo(sel):'<p class="mut" style="text-align:center">Aparecem os exercícios que trabalham o músculo que você tocar.</p>'}</div>`;
 };
 function mapaCorpo(){
   const simp=simples(),semana7=simp||ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
@@ -3521,7 +3528,14 @@ function mapaCorpo(){
 Object.assign(ACOES,{
   perPeso:v=>{ui.perPeso=+v},perKcal:v=>{ui.perKcal=+v},mapaDias:v=>{ui.mapaDias=+v},
   musculo:v=>{ui.musculo=ui.musculo===v?'':v},
-  musAlvo:v=>{ui.musAlvo=ui.musAlvo===v?'':v;ui.poeMus='';ui.todosMus='';setTimeout(()=>$('.mus-nome')?.scrollIntoView({block:'start',behavior:'smooth'}))},
+  musAlvo:v=>{
+    const l=ui.musSel||[];
+    ui.musSel=l.includes(v)?l.filter(x=>x!==v):ui.misturar?[...l,v]:[v];ui.poeMus='';ui.todosMus='';
+    /* misturando, a tela fica parada para dar para tocar no próximo músculo */
+    if(!ui.misturar)setTimeout(()=>$('.mus-nome')?.scrollIntoView({block:'start',behavior:'smooth'}));
+  },
+  musModo:v=>{ui.misturar=!!v;if(!v)ui.musSel=(ui.musSel||[]).slice(0,1);ui.poeMus='';ui.todosMus=''},
+  musLimpa:()=>{ui.musSel=[];ui.poeMus='';ui.todosMus=''},
   musEx:v=>{ui.poeMus=ui.poeMus===v?'':v},
   musTodos:v=>{ui.todosMus=ui.todosMus===v?'':v},
   musPoe:v=>{
