@@ -1637,7 +1637,7 @@ function telaAdicionar(){
   const r=REFEICOES.find(x=>x[0]===ui.ref);
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${r[1]}</h2>${bt('voltar','Pronto','ac sm')}</div>
   ${chips('qualRef',REFEICOES,ui.ref)}
-  <div class="card">${bt('ouvir',escuta?'⏹ Ouvindo… toque para parar':'🎤 Falar o que comi','ac wide')}
+  <div class="card">${bt('ouvir',escuta?'⏹ Ouvindo… toque para parar':'🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide',ui.ref)}
     <p class="mut" style="margin:8px 0">${escuta?'Pode falar agora.':'Ex.: “200 gramas de picanha, 4 colheres de arroz e um suco de laranja”'}</p>
     <textarea id="al_texto" aria-label="o que você comeu" placeholder="o que você falar aparece aqui, ou digite">${esc(ui.texto)}</textarea>
     <p class="mut" id="al_msg">${esc(ui.voz||'')}</p><div id="al_prev">${previaComida()}</div></div>
@@ -2053,7 +2053,7 @@ Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro
 const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
   novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
-  fotoPrato:()=>{ui.form='prato';ui.ref=refAgora();ui.prato={img:'',resp:'',msg:'',itens:null,lendo:false,erro:''}},
+  fotoPrato:v=>{calarComida();ui.form='prato';ui.ref=v||refAgora();ui.prato={img:'',resp:'',msg:'',itens:null,lendo:false,erro:''}},
   pratoLer:()=>{lerFotoPrato();return false},
   pratoRef:v=>{ui.ref=v},
   pratoEnvia:()=>{enviarPrato();return false},
