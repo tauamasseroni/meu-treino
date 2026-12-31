@@ -112,6 +112,7 @@ svg{display:block;width:100%;height:auto}
 .card.busca-mus{padding:8px 10px}
 #mus_achados:empty{display:none}
 #mus_achados{margin-top:8px}
+#fase{text-align:center;font-weight:600;min-height:1.5em;margin:6px 0 0}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,calc(100vh - 390px),440px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3791,7 +3792,7 @@ function bonecoMusculos(vista,pri,aj){
   const lista=lado?[...LADO_TRONCO,...LADO_BRACOS]:(costas?COSTAS_NIVEL[nivel()]||COSTAS:FRENTE_NIVEL[nivel()]||FRENTE);
   const forma=(d,t)=>lado?d:molda(d,t);
   const musculos=parte=>lista.filter(([p])=>p&&deQue(p)===parte).map(([p,d])=>{const n=musNome(p),c=pri.includes(n)?'#ff3b30':aj.includes(n)?'#ffd60a':'';
-    return `<path class="musc${c?' usa':''}" d="${forma(d,porBaixo)}" style="${c?`fill:${c};stroke:#fff`:'fill:color-mix(in srgb,var(--sec) 20%,var(--card))'}"/>`}).join('');
+    return `<path class="musc${c?' usa':''}"${c?` data-g="${p}"${pri.includes(n)?' data-pri':''}`:''} d="${forma(d,porBaixo)}" style="${c?`fill:${c};stroke:#fff`:'fill:color-mix(in srgb,var(--sec) 20%,var(--card))'}"/>`}).join('');
   const P=lado?PARTE_L:PARTE_F;
   const contorno=parte=>`<path class="pele" d="${forma(lado&&parte==='tronco'&&fem?P.troncoF:P[parte],tipo)}"/>`;
   const osso=(parte,s,longe)=>{
@@ -3875,6 +3876,41 @@ function ergueOmbros(svg,alto){
     c.setAttribute('d',c.dataset.d0.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,x,y)=>x+' '+(+y-alto*corta((Math.abs(x-100)-4)/36)*corta((140-y)/45)).toFixed(1)));
   }
 }
+/* o comprimento de cada músculo numa posição, tirado das juntas: só importa se aumenta ou diminui.
+   O número que vem junto é quanto precisa mudar para contar como movimento */
+function comprimento(g,m,k,L){
+  const {J,eixo,frente,lat}=esqueleto(m,k),s=L>0?'E':'D',de=(a,b)=>unit(v3(J[b+s],J[a+s],-1)),dist=(a,b)=>Math.hypot(...v3(a,b,-1));
+  const U=de('ombro','cot'),F=de('cot','mao'),T=de('bac','joe'),S=de('joe','torn'),cot=J['cot'+s],grupo=g.slice(0,3);
+  if(grupo==='bic'||grupo==='ant')return [ponto(U,F),.15];
+  if(grupo==='tri')return [-ponto(U,F),.15];
+  if(grupo==='qua')return [-ponto(T,S),.15];
+  if(grupo==='pos')return [.6*ponto(T,S)+ponto(T,eixo),.15];
+  if(grupo==='glu')return [ponto(T,eixo)-ponto(T,lat)*L,.15];
+  if(grupo==='pan')return [m.sobe?-k:m.pontaPe?k:0,.15];
+  if(grupo==='abd')return [dist(J.peito,escala(v3(J.joeE,J.joeD),.5)),6];
+  if(grupo==='pei')return [dist(cot,v3(v3(J.peito,eixo,-8),frente,14)),6];
+  if(g==='cos.d')return [dist(cot,v3(J.quadril,frente,-10)),6];
+  if(g==='cos.r')return [dist(cot,v3(J.peito,frente,-22)),6];
+  if(g==='cos.l')return [ponto(T,eixo),.15];
+  if(grupo==='cos')return [m.ombros?-k:-ponto(U,eixo),.15];
+  if(g==='omb.p')return [ponto(U,frente),.15];
+  if(g==='omb.l')return [-ponto(U,lat)*L-ponto(U,eixo),.15];
+  return [-ponto(U,frente)-ponto(U,eixo),.15];
+}
+/* quanto o músculo está contraído, de 0 (esticado) a 1. Quando ele não muda de tamanho, está só segurando (null) */
+function contracao(g,m,k,L){
+  const [a,min]=comprimento(g,m,0,L),[b]=comprimento(g,m,1,L);
+  if(Math.abs(a-b)<min)return null;
+  const [x]=comprimento(g,m,k,L);
+  return Math.max(0,Math.min(1,(Math.max(a,b)-x)/Math.abs(a-b)));
+}
+/* contraído fica curto e grosso; esticado, comprido e fino */
+function moldaMusculo(o,c){
+  if(!o.caixa||!o.caixa.width){o.caixa=o.el.getBBox();if(!o.caixa.width)return}
+  const b=o.caixa,x=b.x+b.width/2,y=b.y+b.height/2,curto=c===null?1:1.1-.34*c,grosso=c===null?1:.82+.5*c,deitado=b.width>b.height;
+  o.el.setAttribute('transform',`translate(${x} ${y}) scale(${(deitado?curto:grosso).toFixed(3)} ${(deitado?grosso:curto).toFixed(3)}) translate(${-x} ${-y})`);
+  o.el.style.fillOpacity=c===null?1:(.55+.45*c).toFixed(2);
+}
 let quadroAnim=0;
 function animar(){
   cancelAnimationFrame(quadroAnim);
@@ -3887,6 +3923,8 @@ function animar(){
   caixa.classList.toggle('deitado',vistas.length===2);
   caixa.innerHTML=vistas.map((v,i)=>`<figure><svg viewBox="${quadros[i].join(' ')}" role="img" aria-label="${esc(nome)}, visto ${rotulo(v)}">${cenarioM(m,v,quadros[i])}${bonecoMusculos(v,pri,aj)}<g data-carga></g></svg><small>${rotulo(v)}</small></figure>`).join('');
   const figs=[...caixa.querySelectorAll('svg')].map((el,i)=>({el,v:vistas[i],cx:quadros[i],partes:[...el.querySelectorAll('g[data-m]')],carga:el.querySelector('g[data-carga]')}));
+  const usados=figs.flatMap(f=>[...f.el.querySelectorAll('path[data-g]')].map(el=>({el,g:el.dataset.g,L:el.closest('g[data-m]').dataset.m.endsWith('D')?-1:1,pri:el.hasAttribute('data-pri')}))),guia=usados.find(o=>o.pri)||usados[0];
+  const fase_=document.getElementById('fase');let cAntes=null;
   let t=0,antes=0,visto=-1;
   const passo=agora=>{
     if(!caixa.isConnected)return;
@@ -3895,7 +3933,10 @@ function animar(){
     if(Math.abs(k-visto)>.004){visto=k;for(const f of figs){const q=quadro(m,k,f.v);
       for(const g of f.partes){const M=q.M[g.dataset.m];if(M)g.setAttribute('transform','matrix('+M.map(n=>n.toFixed(3)).join(' ')+')')}
       if(m.ombros&&f.v!=='lado')ergueOmbros(f.el,m.ombros*k*ESCALA);
-      f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}}
+      f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}
+      for(const o of usados)moldaMusculo(o,contracao(o.g,m,k,o.L));
+      if(guia&&fase_){const c=contracao(guia.g,m,k,guia.L),txt=c===null?'🧱 O músculo fica firme, segurando':cAntes===null||Math.abs(c-cAntes)<.002?fase_.textContent:c>cAntes?'💪 Contraindo: o músculo encurta e faz força':'↔️ Esticando: volte devagar, segurando o peso';
+        cAntes=c;if(fase_.textContent!==txt)fase_.textContent=txt}}
     quadroAnim=requestAnimationFrame(passo);
   };
   passo(performance.now());
@@ -3932,6 +3973,7 @@ V.musculos=()=>{
     setTimeout(animar);
     return `<div class="card inteiro" id="quadro_anim"><h2>${esc(ui.anima)}</h2>
       <div id="anim" class="corpos anim"></div>
+      <div id="fase" aria-live="off"></div>
       <div class="legenda">${pri.length?`<span><i style="background:#ff3b30"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffd60a"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
       <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
       <p class="mut">${movDe(ui.anima).parado?'Este é parado mesmo: segure a posição.':'Mostra o caminho do movimento.'} Para postura e pegada, veja o vídeo.</p></div>
