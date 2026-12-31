@@ -326,13 +326,19 @@ body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.c
 body:has(#mais .fab) main{padding-bottom:84px}
 @media (min-width:900px){#mais{position:fixed;right:24px;bottom:24px;width:0}#mais .fab{right:0;bottom:0}#mais .menu{right:0;bottom:66px}}
 @media print{#mais{display:none}}
+.card h2.dobra{cursor:pointer}
+.card h2.dobra::after{content:'▾';float:right;margin-left:10px;opacity:.55;font-size:.8em}
+.card.fechado h2.dobra::after{content:'▸'}
+.card.fechado>:not(:first-child){display:none!important}
+.card.fechado>h2:first-child{margin-bottom:0}
+@media print{.card.fechado>*{display:revert!important}}
 .item-com{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.item-com span{display:block}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="fundo" hidden><video muted loop playsinline preload="none" poster="fundo.jpg" data-src="fundo.mp4"></video></div>
-  <header><img class="marca" src="logo-branca.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
+  <header><img class="marca" src="logo-branca.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="ajustes" aria-label="Ajustes" style="background:none;border:0;font-size:20px;cursor:pointer">⚙️</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
   <main id="main"></main>
   <div id="mais"></div>
   <div id="timer"><b id="tt">0:00</b><button data-a="tmais">+15s</button><button data-a="tfim">Pular</button></div>
@@ -341,7 +347,7 @@ body:has(#mais .fab) main{padding-bottom:84px}
 <div id="ovl" role="status" aria-live="polite"></div>
 <div id="aviso" role="status"></div>
 <script>
-const TABS=[['inicio','inicio','Início'],['treinar','treinar','Treino'],['comida','comida','Comida'],['hist','hist','Histórico'],['corpo','corpo','Saúde']];
+const TABS=[['inicio','inicio','Início'],['treinar','treinar','Treino'],['comida','comida','Comida'],['bio','pessoa','Corpo'],['saude','corpo','Saúde'],['hist','hist','Histórico']];
 const SB_URL='https://gdeymuzrenloceobqrha.supabase.co', SB_KEY='sb_publishable_TdgPhiphufK3Pm1cW1bU2g_Uz9kwayH';
 const SESSAO='meutreino_sessao';
 let sessao=null;
@@ -428,7 +434,13 @@ const simples=()=>nivel()==='simples',avancado=()=>nivel()==='avancado';
 const NIVEIS=[['simples','🟢 Simples','Só o treino: veja o que fazer e toque para marcar.'],['moderado','🟡 Moderado','Pesos, histórico, comida e corpo.'],['avancado','🔴 Avançado','Tudo: relatório, aquecimento, drop, bi-set, anilhas e mais.']];
 const cartaoNivel=titulo=>`<div class="card"><h2>${titulo}</h2>${NIVEIS.map(([k,r,d])=>`<button class="nivel ${S.cfg.cfg?.nivel===k?'on':''}" data-a="nivel" data-v="${k}">${r}<span>${d}</span></button>`).join('')}<p class="mut" style="margin-top:8px">Dá para mudar quando quiser no 🎨.</p></div>`;
 const nivelComida=()=>S.cfg.cfg?.nivelComida||'avancado';
-const abaPermitida=t=>simples()&&!(t==='comida'&&S.cfg.cfg?.nivelComida)?({bio:'inicio',comida:'inicio',corpo:'inicio',saude:'inicio',pressao:'inicio',glicose:'inicio',remedios:'inicio',fotos:'inicio',rel:'hist',evol:'hist',peso:'hist',kcal:'hist'}[t]||t):t;
+/* o que cada modo mostra; o que não aparece cai na tela mais próxima */
+const abaPermitida=t=>{
+  if(t==='comida'&&S.cfg.cfg?.nivelComida)return t;
+  if(simples())return {bio:'peso',corpo:'peso',fotos:'peso',saude:'remedios',pressao:'remedios',glicose:'remedios',comida:'inicio',rel:'hist',evol:'hist',kcal:'hist'}[t]||t;
+  if(!avancado())return {fotos:'bio',evol:'rel',...(S.cfg.cfg?.gasto?{}:{kcal:'hist'})}[t]||t;
+  return t;
+};
 
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
@@ -887,8 +899,7 @@ V.corpo=()=>{
     <div class="grid3">${MED.slice(0,MANUAL).map(x=>campo('m_'+x[0],x[1])).join('')}</div><p class="mut" id="m_erro" style="color:var(--err)"></p>${bt('salvarCorpo','Salvar medição','ac wide')}</div>
   <div class="card"><label for="med">Gráfico</label><select id="med">${MED.map(x=>`<option value="${x[0]}" ${x[0]===ui.med?'selected':''}>${x[1]}</option>`).join('')}</select>
     <div style="margin-top:8px">${grafico(c.filter(x=>x[ui.med]).map(x=>[x.id,x[ui.med]]).slice(-30),m[2])}</div></div>
-  ${c.length?`<div class="card"><h2>Registros</h2>${c.slice().reverse().map(x=>`<div class="list"><div><b>${br(x.id)}/${x.id.slice(2,4)}</b><div class="mut">${MED.filter(y=>x[y[0]]).map(y=>y[1].split(' (')[0]+' '+fmt(x[y[0]])).join(' · ')}</div></div>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div>`:''}
-  <div class="card"><h2>Cópia de segurança</h2><div class="mut">Copie o texto e guarde (no WhatsApp, por exemplo). Para restaurar, cole abaixo.</div>${bt('copiar','Copiar meus dados','wide')}<textarea id="bk" style="margin-top:8px" placeholder="cole a cópia aqui"></textarea>${bt('restaurar','Restaurar','wide')}<p class="mut" id="bk_msg"></p></div>`;
+  ${c.length?`<div class="card"><h2>Registros</h2>${c.slice().reverse().map(x=>`<div class="list"><div><b>${br(x.id)}/${x.id.slice(2,4)}</b><div class="mut">${MED.filter(y=>x[y[0]]).map(y=>y[1].split(' (')[0]+' '+fmt(x[y[0]])).join(' · ')}</div></div>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div>`:''}`;
 };
 
 let abaAtual='';
@@ -899,6 +910,26 @@ function botaoMais(login){
   const item=(acao,icone,txt,v='')=>`<button class="opc" data-a="${acao}" data-v="${v}"><i>${ic(icone)}</i>${txt}</button>`;
   $('#mais').innerHTML=some?'':`${ui.mais?`<button class="veu" data-a="mais" aria-label="Fechar"></button><div class="menu">${abaPermitida('comida')==='comida'?item('maisComida','comida','Comida'):''}${item('aba','treinar','Treino','treinar')}${item('gastoAtividade','atividade','Atividade')}${item('irPara','peso','Peso','peso')}</div>`:''}<button class="fab" data-a="mais" aria-label="${ui.mais?'Fechar':'Registrar'}" aria-expanded="${!!ui.mais}">${ic(ui.mais?'fechar':'somar')}</button>`;
 }
+/* cada quadro com título abre e fecha com um toque; a escolha fica neste aparelho */
+const fechados=()=>new Set(JSON.parse(localStorage.getItem('meutreino_fechados')||'[]'));
+const tituloDe=c=>{const p=c.firstElementChild;return p?.tagName==='H2'?p:p?.classList.contains('row')&&!c.querySelector('.cal')?p.querySelector(':scope>h2'):null};
+function quadros(){
+  if(ui.form||ui.edit||(S.tab==='treinar'&&S.draft))return;
+  const f=fechados();
+  for(const c of document.querySelectorAll('#main .card')){
+    const h=tituloDe(c);if(!h)continue;
+    const k=S.tab+'|'+h.textContent.trim();
+    h.classList.add('dobra');h.dataset.q=k;h.tabIndex=0;h.setAttribute('role','button');h.setAttribute('aria-expanded',!f.has(k));
+    c.classList.toggle('fechado',f.has(k));
+  }
+}
+function dobrar(h){
+  const f=fechados(),k=h.dataset.q;f.has(k)?f.delete(k):f.add(k);
+  localStorage.setItem('meutreino_fechados',JSON.stringify([...f]));
+  h.closest('.card').classList.toggle('fechado',f.has(k));h.setAttribute('aria-expanded',!f.has(k));
+}
+document.addEventListener('click',e=>{const h=e.target.closest('h2.dobra');if(h&&!e.target.closest('button'))dobrar(h)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('h2.dobra')){e.preventDefault();dobrar(e.target)}});
 function render(){
   const y=$('#main').scrollTop;
   aplicarTema();
@@ -909,12 +940,13 @@ function render(){
   if(login){$('#main').innerHTML=telaLogin();return}
   S.tab=abaPermitida(S.tab);
   setTimeout(carregarImagens);
-  const tela=ui.form==='aparencia'?telaAparencia():ui.form==='conta'?telaConta():(S.tab==='inicio'?cartaoTrazer():'')+subAbas(S.tab)+V[S.tab]();
+  const tela=ui.form==='aparencia'?telaAparencia():ui.form==='conta'?telaConta():ui.form==='ajustes'?telaAjustes():ui.form==='copia'?telaCopia():ui.form==='metas'?telaMetas():(S.tab==='inicio'?cartaoTrazer():'')+subAbas(S.tab)+V[S.tab]();
   /* telas de consulta viram painel de duas colunas no computador; formulários ficam em uma */
   $('#main').innerHTML=!ui.form&&!ui.edit&&S.tab!=='treinar'&&S.tab!=='evol'?`<div class="painel">${tela}</div>`:tela;
+  quadros();
   $('#main').scrollTop=abaAtual===S.tab+!!S.draft+ui.form+!!ui.edit?y:0;
   abaAtual=S.tab+!!S.draft+ui.form+!!ui.edit;
-  $('#nav').innerHTML=TABS.filter(([k])=>abaPermitida(k)===k).map(([k,i,r])=>`<button data-a="aba" data-v="${k}" class="${k===grupoDe(S.tab)?'on':''}">${ic(i)}${r}</button>`).join('');
+  $('#nav').innerHTML=TABS.filter(([k])=>grupoDe(abaPermitida(k))===k).map(([k,i,r])=>`<button data-a="aba" data-v="${abaPermitida(k)}" class="${k===grupoDe(S.tab)?'on':''}">${ic(i)}${r}</button>`).join('');
 }
 
 /* ---------- voz: falar o treino ---------- */
@@ -1125,6 +1157,7 @@ function cartaoFaltas(){
   if(!fichas().some(f=>f.ex.length))return '';
   const tot=analise();
   const faltam=MUSCULOS.filter(m=>tot[m]<6);
+  if(!avancado())return '';
   return `<div class="card"><h2>O que falta no plano</h2>
   <div class="mut">Séries por músculo somando todos os dias: ${MUSCULOS.map(m=>`<span style="white-space:nowrap${tot[m]<6?';color:var(--err)':''}">${m} ${tot[m]}</span>`).join(' · ')}</div>
   ${faltam.map(m=>{const p=proposta(m);return `<div class="list"><div><b>${m}</b> <span class="mut">${tot[m]?'pouco':'sem exercício'}</span><div class="mut">${p?esc(p.txt):'sem opção com os seus aparelhos'}</div></div>${p?bt('addFalta','Adicionar','sm',m):''}</div>`}).join('')||'<p style="margin-top:6px">Todos os músculos estão cobertos. 👏</p>'}
@@ -1685,6 +1718,21 @@ function anel(v,max,centro){
   const C=2*Math.PI*42,f=Math.min(1,max?v/max:0);
   return `<svg viewBox="0 0 100 100" style="width:104px;flex:none"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle class="arco" cx="50" cy="50" r="42" fill="none" stroke="var(--act)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" fill="var(--txt)" font-size="24" font-weight="700">${centro}</text></svg>`;
 }
+function telaMetas(){const m=metas();return `<div class="card"><h2>Minhas metas</h2>${campo('g_peso','Peso alvo (kg)',S.cfg.cfg?.metas?.peso?fmt(S.cfg.cfg.metas.peso):'','decimal')}<p class="mut" style="margin:6px 0 12px">Ao mudar o peso alvo, as metas do dia são recalculadas. Você ainda pode ajustar qualquer uma.</p>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
+    <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
+function telaAjustes(){
+  const b=(a,t,v='')=>bt(a,t,'wide',v);
+  return `<div class="card"><h2>Ajustes</h2>${b('aparencia','🎨 Aparência e modo (simples, moderado, avançado)')}${b('pesoAlvo','🎯 Minhas metas')}${b('meusAparelhos','🧰 Meus aparelhos')}${b('irPara','📤 Exportar relatórios','exportar')}${b('copia','💾 Cópia de segurança')}</div>${bt('voltar','Fechar','ac wide')}`;
+}
+function telaCopia(){
+  return `<div class="card"><h2>Cópia de segurança</h2><div class="mut">Copie o texto e guarde (no WhatsApp, por exemplo). Para restaurar, cole abaixo.</div>${bt('copiar','Copiar meus dados','wide')}<textarea id="bk" style="margin-top:8px" placeholder="cole a cópia aqui"></textarea>${bt('restaurar','Restaurar','wide')}<p class="mut" id="bk_msg"></p></div>${bt('voltar','Fechar','wide')}`;
+}
+/* todas as metas num quadro só */
+function cartaoMetas(){
+  const m=metas(),alvo=num(S.cfg.cfg?.metas?.peso),linha=(r,v)=>`<div class="list"><span>${r}</span><b>${v}</b></div>`;
+  return `<div class="card"><h2>Minhas metas</h2>${linha('Peso alvo',alvo?fmt(alvo)+' kg':'não escolhido')}${abaPermitida('comida')==='comida'?linha('Calorias por dia',fmt(m.kcal)+' kcal')+linha('Proteína por dia',fmt(m.p)+' g')+linha('Água por dia',fmt(m.agua)+' ml'):''}
+    <div class="row list"><span class="grow">Treinos por semana: <b>${meta()}</b></span>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>${bt('pesoAlvo','Mudar metas','wide')}</div>`;
+}
 V.inicio=()=>{
   const h=new Date().getHours(),oi=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',nome=sessao?', '+sessao.email.split('@')[0].split(/[._\d]/)[0]:'';
   const sem=semana(new Date()),sq=sequencia(),fs=fichas().filter(f=>f.ex.length),ts=treinos();
@@ -1705,11 +1753,10 @@ V.inicio=()=>{
   ${simples()?`<div class="fim">${cartaoInstalar()}</div>`:dicas.map(x=>`<div class="card mut fim">💡 ${esc(x)}</div>`).join('')+`<div class="fim">${cartaoInstalar()}</div>`}</div>
   <div>${simples()?mapaCorpo():`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${macros(tot,m)}${barra('Água',agua(d),m.agua,'ml')}
-    <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>`}
-  ${resumoGasto()}
-  <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
-  ${medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
-  ${cartaoDoses()}`}</div>
+    ${linhaGasto()}<div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div>${bt('pesoAlvo','🎯 Metas','wide')}</div>`}
+  ${avancado()?`<div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Abrir','sm','peso')}</div>`:''}
+  ${avancado()&&medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
+  ${cartaoDoses()}`}${simples()?cartaoDoses():''}</div>
   ${simples()?'':`<div>${mapaCorpo()}</div>`}</div>`;
 };
 
@@ -2021,8 +2068,6 @@ function comidaSimples(d){
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='prato')return cartaoPrato();
-  if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas</h2>${campo('g_peso','Peso alvo (kg)',S.cfg.cfg?.metas?.peso?fmt(S.cfg.cfg.metas.peso):'','decimal')}<p class="mut" style="margin:6px 0 12px">Ao mudar o peso alvo, as metas do dia são recalculadas. Você ainda pode ajustar qualquer uma.</p>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
-    <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
   return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
   <div style="margin-bottom:10px">${escolheComida()}</div>
@@ -2204,14 +2249,17 @@ V.rel=(extra='')=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',corpo:[['bio','Composição'],['corpo','Corpo'],['fotos','Fotos'],['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],saude:'corpo',bio:'corpo',pressao:'corpo',glicose:'corpo',remedios:'corpo',fotos:'corpo',hist:[['hist','Diário'],['rel','Treinos'],['peso','Peso'],['kcal','Calorias'],['evol','Cargas'],['exportar','Exportar']],rel:'hist',peso:'hist',kcal:'hist',evol:'hist',exportar:'hist'};
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',
+  bio:[['bio','Composição'],['corpo','Balança'],['peso','Peso'],['fotos','Fotos']],corpo:'bio',peso:'bio',fotos:'bio',
+  saude:[['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],pressao:'saude',glicose:'saude',remedios:'saude',
+  hist:[['hist','Calendário'],['rel','Treinos'],['kcal','Comida']],rel:'hist',kcal:'hist',evol:'hist'};
 const grupoDe=t=>typeof GRUPOS[t]==='string'?GRUPOS[t]:t;
 function subAbas(t){
   const g=GRUPOS[grupoDe(t)];
   if(!g||ui.form||ui.edit||(t==='treinar'&&S.draft))return '';
   const abas=g.filter(([k])=>abaPermitida(k)===k);
   if(abas.length<2)return '';
-  return `<div class="seg${abas.length>3?' muitas':''}">${abas.map(([k,r])=>`<button data-a="aba" data-v="${k}" class="${k===t?'on':''}">${r}</button>`).join('')}</div>`;
+  return `<div class="seg${abas.length>3?' muitas':''}">${abas.map(([k,r])=>`<button data-a="aba" data-v="${k}" class="${k===t||t==='evol'&&k==='rel'?'on':''}">${r}</button>`).join('')}</div>`;
 }
 Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro:'tudo',diaSel:'',aberto:'',periodo:7});
 
@@ -2285,13 +2333,16 @@ const ACOES={
   repetir:v=>{doDia(somaDias(ui.data,-1)).filter(x=>x.ref===v).forEach(x=>{const id=uid();put('comida',id,{...x,id,data:ui.data})})},
   agua:v=>{const d=S.tab==='comida'?ui.data:hoje(),t=Math.max(0,agua(d)+ +v);put('comida','agua_'+d,{id:'agua_'+d,data:d,agua:t});if(S.tab==='inicio')aviso('Água: '+t+' ml')},
   dia:v=>{ui.data=somaDias(ui.data,+v)},
-  metas:()=>ui.form='metas',
+  metas:()=>{ui.form='metas'},
   salvarMetas:()=>{const v=k=>num($('#g_'+k).value),peso=v('peso')>=30&&v('peso')<=300?v('peso'):0,sug=metas({peso}),novas=peso?{peso}:{};
     /* só guarda o que a pessoa mudou: o resto continua se recalculando sozinho */
     ['kcal','p','c','g','agua'].forEach(k=>{if(v(k)&&v(k)!==sug[k])novas[k]=v(k)});put('cfg','cfg',{...S.cfg.cfg,metas:novas});ui.form=null;
     const m=metas(),soma=m.p*4+m.c*4+m.g*9;const alt=num(perfil().altura)/100;aviso(alt&&m.kcal&&num(S.cfg.cfg.metas.peso)&&num(S.cfg.cfg.metas.peso)<18.5*alt*alt?'Metas salvas. Atenção: esse peso alvo fica abaixo da faixa saudável para a sua altura':Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
   metasAuto:()=>{const peso=S.cfg.cfg?.metas?.peso;put('cfg','cfg',{...S.cfg.cfg,metas:peso?{peso}:null});ui.form=null},
-  pesoAlvo:()=>{S.tab='comida';ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
+  pesoAlvo:()=>{ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
+  ajustes:()=>{ui.form='ajustes';ui.edit=null;$('#main').scrollTop=0},
+  copia:()=>{ui.form='copia'},
+  meusAparelhos:()=>{S.tab='fichas';ui.form='equip';ui.edit=null},
   del:v=>{const [col,id]=v.split('/'),antes=S[col][id];if(!antes)return;put(col,id,null);aviso('Apagado',()=>put(col,id,antes))},
   desfazer:()=>{desfazer?.();desfazer=null;$('#aviso').classList.remove('on')},
   selDia:v=>{ui.diaSel=ui.diaSel===v?'':v},
@@ -2414,7 +2465,7 @@ function apito(){
 
 /* ---------- ações ---------- */
 const A={
-  aba:v=>{ui.marcar=false;if(v==='corpo'&&grupoDe(S.tab)!=='corpo')v='bio';calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
+  aba:v=>{ui.marcar=false;calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
   voltar:()=>{calarComida();ui.form=null;ui.edit=null;if(ouvindo)ditado.stop().catch(()=>{})},
   falar:()=>{ui.form='fala';ui.lido=null;ui.erro=''},
   mic:()=>{if(ouvindo)ditado.stop().catch(()=>{});else ditado.start().catch(e=>{ui.erro=e?.code==='not_granted'?'Microfone não liberado. Use o microfone do teclado.':'Não consegui ligar o microfone. Use o do teclado.';render()});return false},
@@ -2729,7 +2780,7 @@ window.addEventListener('online',enviarArquivos);
 setInterval(verLembretes,60000);setTimeout(verLembretes,5000);setTimeout(enviarArquivos,4000);
 
 /* ---------- ícones ---------- */
-const ICONES={somar:'M12 5v14M5 12h14',fechar:'M6 6l12 12M18 6 6 18',atividade:'M3 12h4l3-7 4 14 3-7h4',peso:'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 9a6 6 0 0 1 8 0M12 12l2-3',inicio:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',treinar:'M2 12h2M20 12h2M7 6v12M17 6v12M4 8v8M20 8v8M7 12h10',comida:'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-3 2-4 6-3 10h3',hist:'M4 20V10M10 20V4M16 20v-7M22 20H2',corpo:'M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 0 0-7.700 7.700L12 22l8.800-8.700a5.400 5.400 0 0 0 0-7.700z',
+const ICONES={pessoa:'M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 12h14M12 10v6M8 21l4-5 4 5',somar:'M12 5v14M5 12h14',fechar:'M6 6l12 12M18 6 6 18',atividade:'M3 12h4l3-7 4 14 3-7h4',peso:'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 9a6 6 0 0 1 8 0M12 12l2-3',inicio:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',treinar:'M2 12h2M20 12h2M7 6v12M17 6v12M4 8v8M20 8v8M7 12h10',comida:'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-3 2-4 6-3 10h3',hist:'M4 20V10M10 20V4M16 20v-7M22 20H2',corpo:'M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 0 0-7.700 7.700L12 22l8.800-8.700a5.400 5.400 0 0 0 0-7.700z',
 mic:'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',enviar:'M12 16V4M7 9l5-5 5 5M5 20h14',lista:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',play:'M7 4l13 8-13 8z',agua:'M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12z',repete:'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',salvar:'M5 3h11l3 3v15H5zM8 3v6h8M8 21v-7h8v7',agenda:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[n]}"/></svg>`;
 
@@ -2783,7 +2834,7 @@ Object.assign(ui,{perPeso:90,perKcal:14,musculo:'',mapaDias:7});
 V.peso=()=>{
   const todos=pesagens(),l=ui.perPeso?todos.filter(x=>x.id>somaDias(hoje(),-ui.perPeso)):todos;
   const ult=todos.at(-1),dados=l.map(x=>[x.id,x.peso]),h=num(perfil().altura);
-  return `<div class="topo"><div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
+  return `${simples()?cartaoMetas():''}<div class="topo"><div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
   ${ult?resumoNum([[fmt(ult.peso)+' kg','agora'],[l.length>1?dif(l[0].peso,l.at(-1).peso)+' kg':'—','no período'],[h?fmt(Math.round(ult.peso/(h/100)**2*10)/10):'—','IMC']]):''}</div>
   ${ult?`${chips('perPeso',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.perPeso)}
   <div class="duas"><div class="card"><h2>Evolução do peso</h2>${desenha(dados,'kg',{titulo:'peso por dia'})}${l.length>1?`<div class="mut">Menor ${fmt(Math.min(...l.map(x=>x.peso)))} kg, maior ${fmt(Math.max(...l.map(x=>x.peso)))} kg</div>`:''}</div>
@@ -2804,16 +2855,12 @@ function gastoTreino(t,peso){
   return (met-1)*peso*min/60;
 }
 /* o resuminho do dia, na tela de início; o gráfico fica em Histórico, Calorias */
-function resumoGasto(){
-  if(abaPermitida('comida')!=='comida')return '';
-  const liga=S.cfg.cfg?.gasto,b=liga&&basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso),d=hoje();
-  const topo=extra=>`<div class="row"><h2 class="grow" style="margin:0">Gasto x ingerido</h2>${extra}</div>`;
-  if(!liga)return `<div class="card">${topo(bt('gasto','Ligar','sm'))}<div class="mut">Quanto você comeu e quanto gastou no dia.</div></div>`;
-  if(!b||!peso)return `<div class="card">${topo(bt('irPara','Ver','sm','kcal'))}<div class="mut">Faltam seus dados para estimar o gasto.</div></div>`;
-  const treino=Math.round(treinos().filter(t=>t.data===d).reduce((a,t)=>a+gastoTreino(t,peso),0)),gasto=Math.round(b.v*1.2)+treino,come=Math.round(totais(doDia(d)).kcal),falta=gasto-come;
-  return `<div class="card toca" data-a="irPara" data-v="kcal">${topo(bt('irPara','Ver','sm','kcal'))}
-    <div class="grid3" style="margin-top:8px;text-align:center"><div><div class="big">${fmt(come)}</div><div class="mut">comeu</div></div><div><div class="big">${fmt(gasto)}</div><div class="mut">gasta no dia</div></div><div><div class="big">${fmt(Math.abs(falta))}</div><div class="mut">${falta>=0?'faltam':'passou'}</div></div></div>
-    <div class="mut" style="margin-top:4px">Estimativa em kcal${treino?', com '+fmt(treino)+' de treino':''}.</div></div>`;
+function linhaGasto(){
+  const b=S.cfg.cfg?.gasto&&basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso);
+  if(!avancado()&&!S.cfg.cfg?.gasto)return '';
+  if(!b||!peso)return `<div class="row" style="margin-top:10px"><span class="mut grow">Gasto x ingerido</span>${bt('irPara','Ver','sm','kcal')}</div>`;
+  const d=hoje(),treino=Math.round(treinos().filter(t=>t.data===d).reduce((a,t)=>a+gastoTreino(t,peso),0)),gasto=Math.round(b.v*1.2)+treino,come=Math.round(totais(doDia(d)).kcal),falta=gasto-come;
+  return `<div class="row" style="margin-top:10px"><div class="grow"><b>${falta>=0?'Faltam '+fmt(falta):'Passou '+fmt(-falta)} kcal</b><div class="mut">gasta cerca de ${fmt(gasto)} hoje${treino?', com '+fmt(treino)+' de treino':''}</div></div>${bt('irPara','Ver','sm','kcal')}</div>`;
 }
 function cartaoGasto(dd){
   if(!S.cfg.cfg?.gasto)return `<div class="card"><h2>Gasto x ingerido</h2><p class="mut">Um gráfico por dia com quanto você comeu e quanto gastou, contando treinos e atividades.</p>${bt('gasto','Ligar','ac wide')}</div>`;
@@ -2866,6 +2913,7 @@ V.rel=()=>{
   const s=semanas(),rot=d=>'semana de '+br(d),ts=treinos().slice(0,8);
   return `<div class="duas iguais"><div class="card"><h2>Dias de treino por semana</h2>${desenha(s.map(x=>[x.ini,x.dias]),'dias',{barras:true,meta:meta(),rot,titulo:'dias de treino por semana'})}<div class="mut">Linha tracejada: sua meta</div></div>
   <div class="card"><h2>Carga levantada por semana</h2>${desenha(s.map(x=>[x.ini,x.kg]),'kg',{barras:true,rot,titulo:'carga por semana'})}</div></div>
+  ${avancado()?bt('aba','🏋️ Ver cargas por exercício','wide','evol'):''}
   ${relBase(ts.length?`<div class="card"><h2>Últimos treinos</h2>${ts.map(t=>`<div class="list"><div><b>${br(t.data)}, ${esc(t.nome)}</b><div class="mut">${resumo(t)}</div></div></div>`).join('')}</div>`:'')}`;
 };
 
@@ -3111,13 +3159,13 @@ V.bio=()=>{
   const p=perfil(),l=medicoes();
   const perf=p.altura?'':`<div class="card"><h2>Seu perfil</h2><p class="mut">Com altura e sexo aparecem as faixas normais e o IMC.</p><div class="grid3">${campo('p_altura','Altura (cm)',p.altura,'numeric')}${campo('p_idade','Idade',p.idade,'numeric')}<div><label for="p_sexo">Sexo</label><select id="p_sexo"><option value="M" ${p.sexo==='M'?'selected':''}>Masc.</option><option value="F" ${p.sexo==='F'?'selected':''}>Fem.</option></select></div></div></div>`;
   const novo=bt('novaBio','+ Registrar medição','ac wide','');
-  if(!l.length)return `${perf}<div class="card"><h2>Composição corporal</h2><p class="mut">Registre o relatório da bioimpedância, ou pese na balança, para ver pontuação, faixas normais e evolução.</p>${novo}</div>`;
+  if(!l.length)return `${cartaoMetas()}${perf}<div class="card"><h2>Composição corporal</h2><p class="mut">Registre o relatório da bioimpedância, ou pese na balança, para ver pontuação, faixas normais e evolução.</p>${novo}</div>`;
   const x=l.find(y=>y.id===ui.bioVer)||l.at(-1),ant=l[l.indexOf(x)-1],f=faixas(),h=num(p.altura)/100,imc=h?x.peso/(h*h):x.imc||0;
   const gkg=kgDe(x,'gkg'),livre=gkg?x.peso-gkg:0,meu=num(S.cfg.cfg?.metas?.peso),alvo=meu||(livre&&f?Math.min(x.peso>f.peso[1]?f.peso[1]:x.peso,livre/(p.sexo==='F'?.77:.85)):0),dAlvo=alvo?(meu?alvo-x.peso:Math.min(0,alvo-x.peso)):0,sinal=n=>(n>0?'+':'')+txt1(n);
   const partes=[['Água',kgDe(x,'agua'),'#38bdf8'],['Proteína',kgDe(x,'prot'),'#34d399'],['Gordura',gkg,'#fbbf24'],['Sais minerais',kgDe(x,'osso'),'#a78bfa']].filter(y=>y[1]);
   const C=2*Math.PI*44,mud=(rot,a,b,un)=>a&&b?`<div><b>${dif(a,b)}${un}</b><span>${rot}</span></div>`:'';
   const outros=[['Gordura visceral',x.visc,''],['Metabolismo basal',x.tmb,' kcal'],['Massa livre de gordura',livre&&r1v(livre),' kg'],['Gordura subcutânea',x.sub,'%'],['SMI',x.smi,' kg/m²'],['Idade do corpo',x.idadec,' anos'],['Cintura/quadril',x.whr,'']].filter(y=>y[1]);
-  return `${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}
+  return `${cartaoMetas()}${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}
   <div class="topo"><div class="card placar">${x.score?`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" class="marcas"/><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="5"/><circle class="arco" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*Math.min(1,x.score/100)} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" font-size="30" font-weight="700" fill="var(--txt)">${x.score}</text><text x="50" y="72" text-anchor="middle" font-size="9" fill="var(--mut)">de 100 pontos</text></svg>`:''}
     <div><div class="big">${txt1(x.peso)} kg</div><div class="mut">medição de ${br(x.id)}/${x.id.slice(2,4)}</div>${imc?`<div class="mut">IMC ${txt1(imc)}</div>`:''}</div></div>
   ${ant?`<div class="numeros">${mud('peso',ant.peso,x.peso,' kg')}${mud('músculo',kgDe(ant,'musc'),kgDe(x,'musc'),' kg')}${mud('gordura',ant.gord,x.gord,'%')}</div>`:''}</div>
@@ -3125,9 +3173,9 @@ V.bio=()=>{
   <div class="card"><h2>Análise geral</h2>${regua('Peso',x.peso,f?.peso,'kg')}${regua('Músculo',kgDe(x,'musc'),f?.musc,'kg')}${regua('Músculo esquelético',kgDe(x,'msk'),f?.msk,'kg')}${regua('Gordura corporal',gkg,f?.gkg,'kg')}${regua('Água',kgDe(x,'agua'),f?.agua,'kg')}${regua('Proteína',kgDe(x,'prot'),f?.prot,'kg')}${regua('Sais minerais',kgDe(x,'osso'),f?.osso,'kg')}</div>
   <div class="card"><h2>Obesidade</h2>${regua('IMC',imc,f?.imc,'')}${regua('Taxa de gordura',x.gord,f?.gord,'%')}</div>
   ${alvo?`<div class="card"><h2>Controle de peso</h2>${[['Peso alvo'+(meu?' (escolhido por você)':' (sugerido)'),txt1(alvo)+' kg'],[dAlvo>0?'Falta ganhar':dAlvo<0?'Falta perder':'Diferença',sinal(dAlvo)+' kg']].map(y=>`<div class="list"><span>${y[0]}</span><b>${y[1]}</b></div>`).join('')}${bt('pesoAlvo','Escolher meu peso alvo','wide')}</div>`:''}
-  ${figuraSeg(x,'sm_','Equilíbrio muscular')}${figuraSeg(x,'sg_','Gordura por parte')}
-  ${imc&&x.gord?tipoCorpo(imc,x.gord,p.sexo):''}
-  ${outros.length?`<div class="card"><h2>Outros indicadores</h2>${outros.map(y=>`<div class="list"><span>${y[0]}</span><b>${fmt(y[1])}${y[2]}</b></div>`).join('')}</div>`:''}
+  ${avancado()?figuraSeg(x,'sm_','Equilíbrio muscular')+figuraSeg(x,'sg_','Gordura por parte'):''}
+  ${avancado()&&imc&&x.gord?tipoCorpo(imc,x.gord,p.sexo):''}
+  ${avancado()&&outros.length?`<div class="card"><h2>Outros indicadores</h2>${outros.map(y=>`<div class="list"><span>${y[0]}</span><b>${fmt(y[1])}${y[2]}</b></div>`).join('')}</div>`:''}
   ${l.length>1?[['Peso',y=>y.peso,'kg'],['Massa muscular',y=>r1v(kgDe(y,'musc')),'kg'],['Gordura corporal',y=>y.gord,'%']].map(([n,fn,un])=>{const d=l.filter(fn).map(y=>[y.id,fn(y)]).slice(-20);return d.length>1?`<div class="card"><h2>${n}</h2>${desenha(d,un,{titulo:n})}</div>`:''}).join(''):''}
   ${perf}<div class="card">${bt('irPara','📤 Exportar relatórios','wide','exportar')}${novo}${bt('novaBio','Corrigir esta medição','wide',x.id)}<p class="mut" style="margin-top:8px">As faixas são referências gerais. Quem avalia o resultado é um médico ou nutricionista.</p></div>`;
 };
