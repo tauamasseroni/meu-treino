@@ -2339,6 +2339,8 @@ const ACOES={
     ['kcal','p','c','g','agua'].forEach(k=>{if(v(k)&&v(k)!==sug[k])novas[k]=v(k)});put('cfg','cfg',{...S.cfg.cfg,metas:novas});ui.form=null;
     const m=metas(),soma=m.p*4+m.c*4+m.g*9;const alt=num(perfil().altura)/100;aviso(alt&&m.kcal&&num(S.cfg.cfg.metas.peso)&&num(S.cfg.cfg.metas.peso)<18.5*alt*alt?'Metas salvas. Atenção: esse peso alvo fica abaixo da faixa saudável para a sua altura':Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
   metasAuto:()=>{const peso=S.cfg.cfg?.metas?.peso;put('cfg','cfg',{...S.cfg.cfg,metas:peso?{peso}:null});ui.form=null},
+  vista:v=>ui.costas=+v===1,
+  comparar:()=>{ui.form='comparar';ui.edit=null;$('#main').scrollTop=0},
   pesoAlvo:()=>{ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
   ajustes:()=>{ui.form='ajustes';ui.edit=null;$('#main').scrollTop=0},
   copia:()=>{ui.form='copia'},
@@ -3126,14 +3128,59 @@ function rosca(partes,centro,rot){
   return `<svg viewBox="0 0 100 100" class="rosca">${arcos}<text x="50" y="52" text-anchor="middle" font-size="19" font-weight="700" fill="var(--txt)">${centro}</text><text x="50" y="65" text-anchor="middle" font-size="8" fill="var(--mut)">${rot}</text></svg>`;
 }
 const SEGS=[['be','Braço esquerdo',-1,56,100],['bd','Braço direito',1,56,100],['tr','Tronco',-1,100,165],['pe','Perna esquerda',-1,82,300],['pd','Perna direita',1,82,300]];
-function figuraSeg(x,pre,titulo){
-  if(!SEGS.some(s=>x[pre+s[0]]))return '';
-  const chama=SEGS.filter(s=>x[pre+s[0]]).map(([k,nome,lado,px,py])=>{
-    const xp=lado<0?px:200-px,y=k==='tr'?178:py,tx=lado<0?-80:280,a=lado<0?'start':'end';
-    return `<path class="fio" d="M${tx} ${y+6}H${lado<0?20:180}L${xp} ${k==='tr'?165:py}"/><circle cx="${xp}" cy="${k==='tr'?165:py}" r="3.5" fill="var(--sec)"/>
-    <text x="${tx}" y="${y}" text-anchor="${a}" class="vl">${txt1(x[pre+k])} kg</text><text x="${tx}" y="${y+22}" text-anchor="${a}" class="rt">${nome}</text>`}).join('');
-  return `<div class="card"><h2>${titulo}</h2><svg viewBox="-84 0 368 420" class="holo" role="img" aria-label="${titulo}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/>${chama}</svg></div>`;
+/* corpo por região, no formato dos relatórios de bioimpedância: kg, % do padrão e avaliação em cada parte.
+   O padrão de cada parte é uma fatia do "peso padrão" pela altura e sexo (estimativa, não é o do aparelho). */
+const PADRAO={sm_:{be:.0473,bd:.0473,tr:.3815,pe:.1325,pd:.1325},sg_:{be:.0094,bd:.0094,tr:.064,pe:.0254,pd:.0254}};
+const CORES_REG={bom:'#22c55e',neutro:'#3b82f6',ruim:'#ef4444',sem:'#5b6577'};
+const SEG_TIT={sm_:'Equilíbrio muscular',sg_:'Gordura por parte'};
+function notaRegiao(pre,k,v,f){
+  if(!v||!f)return {n:'sem',txt:'',pct:0};
+  const fem=perfil().sexo==='F',pct=v/(f.W*PADRAO[pre][k]*(fem?(pre==='sm_'?.916:1.333):1))*100,braco=k==='be'||k==='bd';
+  if(pre==='sm_'){const min=braco?80:90,max=braco?160:110;return {pct,n:pct>=min?'bom':pct>=min-5?'neutro':'ruim',txt:pct>max?'Alto':pct>=min?'Saudável':'Baixo'}}
+  return {pct,n:pct>160?'ruim':pct<80?'neutro':'bom',txt:pct>160?'Alto':pct<80?'Baixo':'Saudável'};
 }
+const RECORTE={tr:'100,60 134,60 134,82 141,126 150,216 100,216',braco:'134,60 214,60 214,262 162,262 150,216 141,126 134,82',perna:'100,216 150,216 162,262 162,430 100,430'};
+let nRec=0;
+/* o desenho: braço e perna "e" à esquerda, como nos relatórios */
+function bonecoRegioes(cores,costas){
+  const lado=suf=>{const id='rg'+(++nRec);
+    return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}>${[['braco','b'+suf],['tr','tr'],['perna','p'+suf]].map(([r,k])=>`<clipPath id="${id}${r}"><polygon points="${RECORTE[r]}"/></clipPath><path d="${SILHUETA}" fill="${cores[k]}" clip-path="url(#${id}${r})"/>`).join('')}
+    ${(costas?COSTAS:FRENTE).map(([,d])=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`).join('')}</g>`};
+  return `<ellipse cx="100" cy="34" rx="20" ry="26" fill="${CORES_REG.sem}"/>${lado('e')}${lado('d')}`;
+}
+function figuraSeg(x,pre,f){
+  if(!SEGS.some(s=>x[pre+s[0]]))return '';
+  const notas=Object.fromEntries(SEGS.map(([k])=>[k,notaRegiao(pre,k,x[pre+k],f)])),cores=Object.fromEntries(SEGS.map(([k])=>[k,CORES_REG[notas[k].n]]));
+  const chama=SEGS.filter(s=>x[pre+s[0]]).map(([k,nome,lado,px,py])=>{
+    const n=notas[k],xp=lado<0?px:200-px,y=k==='tr'?180:py-14,tx=lado<0?-84:284,a=lado<0?'start':'end';
+    return `<path class="fio" d="M${tx} ${y+8}H${lado<0?8:192}L${xp} ${k==='tr'?165:py}"/><circle cx="${xp}" cy="${k==='tr'?165:py}" r="4" fill="#fff"/>
+    <text x="${tx}" y="${y}" text-anchor="${a}" class="vl">${txt1(x[pre+k])} kg</text>${n.txt?`<text x="${tx}" y="${y+27}" text-anchor="${a}" class="rt">${fmt(Math.round(n.pct*10)/10)}%</text><text x="${tx}" y="${y+46}" text-anchor="${a}" class="rt" style="fill:${cores[k]};font-weight:700">${n.txt}</text>`:''}`}).join('');
+  const selo=(cx,t)=>`<circle cx="${cx}" cy="34" r="17" fill="none" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="41" text-anchor="middle" class="rt">${t}</text>`;
+  return `<div class="card"><h2>${SEG_TIT[pre]}</h2>${chips('vista',[[0,'Frente'],[1,'Costas']],ui.costas?1:0)}<svg viewBox="-88 0 376 430" class="holo" style="max-width:100%" role="img" aria-label="${SEG_TIT[pre]}">${selo(40,'E')}${selo(160,'D')}${bonecoRegioes(cores,ui.costas)}${chama}</svg>
+    <div class="mut" style="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center">${[['bom','bom'],['neutro',pre==='sm_'?'quase lá':'baixa'],['ruim',pre==='sm_'?'abaixo':'alta']].map(([k,r])=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${CORES_REG[k]};margin-right:6px"></i>${r}</span>`).join('')}</div>
+    <p class="mut" style="margin-top:6px">${f?'A porcentagem usa um padrão estimado pela sua altura e sexo, e pode diferir um pouco da do aparelho.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
+}
+function corpoRegioes(x,f){
+  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">Para pintar braços, tronco e pernas, preencha "Músculo em cada parte" e "Gordura em cada parte" com os números do relatório.</p>${bt('novaBio','Preencher agora','wide',x.id)}</div>`;
+}
+
+/* comparar duas medições, com as datas que a pessoa escolher */
+function telaComparar(){
+  const l=medicoes(),a=S.corpo[ui.cmpA]?.peso?S.corpo[ui.cmpA]:l[0],b=S.corpo[ui.cmpB]?.peso?S.corpo[ui.cmpB]:l.at(-1),f=faixas();
+  const data=id=>br(id)+'/'+id.slice(2,4),sel=(id,rot,v)=>`<div><label for="${id}">${rot}</label><select id="${id}">${l.slice().reverse().map(y=>`<option value="${y.id}" ${y.id===v?'selected':''}>${data(y.id)}</option>`).join('')}</select></div>`;
+  /* sinal: 1 = subir é bom, -1 = descer é bom, 0 = só informa */
+  const LINHAS=[['Pontuação',y=>y.score,'',1],['Peso',y=>y.peso,' kg',0],['Gordura corporal',y=>y.gord,' %',-1],['Gordura',y=>kgDe(y,'gkg'),' kg',-1],['Músculo',y=>kgDe(y,'musc'),' kg',1],['Músculo esquelético',y=>kgDe(y,'msk'),' kg',1],['Água',y=>kgDe(y,'agua'),' kg',0],['Proteína',y=>kgDe(y,'prot'),' kg',1],['Gordura visceral',y=>y.visc,'',-1],['Metabolismo basal',y=>y.tmb,' kcal',1],
+    ...SEGS.map(([k,n])=>['Músculo: '+n.toLowerCase(),y=>y['sm_'+k],' kg',1]),...SEGS.map(([k,n])=>['Gordura: '+n.toLowerCase(),y=>y['sg_'+k],' kg',-1])];
+  const linhas=LINHAS.map(([n,fn,un,sinal])=>{const x=num(fn(a)),y=num(fn(b));if(!x||!y)return '';const d=Math.round((y-x)*10)/10,cor=!d||!sinal?'var(--mut)':d*sinal>0?CORES_REG.bom:CORES_REG.ruim;
+    return `<div class="list"><span class="grow">${n}<div class="mut">${txt1(x)}${un} → ${txt1(y)}${un}</div></span><b style="color:${cor}">${d>0?'▲ +':d<0?'▼ ':''}${d?txt1(d):'igual'}</b></div>`}).join('');
+  const figura=(x,pre)=>{const cores=Object.fromEntries(SEGS.map(([k])=>[k,CORES_REG[notaRegiao(pre,k,x[pre+k],f).n]]));
+    return `<figure style="margin:0;flex:1;min-width:0;text-align:center"><svg viewBox="0 0 200 430" style="width:100%;max-width:170px;height:auto" role="img" aria-label="corpo em ${data(x.id)}">${bonecoRegioes(cores,false)}</svg><figcaption class="mut">${data(x.id)}</figcaption></figure>`};
+  return `<div class="card"><h2>Comparar medições</h2><div class="grid2">${sel('cmp_a','Antes',a.id)}${sel('cmp_b','Depois',b.id)}</div></div>
+  ${['sm_','sg_'].filter(p=>SEGS.some(s=>a[p+s[0]]||b[p+s[0]])).map(p=>`<div class="card"><h2>${SEG_TIT[p]}</h2><div style="display:flex;gap:10px">${figura(a,p)}${figura(b,p)}</div></div>`).join('')}
+  <div class="card"><h2>O que mudou</h2>${a.id===b.id?'<div class="mut">Escolha duas datas diferentes.</div>':linhas}<p class="mut" style="margin-top:6px">Verde: mudou para melhor. Vermelho: para pior.</p></div>
+  ${bt('voltar','Fechar','ac wide')}`;
+}
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='cmp_a'||id==='cmp_b'){ui[id==='cmp_a'?'cmpA':'cmpB']=e.target.value;render()}});
 function tipoCorpo(imc,g,sexo){
   const [g1,g2]=sexo==='F'?[18,28]:[10,20],W=300,H=220;
   const x=v=>Math.max(6,Math.min(W-6,v<g1?v/g1*100:v<g2?100+(v-g1)/(g2-g1)*100:200+(v-g2)/15*100));
@@ -3157,6 +3204,7 @@ function formBio(){
 V.bio=()=>{
   if(ui.form==='bio')return formBio();
   const p=perfil(),l=medicoes();
+  if(ui.form==='comparar'&&l.length>1)return telaComparar();
   const perf=p.altura?'':`<div class="card"><h2>Seu perfil</h2><p class="mut">Com altura e sexo aparecem as faixas normais e o IMC.</p><div class="grid3">${campo('p_altura','Altura (cm)',p.altura,'numeric')}${campo('p_idade','Idade',p.idade,'numeric')}<div><label for="p_sexo">Sexo</label><select id="p_sexo"><option value="M" ${p.sexo==='M'?'selected':''}>Masc.</option><option value="F" ${p.sexo==='F'?'selected':''}>Fem.</option></select></div></div></div>`;
   const novo=bt('novaBio','+ Registrar medição','ac wide','');
   if(!l.length)return `${cartaoMetas()}${perf}<div class="card"><h2>Composição corporal</h2><p class="mut">Registre o relatório da bioimpedância, ou pese na balança, para ver pontuação, faixas normais e evolução.</p>${novo}</div>`;
@@ -3165,15 +3213,15 @@ V.bio=()=>{
   const partes=[['Água',kgDe(x,'agua'),'#38bdf8'],['Proteína',kgDe(x,'prot'),'#34d399'],['Gordura',gkg,'#fbbf24'],['Sais minerais',kgDe(x,'osso'),'#a78bfa']].filter(y=>y[1]);
   const C=2*Math.PI*44,mud=(rot,a,b,un)=>a&&b?`<div><b>${dif(a,b)}${un}</b><span>${rot}</span></div>`:'';
   const outros=[['Gordura visceral',x.visc,''],['Metabolismo basal',x.tmb,' kcal'],['Massa livre de gordura',livre&&r1v(livre),' kg'],['Gordura subcutânea',x.sub,'%'],['SMI',x.smi,' kg/m²'],['Idade do corpo',x.idadec,' anos'],['Cintura/quadril',x.whr,'']].filter(y=>y[1]);
-  return `${cartaoMetas()}${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}
+  return `${l.length>1?bt('comparar','⇄ Comparar duas medições','ac wide'):''}${cartaoMetas()}${l.length>1?`<div class="chips datas">${l.slice(-8).reverse().map(y=>bt('bioVer',br(y.id)+'/'+y.id.slice(2,4),'sm'+(y===x?' ac':''),y.id)).join('')}</div>`:''}
   <div class="topo"><div class="card placar">${x.score?`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" class="marcas"/><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="5"/><circle class="arco" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*Math.min(1,x.score/100)} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" font-size="30" font-weight="700" fill="var(--txt)">${x.score}</text><text x="50" y="72" text-anchor="middle" font-size="9" fill="var(--mut)">de 100 pontos</text></svg>`:''}
     <div><div class="big">${txt1(x.peso)} kg</div><div class="mut">medição de ${br(x.id)}/${x.id.slice(2,4)}</div>${imc?`<div class="mut">IMC ${txt1(imc)}</div>`:''}</div></div>
   ${ant?`<div class="numeros">${mud('peso',ant.peso,x.peso,' kg')}${mud('músculo',kgDe(ant,'musc'),kgDe(x,'musc'),' kg')}${mud('gordura',ant.gord,x.gord,'%')}</div>`:''}</div>
+  ${corpoRegioes(x,f)}
   ${partes.length>1?`<div class="card"><h2>Composição</h2><div class="row">${rosca(partes,txt1(x.peso),'kg')}<div class="grow">${partes.map(([n,v,c])=>`<div class="list"><span class="grow"><i class="ponto-c" style="background:${c}"></i>${n}</span><b>${txt1(v)} kg</b></div>`).join('')}</div></div></div>`:''}
   <div class="card"><h2>Análise geral</h2>${regua('Peso',x.peso,f?.peso,'kg')}${regua('Músculo',kgDe(x,'musc'),f?.musc,'kg')}${regua('Músculo esquelético',kgDe(x,'msk'),f?.msk,'kg')}${regua('Gordura corporal',gkg,f?.gkg,'kg')}${regua('Água',kgDe(x,'agua'),f?.agua,'kg')}${regua('Proteína',kgDe(x,'prot'),f?.prot,'kg')}${regua('Sais minerais',kgDe(x,'osso'),f?.osso,'kg')}</div>
   <div class="card"><h2>Obesidade</h2>${regua('IMC',imc,f?.imc,'')}${regua('Taxa de gordura',x.gord,f?.gord,'%')}</div>
   ${alvo?`<div class="card"><h2>Controle de peso</h2>${[['Peso alvo'+(meu?' (escolhido por você)':' (sugerido)'),txt1(alvo)+' kg'],[dAlvo>0?'Falta ganhar':dAlvo<0?'Falta perder':'Diferença',sinal(dAlvo)+' kg']].map(y=>`<div class="list"><span>${y[0]}</span><b>${y[1]}</b></div>`).join('')}${bt('pesoAlvo','Escolher meu peso alvo','wide')}</div>`:''}
-  ${avancado()?figuraSeg(x,'sm_','Equilíbrio muscular')+figuraSeg(x,'sg_','Gordura por parte'):''}
   ${avancado()&&imc&&x.gord?tipoCorpo(imc,x.gord,p.sexo):''}
   ${avancado()&&outros.length?`<div class="card"><h2>Outros indicadores</h2>${outros.map(y=>`<div class="list"><span>${y[0]}</span><b>${fmt(y[1])}${y[2]}</b></div>`).join('')}</div>`:''}
   ${l.length>1?[['Peso',y=>y.peso,'kg'],['Massa muscular',y=>r1v(kgDe(y,'musc')),'kg'],['Gordura corporal',y=>y.gord,'%']].map(([n,fn,un])=>{const d=l.filter(fn).map(y=>[y.id,fn(y)]).slice(-20);return d.length>1?`<div class="card"><h2>${n}</h2>${desenha(d,un,{titulo:n})}</div>`:''}).join(''):''}
