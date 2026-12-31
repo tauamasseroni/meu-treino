@@ -1215,8 +1215,26 @@ function composicao(altura,pesoBruto,imp){
   const s0=imp[0]*0.826,s5=imp[5]<=imp[0]?imp[5]*0.826:s0-3;
   const gorduraKg=peso*-0.138+altura*0.164+imc*2.657+imp[2]*-0.053+imp[1]*-0.000491+s0*-0.03+imp[4]*-0.127+imp[3]*-0.052+imp[7]*0.07+imp[6]*0.019+s5*0.439+imp[9]*0.153+imp[8]*0.07-88.052;
   const pct=Math.min(60,Math.max(3,gorduraKg/peso*100)),gkg=arred1(pct/100*peso),magra=peso-gkg,agua=magra*0.733;
-  return {peso:r1(peso),imc:r1(imc),gord:r1(pct),agua:r1(agua/peso*100),musc:r1((magra*0.733+magra*0.2)/peso*100),osso:r1(magra*0.067),
+  const gord=r1(pct),musc=r1((magra*0.733+magra*0.2)/peso*100);
+  return {peso:r1(peso),imc:r1(imc),gord,agua:r1(agua/peso*100),musc,osso:r1(magra*0.067),imp:[...imp],
+    msk:r1(agua*0.834-2.627),sub:r1((gord*-0.0002+0.72)*gord),...porParte(altura,peso*musc/100,peso*gord/100,imp),
     visc:Math.min(20,Math.max(1,Math.trunc(magra*-0.029+gkg*0.502-0.477))),prot:r1(magra*0.2/peso*100),tmb:Math.trunc(magra*21.6+370)};
+}
+/* braços, tronco e pernas. A balança manda 10 leituras: tronco, braço direito, braço esquerdo, perna esquerda
+   e perna direita, em duas frequências. O músculo do corpo todo é repartido conforme a leitura de cada parte;
+   as proporções e leituras de referência vieram de um relatório real do aparelho. A gordura segue só a proporção. */
+const PARTES=[['tr',0,22.05,.4662,.4899],['bd',1,318.6,.0587,.0537],['be',2,318.6,.0587,.0537],['pe',3,255.8,.1744,.1577],['pd',4,255.8,.1744,.1577]];
+function porParte(altura,musculo,gordura,imp){
+  const q=PARTES.map(([k,i,ref])=>Math.sqrt(ref/((imp[i]+imp[i+5])/2*(k==='tr'?0.826:1)))),g=PARTES.reduce((a,p,n)=>a+p[3]*q[n],0)/PARTES.reduce((a,p)=>a+p[3],0),o={};
+  PARTES.forEach(([k,,,m,f],n)=>{o['sm_'+k]=r1(musculo*m*q[n]/g);o['sg_'+k]=r1(gordura*f)});
+  o.smi=r1((o.sm_bd+o.sm_be+o.sm_pd+o.sm_pe)/(altura/100)**2);
+  return o;
+}
+/* idade do corpo: a idade real, ajustada pela faixa de gordura */
+function idadeCorpo(idade,gord,sexo){
+  if(!idade||!gord)return 0;
+  const faixas=sexo==='F'?[[24,-3],[28,-2],[32,-1],[35,1],[38,2],[42,3],[45,4],[46,0]]:[[14,-3],[19,-2],[24,-1],[27,1],[30,2],[33,3],[36,4]];
+  return idade<10?idade:idade+(faixas.find(x=>gord<x[0])?.[1]??5);
 }
 const soma=q=>{let s=0;for(let i=3;i<=18;i++)s+=q[i];return s&0x1F};
 let ble={seq:0,buf:[],falta:0,escr:null,fila:Promise.resolve(),dev:null};
@@ -1261,6 +1279,7 @@ function chegou(q){
     if(ui.bal.gramas===gramas&&(ui.bal.temImp||!temImp))return;
     ui.bal.gramas=gramas;ui.bal.temImp=temImp;
     const p=perfil(),c=composicao(num(p.altura),gramas/1000,imp);
+    if(c){const i=idadeCorpo(num(p.idade),c.gord,p.sexo);if(i)c.idadec=i}
     ui.bal.res=c||{peso:r1(gramas/1000)};
     ui.bal.status=c?'Medição completa':'Só veio o peso. Suba de novo, descalço, segurando a barra de mão com os braços esticados, e só desça quando o visor da balança terminar.';
     anota('impedâncias: '+imp.join(', '));
@@ -3222,10 +3241,10 @@ function figuraSeg(x,pre,f){
   const selo=(cx,t)=>`<circle cx="${cx}" cy="34" r="17" fill="none" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="41" text-anchor="middle" class="rt">${t}</text>`;
   return `<div class="card"><h2>${SEG_TIT[pre]}</h2>${chips('vista',[[0,'Frente'],[1,'Costas']],ui.costas?1:0)}<svg viewBox="-88 0 376 430" class="holo" style="max-width:100%" role="img" aria-label="${SEG_TIT[pre]}">${selo(40,'E')}${selo(160,'D')}${bonecoRegioes(cores,ui.costas)}${chama}</svg>
     <div class="mut" style="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center">${[['bom','bom'],['neutro',pre==='sm_'?'quase lá':'baixa'],['ruim',pre==='sm_'?'abaixo':'alta']].map(([k,r])=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${CORES_REG[k]};margin-right:6px"></i>${r}</span>`).join('')}</div>
-    <p class="mut" style="margin-top:6px">${f?'A porcentagem usa um padrão estimado pela sua altura e sexo, e pode diferir um pouco da do aparelho.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
+    <p class="mut" style="margin-top:6px">${f?'Os valores por parte e as porcentagens são estimativas do app, feitas com a leitura da balança e a sua altura e sexo.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
 }
 function corpoRegioes(x,f){
-  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">A balança por Bluetooth manda só os números do corpo inteiro. Os de cada braço, perna e tronco quem calcula é o app Relax Fit: copie do relatório dele para pintar o corpo.</p>${bt('novaBio','Preencher agora','wide',x.id)}</div>`;
+  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">Para pintar braços, tronco e pernas, pese pela balança, descalço e segurando a barra de mão até o fim.</p>${bt('irPara','Pesar agora','wide','corpo')}</div>`;
 }
 
 /* comparar duas medições, com as datas que a pessoa escolher */
@@ -3258,7 +3277,7 @@ function formBio(){
   const x=S.corpo[ui.bioDia]||{},v=(k,r)=>campo('b_'+k,r,x[k]?fmt(x[k]):''),kg=(k,r)=>campo('b_'+k,r,kgDe(x,k)?txt1(kgDe(x,k)):'');
   const seg=pre=>SEGS.map(s=>v(pre+s[0],s[1])).join('');
   return `<div class="card"><h2>Registrar medição</h2><label for="b_data">Dia da medição</label><input id="b_data" type="date" value="${ui.bioDia}">
-  <p class="mut" style="margin-top:6px">Copie do relatório do Relax Fit. Só o peso é obrigatório. Campo vazio depois da leitura por Bluetooth é número que só o Relax Fit calcula.</p>
+  <p class="mut" style="margin-top:6px">A leitura pela balança já preenche sozinha. Aqui você registra ou corrige à mão; só o peso é obrigatório.</p>
   <h3>Composição, em kg</h3><div class="grid2">${v('peso','Peso')}${kg('gkg','Gordura corporal')}${kg('musc','Músculo')}${kg('msk','Músculo esquelético')}${kg('agua','Água corporal')}${kg('prot','Proteína')}${kg('osso','Sal inorgânico')}${v('score','Pontuação (0 a 100)')}</div>
   <h3>Outros indicadores</h3><div class="grid2">${v('visc','Gordura visceral')}${v('tmb','Metabolismo basal (kcal)')}${v('sub','Gordura subcutânea (%)')}${v('smi','SMI (kg/m²)')}${v('idadec','Idade do corpo')}${v('whr','Cintura/quadril (WHR)')}</div>
   <h3>Músculo em cada parte (kg)</h3><div class="grid2">${seg('sm_')}</div>
