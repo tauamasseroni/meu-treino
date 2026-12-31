@@ -2450,7 +2450,7 @@ const ACOES={
     ['kcal','p','c','g','agua'].forEach(k=>{if(v(k)&&v(k)!==sug[k])novas[k]=v(k)});put('cfg','cfg',{...S.cfg.cfg,metas:novas});ui.form=null;
     const m=metas(),soma=m.p*4+m.c*4+m.g*9;const alt=num(perfil().altura)/100;aviso(alt&&m.kcal&&num(S.cfg.cfg.metas.peso)&&num(S.cfg.cfg.metas.peso)<18.5*alt*alt?'Metas salvas. Atenção: esse peso alvo fica abaixo da faixa saudável para a sua altura':Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
   metasAuto:()=>{const {peso,gordura}=S.cfg.cfg?.metas||{};put('cfg','cfg',{...S.cfg.cfg,metas:peso||gordura?{...(peso&&{peso}),...(gordura&&{gordura})}:null});ui.form=null},
-  vista:v=>ui.costas=+v===1,
+  vista:v=>{ui.costas=+v===1},
   comparar:()=>{ui.form='comparar';ui.edit=null;$('#main').scrollTop=0},
   pesoAlvo:()=>{ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
   ajustes:()=>{ui.form='ajustes';ui.edit=null;$('#main').scrollTop=0},
