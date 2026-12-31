@@ -1653,14 +1653,16 @@ const pesagens=()=>Object.values(S.corpo).filter(x=>x.peso).sort((a,b)=>a.id.loc
 const refAgora=()=>{const h=new Date().getHours();return h<11?'cafe':h<15?'almoco':h<18?'lanche':'jantar'};
 
 /* metas: as escolhidas pela pessoa ou uma estimativa a partir do peso e do perfil */
-function metas(){
-  const m=S.cfg.cfg?.metas||{},p=perfil(),peso=pesagens().at(-1)?.peso||0;
+function metas(troca){
+  const m=troca||S.cfg.cfg?.metas||{},alvo=num(m.peso),p=perfil(),peso=pesagens().at(-1)?.peso||0;
   let kcal=2000,prot=100,ag=2500,estimada=false;
   if(peso&&num(p.altura)&&num(p.idade)){
     const obj=equip().objetivo;
     const basal=10*peso+6.25*num(p.altura)-5*num(p.idade)+(p.sexo==='M'?5:-161);
-    kcal=Math.round((basal*1.45+(obj==='Ganhar massa'?300:obj==='Emagrecer'?-400:0))/50)*50;
-    prot=Math.round(peso*1.8/5)*5;ag=Math.round(peso*35/100)*100;estimada=true;
+    /* com peso alvo escolhido, é ele que diz se é para descer, subir ou manter */
+    const ajuste=alvo?(alvo<peso-.5?-400:alvo>peso+.5?300:0):obj==='Ganhar massa'?300:obj==='Emagrecer'?-400:0;
+    kcal=Math.round((basal*1.45+ajuste)/50)*50;
+    prot=Math.round((alvo||peso)*1.8/5)*5;ag=Math.round(peso*35/100)*100;estimada=true;
   }
   const k=m.kcal||kcal,pr=m.p||prot,gor=m.g||Math.round(k*.25/9/5)*5,car=m.c||Math.max(0,Math.round((k-pr*4-gor*9)/4/5)*5);  /* gordura 25% das calorias, carboidrato com o resto */
   return {kcal:k,p:pr,c:car,g:gor,agua:m.agua||ag,propria:!!m.kcal,estimada};
@@ -2019,7 +2021,7 @@ function comidaSimples(d){
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='prato')return cartaoPrato();
-  if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas por dia</h2>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
+  if(ui.form==='metas'){const m=metas();return `<div class="card"><h2>Minhas metas</h2>${campo('g_peso','Peso alvo (kg)',S.cfg.cfg?.metas?.peso?fmt(S.cfg.cfg.metas.peso):'','decimal')}<p class="mut" style="margin:6px 0 12px">Ao mudar o peso alvo, as metas do dia são recalculadas. Você ainda pode ajustar qualquer uma.</p>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
     <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
   return `<div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
@@ -2284,9 +2286,12 @@ const ACOES={
   agua:v=>{const d=S.tab==='comida'?ui.data:hoje(),t=Math.max(0,agua(d)+ +v);put('comida','agua_'+d,{id:'agua_'+d,data:d,agua:t});if(S.tab==='inicio')aviso('Água: '+t+' ml')},
   dia:v=>{ui.data=somaDias(ui.data,+v)},
   metas:()=>ui.form='metas',
-  salvarMetas:()=>{const v=k=>num($('#g_'+k).value);put('cfg','cfg',{...S.cfg.cfg,metas:{kcal:v('kcal'),p:v('p'),c:v('c'),g:v('g'),agua:v('agua')}});ui.form=null;
-    const m=metas(),soma=m.p*4+m.c*4+m.g*9;aviso(Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
-  metasAuto:()=>{put('cfg','cfg',{...S.cfg.cfg,metas:null});ui.form=null},
+  salvarMetas:()=>{const v=k=>num($('#g_'+k).value),peso=v('peso')>=30&&v('peso')<=300?v('peso'):0,sug=metas({peso}),novas=peso?{peso}:{};
+    /* só guarda o que a pessoa mudou: o resto continua se recalculando sozinho */
+    ['kcal','p','c','g','agua'].forEach(k=>{if(v(k)&&v(k)!==sug[k])novas[k]=v(k)});put('cfg','cfg',{...S.cfg.cfg,metas:novas});ui.form=null;
+    const m=metas(),soma=m.p*4+m.c*4+m.g*9;const alt=num(perfil().altura)/100;aviso(alt&&m.kcal&&num(S.cfg.cfg.metas.peso)&&num(S.cfg.cfg.metas.peso)<18.5*alt*alt?'Metas salvas. Atenção: esse peso alvo fica abaixo da faixa saudável para a sua altura':Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
+  metasAuto:()=>{const peso=S.cfg.cfg?.metas?.peso;put('cfg','cfg',{...S.cfg.cfg,metas:peso?{peso}:null});ui.form=null},
+  pesoAlvo:()=>{S.tab='comida';ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
   del:v=>{const [col,id]=v.split('/'),antes=S[col][id];if(!antes)return;put(col,id,null);aviso('Apagado',()=>put(col,id,antes))},
   desfazer:()=>{desfazer?.();desfazer=null;$('#aviso').classList.remove('on')},
   selDia:v=>{ui.diaSel=ui.diaSel===v?'':v},
@@ -2652,6 +2657,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='fala'){ui.fala=t.value;ui.lido=null}
+  if(t.id==='g_peso'){const v=num(t.value);if(v>=30&&v<=300||!t.value){const n=metas({peso:v,agua:S.cfg.cfg?.metas?.agua});['kcal','p','c','g','agua'].forEach(k=>{const c=$('#g_'+k);if(c)c.value=n[k]})}}
   if(t.id==='ped'){ui.q.r.pedido=t.value.slice(0,200);$('#ped_lido').textContent=entendi(t.value)}
   if(t.id==='s_pesos'&&ui.fora)ui.fora.pesos=t.value;
   if(t.id?.startsWith('q_'))guardaEquip({[t.id.slice(2)]:t.value});
@@ -3107,7 +3113,7 @@ V.bio=()=>{
   const novo=bt('novaBio','+ Registrar medição','ac wide','');
   if(!l.length)return `${perf}<div class="card"><h2>Composição corporal</h2><p class="mut">Registre o relatório da bioimpedância, ou pese na balança, para ver pontuação, faixas normais e evolução.</p>${novo}</div>`;
   const x=l.find(y=>y.id===ui.bioVer)||l.at(-1),ant=l[l.indexOf(x)-1],f=faixas(),h=num(p.altura)/100,imc=h?x.peso/(h*h):x.imc||0;
-  const gkg=kgDe(x,'gkg'),livre=gkg?x.peso-gkg:0,alvo=livre&&f?Math.min(x.peso>f.peso[1]?f.peso[1]:x.peso,livre/(p.sexo==='F'?.77:.85)):0,ctrlG=alvo?Math.min(0,alvo-x.peso):0;
+  const gkg=kgDe(x,'gkg'),livre=gkg?x.peso-gkg:0,meu=num(S.cfg.cfg?.metas?.peso),alvo=meu||(livre&&f?Math.min(x.peso>f.peso[1]?f.peso[1]:x.peso,livre/(p.sexo==='F'?.77:.85)):0),dAlvo=alvo?(meu?alvo-x.peso:Math.min(0,alvo-x.peso)):0,sinal=n=>(n>0?'+':'')+txt1(n);
   const partes=[['Água',kgDe(x,'agua'),'#38bdf8'],['Proteína',kgDe(x,'prot'),'#34d399'],['Gordura',gkg,'#fbbf24'],['Sais minerais',kgDe(x,'osso'),'#a78bfa']].filter(y=>y[1]);
   const C=2*Math.PI*44,mud=(rot,a,b,un)=>a&&b?`<div><b>${dif(a,b)}${un}</b><span>${rot}</span></div>`:'';
   const outros=[['Gordura visceral',x.visc,''],['Metabolismo basal',x.tmb,' kcal'],['Massa livre de gordura',livre&&r1v(livre),' kg'],['Gordura subcutânea',x.sub,'%'],['SMI',x.smi,' kg/m²'],['Idade do corpo',x.idadec,' anos'],['Cintura/quadril',x.whr,'']].filter(y=>y[1]);
@@ -3118,7 +3124,7 @@ V.bio=()=>{
   ${partes.length>1?`<div class="card"><h2>Composição</h2><div class="row">${rosca(partes,txt1(x.peso),'kg')}<div class="grow">${partes.map(([n,v,c])=>`<div class="list"><span class="grow"><i class="ponto-c" style="background:${c}"></i>${n}</span><b>${txt1(v)} kg</b></div>`).join('')}</div></div></div>`:''}
   <div class="card"><h2>Análise geral</h2>${regua('Peso',x.peso,f?.peso,'kg')}${regua('Músculo',kgDe(x,'musc'),f?.musc,'kg')}${regua('Músculo esquelético',kgDe(x,'msk'),f?.msk,'kg')}${regua('Gordura corporal',gkg,f?.gkg,'kg')}${regua('Água',kgDe(x,'agua'),f?.agua,'kg')}${regua('Proteína',kgDe(x,'prot'),f?.prot,'kg')}${regua('Sais minerais',kgDe(x,'osso'),f?.osso,'kg')}</div>
   <div class="card"><h2>Obesidade</h2>${regua('IMC',imc,f?.imc,'')}${regua('Taxa de gordura',x.gord,f?.gord,'%')}</div>
-  ${alvo?`<div class="card"><h2>Controle de peso</h2>${[['Peso alvo',txt1(alvo)+' kg'],['Ajuste de peso',txt1(Math.min(0,alvo-x.peso))+' kg'],['Ajuste de gordura',txt1(ctrlG)+' kg']].map(y=>`<div class="list"><span>${y[0]}</span><b>${y[1]}</b></div>`).join('')}</div>`:''}
+  ${alvo?`<div class="card"><h2>Controle de peso</h2>${[['Peso alvo'+(meu?' (escolhido por você)':' (sugerido)'),txt1(alvo)+' kg'],[dAlvo>0?'Falta ganhar':dAlvo<0?'Falta perder':'Diferença',sinal(dAlvo)+' kg']].map(y=>`<div class="list"><span>${y[0]}</span><b>${y[1]}</b></div>`).join('')}${bt('pesoAlvo','Escolher meu peso alvo','wide')}</div>`:''}
   ${figuraSeg(x,'sm_','Equilíbrio muscular')}${figuraSeg(x,'sg_','Gordura por parte')}
   ${imc&&x.gord?tipoCorpo(imc,x.gord,p.sexo):''}
   ${outros.length?`<div class="card"><h2>Outros indicadores</h2>${outros.map(y=>`<div class="list"><span>${y[0]}</span><b>${fmt(y[1])}${y[2]}</b></div>`).join('')}</div>`:''}
