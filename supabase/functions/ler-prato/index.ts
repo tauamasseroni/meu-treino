@@ -30,6 +30,40 @@ const ESQUEMA = lista(objeto({
 // o primeiro é o fixado; os outros entram se ele sair do ar ou estiver sobrecarregado (o último é o mais leve)
 const MODELOS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
 
+// chama o primeiro modelo; se em 8 s não respondeu (ou falhou), chama o próximo sem desistir dele. Vale o que chegar antes.
+function corrida(pedir: (modelo: string, sinal: AbortSignal) => Promise<any[]>): Promise<{ achados?: any[]; status: number }> {
+  return new Promise((entregar) => {
+    const cancela = new AbortController();
+    let proximo = 0, vivos = 0, status = 0, acabou = false, relogio: number | undefined;
+    const acabar = (achados?: any[]) => {
+      acabou = true;
+      clearTimeout(relogio);
+      cancela.abort();
+      entregar({ achados, status });
+    };
+    const lancar = () => {
+      clearTimeout(relogio);
+      const modelo = MODELOS[proximo++];
+      vivos++;
+      if (proximo < MODELOS.length) relogio = setTimeout(lancar, ESPERA);
+      pedir(modelo, AbortSignal.any([cancela.signal, AbortSignal.timeout(LIMITE)])).then(
+        (achados) => { if (!acabou) acabar(achados); },
+        (e) => {
+          if (acabou) return;
+          vivos--;
+          status = e.status ?? status;
+          console.error(modelo, e.message);
+          if (status === 400 || status === 401 || status === 403) acabar();
+          else if (proximo < MODELOS.length) lancar();
+          else if (!vivos) acabar();
+        },
+      );
+    };
+    lancar();
+  });
+}
+const ESPERA = 8_000, LIMITE = 30_000;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return responder({ erro: "metodo" }, 405);
@@ -57,48 +91,41 @@ Deno.serve(async (req) => {
     generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA },
   });
 
-  // duas voltas pelos modelos: o pico do Google costuma passar em segundos. Nada começa depois de 75 s.
-  let status = 0;
-  const inicio = Date.now();
-  for (const [vez, modelo] of [...MODELOS, ...MODELOS].entries()) {
-    if (Date.now() - inicio > 75_000) break;
-    if (vez === MODELOS.length) {
-      if (status !== 503 && status !== 429) break;
-      await new Promise((ok) => setTimeout(ok, 6_000));
-    }
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-        method: "POST",
-        headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
-        body: corpo,
-        signal: AbortSignal.timeout(30_000),
-      });
-      status = r.status;
-      if (!r.ok) {
-        console.error(modelo, status, (await r.text()).slice(0, 500));
-        if (status === 404 || status === 429 || status >= 500) continue;
-        break;
-      }
-      const j = await r.json();
-      const saida = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-      const achados = JSON.parse(saida);
-      if (!Array.isArray(achados)) throw new Error("formato");
-      const n = (v: unknown) => Math.max(0, Math.round(Number(v) * 10) / 10 || 0);
-      return responder({
-        itens: achados.slice(0, 20).map((x) => ({
-          nome: String(x?.nome ?? "Alimento").slice(0, 50),
-          gramas: n(x?.gramas), kcal: n(x?.kcal), p: n(x?.p), c: n(x?.c), g: n(x?.g),
-          perguntas: (Array.isArray(x?.perguntas) ? x.perguntas : []).slice(0, 3).map((q: any) => ({
-            pergunta: String(q?.pergunta ?? "").slice(0, 80),
-            opcoes: (Array.isArray(q?.opcoes) ? q.opcoes : []).slice(0, 4).map((o: any) => ({
-              texto: String(o?.texto ?? "").slice(0, 30), kcal: n(o?.kcal), p: n(o?.p), c: n(o?.c), g: n(o?.g),
-            })),
-          })).filter((q: any) => q.pergunta && q.opcoes.length > 1),
-        })),
-      });
-    } catch (e) {
-      console.error(modelo, e);
-    }
+  const pedir = async (modelo: string, sinal: AbortSignal) => {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
+      body: corpo,
+      signal: sinal,
+    });
+    if (!r.ok) throw Object.assign(new Error(`${r.status} ${(await r.text()).slice(0, 500)}`), { status: r.status });
+    const j = await r.json();
+    const saida = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+    const achados = JSON.parse(saida);
+    if (!Array.isArray(achados)) throw new Error("formato");
+    return achados;
+  };
+
+  // duas voltas: o pico do Google costuma passar em segundos
+  let { achados, status } = await corrida(pedir);
+  if (!achados && (status === 503 || status === 429)) {
+    await new Promise((ok) => setTimeout(ok, 4_000));
+    ({ achados, status } = await corrida(pedir));
+  }
+  if (achados) {
+    const n = (v: unknown) => Math.max(0, Math.round(Number(v) * 10) / 10 || 0);
+    return responder({
+      itens: achados.slice(0, 20).map((x) => ({
+        nome: String(x?.nome ?? "Alimento").slice(0, 50),
+        gramas: n(x?.gramas), kcal: n(x?.kcal), p: n(x?.p), c: n(x?.c), g: n(x?.g),
+        perguntas: (Array.isArray(x?.perguntas) ? x.perguntas : []).slice(0, 3).map((q: any) => ({
+          pergunta: String(q?.pergunta ?? "").slice(0, 80),
+          opcoes: (Array.isArray(q?.opcoes) ? q.opcoes : []).slice(0, 4).map((o: any) => ({
+            texto: String(o?.texto ?? "").slice(0, 30), kcal: n(o?.kcal), p: n(o?.p), c: n(o?.c), g: n(o?.g),
+          })),
+        })).filter((q: any) => q.pergunta && q.opcoes.length > 1),
+      })),
+    });
   }
   if (status === 429) return responder({ erro: "limite" }, 429);
   if (status === 400 || status === 401 || status === 403) return responder({ erro: "chave_ruim" }, 502);
