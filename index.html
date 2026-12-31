@@ -2350,20 +2350,22 @@ async function conferirIA(){
   }catch(e){}
 }
 /* dois pratos, uma conta só: todas as fotos vão juntas e a leitura soma tudo */
-const MAX_FOTOS=4,LIMITE_HEIC=5*1024*1024;
+const MAX_FOTOS=4,LIMITE_HEIC=12*1024*1024;
 const heic=d=>/^data:image\/hei[cf]/.test(d);
 /* a foto HEIC o navegador não abre, mas o Gemini abre: vai como veio */
 async function prepararFotoPrato(a){
   try{return await prepararArquivo(a,1100)}
   catch(err){
     if(!lendoAuto()||!/hei[cf]/i.test(a.type+a.name))throw err;
-    if(a.size>LIMITE_HEIC)throw new Error('Essa foto passa de 5 MB. Tire um print dela e use o print.');
+    if(a.size>LIMITE_HEIC)throw new Error('Essa foto passa de 12 MB. Tire um print dela e use o print.');
     const d=await new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=erro;r.readAsDataURL(a)});
     return 'data:image/'+(/heif/i.test(a.type+a.name)?'heif':'heic')+';base64,'+d.slice(d.indexOf(',')+1);
   }
 }
 function trocarFotos(fotos){
   const f=ui.prato;
+  /* o Gemini recebe no máximo uns 20 MB por vez */
+  if(fotos.reduce((t,d)=>t+d.length,0)>19e6){aviso('As fotos juntas ficaram grandes demais. Mande menos fotos em alta, ou um print delas.');return}
   Object.assign(f,{fotos,img:fotos[0]||'',resp:'',msg:'',erro:'',itens:null,lendo:false,bebida:'',aberto:null});
   render();if(fotos.length&&lendoAuto())lerFotoPrato();
 }

@@ -63,7 +63,7 @@ function corrida(pedir: (modelo: string, sinal: AbortSignal) => Promise<any[]>):
     lancar();
   });
 }
-const ESPERA = 8_000, LIMITE = 30_000;
+const ESPERA = 8_000, LIMITE = 45_000;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -82,8 +82,8 @@ Deno.serve(async (req) => {
   const { imagem, imagens, obs, atual } = await req.json().catch(() => ({}));
   // até 4 fotos da mesma refeição; HEIC vai como veio do celular, porque o navegador não converte
   const fotos = Array.isArray(imagens) ? imagens : [{ mime: "image/jpeg", data: imagem }];
-  const serve = (f: any) => ["image/jpeg", "image/heic", "image/heif"].includes(f?.mime) && typeof f.data === "string" && f.data && f.data.length <= 7_000_000;
-  if (!fotos.length || fotos.length > 4 || !fotos.every(serve) || fotos.reduce((t: number, f: any) => t + f.data.length, 0) > 14_000_000) return responder({ erro: "pedido" }, 400);
+  const serve = (f: any) => ["image/jpeg", "image/heic", "image/heif"].includes(f?.mime) && typeof f.data === "string" && f.data && f.data.length <= 17_000_000;
+  if (!fotos.length || fotos.length > 4 || !fotos.every(serve) || fotos.reduce((t: number, f: any) => t + f.data.length, 0) > 19_000_000) return responder({ erro: "pedido" }, 400);
 
   // correções acumuladas e a lista como está na tela, para o recálculo não desfazer o que já foi acertado
   const notas = (Array.isArray(obs) ? obs : [obs]).filter((o) => typeof o === "string" && o.trim()).slice(-10).map((o) => o.trim().slice(0, 200));
