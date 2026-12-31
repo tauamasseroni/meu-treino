@@ -109,6 +109,8 @@ svg{display:block;width:100%;height:auto}
 @media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
 .corpos.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
 .anim .longe .musc:not(.usa){display:none}.anim .longe .pele{fill:color-mix(in srgb,var(--sec) 5%,var(--card));stroke:color-mix(in srgb,var(--sec) 30%,var(--card))}.anim .longe .usa{opacity:.6}
+#mus_achados:empty{display:none}
+#mus_achados{margin-top:8px}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,58vh,540px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3525,6 +3527,19 @@ function exerciciosDoMusculo(nomes){
     .map(x=>{const c=musConta({nome:x[1],m:x[0],series:[{}]}),p=nomes.map(n=>c[n]||0);return {nome:x[1],p,n:p.filter(v=>v>0).length,soma:p.reduce((a,v)=>a+v,0)}})
     .filter(x=>x.n).sort((a,b)=>b.n-a.n||b.soma-a.soma||a.nome.localeCompare(b.nome));
 }
+function linhaEx(nome,sub){
+  return `<div class="list"><div class="grow">${esc(nome)}<div class="mut">${sub}</div></div>${movDe(nome)?bt('anima','▶ Como fazer','sm',nome):comoFazer(nome)}${bt('musEx',ui.poeMus===nome?'✕':'+','sm mus-mais',nome)}</div>
+    ${ui.poeMus===nome?`<div class="row opcoes">${S.draft?bt('musPoe','No treino de agora','sm ac',''):''}${fichas().map(f=>bt('musPoe',esc(f.nome),'sm',f.id)).join('')}${!S.draft&&!fichas().length?'<span class="mut">Monte um treino primeiro, na aba Treino.</span>':''}</div>`:''}`;
+}
+/* busca pelo nome, pelo músculo ou pelo aparelho, sem precisar tocar no boneco */
+function achadosMus(){
+  const termos=semAcento(ui.buscaMus||'').split(' ').filter(Boolean);
+  if(!termos.length)return '';
+  const vistos=new Set(),l=todosEx().filter(x=>{const k=x[1].toLowerCase(),t=semAcento(x[1]+' '+x[0]+' '+x[2]);if(vistos.has(k)||!termos.every(w=>t.includes(w)))return false;vistos.add(k);return true});
+  return l.slice(0,12).map(x=>linhaEx(x[1],esc(x[0]))).join('')+(l.length>12?'<p class="mut">Há mais: escreva mais um pouco.</p>':l.length?'':'<p class="mut">Nenhum exercício com esse nome.</p>');
+}
+const cartaoBusca=()=>`<div class="card inteiro"><label for="mus_busca">Buscar exercício</label><input id="mus_busca" type="search" autocomplete="off" placeholder="supino, rosca, agachamento…" value="${esc(ui.buscaMus||'')}"><div id="mus_achados" class="mus-ex">${achadosMus()}</div></div>`;
+document.addEventListener('input',e=>{if(e.target.id!=='mus_busca')return;ui.buscaMus=e.target.value;ui.poeMus='';$('#mus_achados').innerHTML=achadosMus()});
 /* com um músculo ou vários: os que pegam em mais deles vêm primeiro */
 function listaDoMusculo(nomes){
   const l=exerciciosDoMusculo(nomes),chave=nomes.join('+'),mix=nomes.length>1,mostra=ui.todosMus===chave?l:l.slice(0,mix?10:6);
@@ -3532,8 +3547,7 @@ function listaDoMusculo(nomes){
   const papel=x=>mix?nomes.map((n,i)=>x.p[i]?`${n}: ${x.p[i]===1?'principal':'ajuda'}`:'').filter(Boolean).join(' · '):x.p[0]===1?'principal':'ajuda';
   return `<div class="mus-ex"><b>Exercícios de ${nomes.join(' + ')}</b>${mix?'<div class="mut">do que mais trabalha para o que menos trabalha</div>':''}${equip().itens.length?'<div class="mut">só os que dão para fazer com os seus aparelhos</div>':''}
   ${mix&&l.length&&l[0].n<nomes.length?'<p class="mut">Nenhum exercício pega todos de uma vez.</p>':''}
-  ${mostra.map((x,i)=>`${mix&&(!i||mostra[i-1].n!==x.n)?`<div class="mus-grupo">${junto(x.n)}</div>`:''}<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${papel(x)}</div></div>${movDe(x.nome)?bt('anima','▶ Como fazer','sm',x.nome):comoFazer(x.nome)}${bt('musEx',ui.poeMus===x.nome?'✕':'+','sm mus-mais',x.nome)}</div>
-    ${ui.poeMus===x.nome?`<div class="row opcoes">${S.draft?bt('musPoe','No treino de agora','sm ac',''):''}${fichas().map(f=>bt('musPoe',esc(f.nome),'sm',f.id)).join('')}${!S.draft&&!fichas().length?'<span class="mut">Monte um treino primeiro, na aba Treino.</span>':''}</div>`:''}`).join('')||'<div class="mut">Nenhum com os seus aparelhos.</div>'}
+  ${mostra.map((x,i)=>`${mix&&(!i||mostra[i-1].n!==x.n)?`<div class="mus-grupo">${junto(x.n)}</div>`:''}${linhaEx(x.nome,papel(x))}`).join('')||'<div class="mut">Nenhum com os seus aparelhos.</div>'}
   ${l.length>mostra.length||ui.todosMus===chave?bt('musTodos',ui.todosMus===chave?'Mostrar menos':'Ver todos ('+l.length+')','sm wide',chave):''}</div>`;
 }
 /* ---------- boneco que faz o exercício ---------- */
@@ -3896,11 +3910,11 @@ V.musculos=()=>{
       <div class="legenda">${pri.length?`<span><i style="background:#ff3b30"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffd60a"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
       <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
       <p class="mut">Mostra o caminho do movimento. Para postura e pegada, veja o vídeo.</p></div>
-      <div class="card inteiro">${sel.length?listaDoMusculo(sel):''}</div>`;
+      ${cartaoBusca()}${sel.length?`<div class="card inteiro">${listaDoMusculo(sel)}</div>`:''}`;
   }
   const figuraLado=()=>{const parte=([p,d])=>{const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
     return `<div class="de-lado"><svg viewBox="30 0 230 420" role="img" aria-label="músculos, de lado"><g class="lado" transform="translate(-51 0) scale(1.35 1)"><ellipse class="pele" cx="102" cy="34" rx="16" ry="26"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<g transform="matrix(1.22 0 0 1.25 -18 -22.75)"><path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></g></svg><small>de lado</small></div>`};
-  return `<div class="card inteiro"><h2>Toque no músculo</h2>
+  return `${cartaoBusca()}<div class="card inteiro"><h2>Toque no músculo</h2>
     <div class="modos">${bt('musModo','Um músculo',mix?'':'on','')}${bt('musModo','🔀 Misturar',mix?'on':'','1')}</div>
     <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${[ONDE_FICA[chave],lados&&'veja no boneco '+lados].filter(Boolean).join(' · ')}</span>`:`<span>${mix?'Toque em dois ou mais músculos.':'Toque numa parte do boneco para ver o nome.'}</span>`}</div>
     ${mix&&sel.length?`<div class="row opcoes mus-sel">${sel.map(n=>bt('musAlvo',n+' ✕','sm',n)).join('')}${bt('musLimpa','Limpar','sm')}</div>`:''}
