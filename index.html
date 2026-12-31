@@ -279,6 +279,27 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .folha table{border-collapse:collapse;width:100%;border:1px solid #bfbfbf}
 .folha th,.folha td{border:1px dotted #bfbfbf;padding:3px 6px;text-align:left}
 .folha th{background:#f2f2f2}
+.fimp{background:#fff;color:#000;border-radius:8px;padding:14px;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.fimp h1{color:#000;text-shadow:none;font-size:20px;margin:0}.fimp p{margin:6px 0;color:#333}
+.fimp table{border-collapse:collapse;width:100%;border:1px solid #bfbfbf}
+.fimp th,.fimp td{border:1px dotted #bfbfbf;padding:5px;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+.fimp .so-papel{display:none}
+.moderna h1{border-bottom:4px solid #0891b2;padding-bottom:6px}
+.moderna h2{color:#fff;text-shadow:none;background:#0f172a;border-radius:8px 8px 0 0;padding:8px 12px;margin:16px 0 0;font-size:15px}
+.moderna th{background:#e0f2fe;color:#075985}.moderna .n{text-align:center;white-space:nowrap;width:1%}.moderna .forte{font-weight:700}
+.moderna small{display:block;color:#64748b;font-size:11px}
+.moderna td:first-child b{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;background:#0891b2;color:#fff;font-size:11px;margin-right:7px;vertical-align:top}
+.moderna td:first-child span{display:inline-block;max-width:calc(100% - 30px)}
+.classica{font-family:Arial,sans-serif}.classica h1{text-align:center;text-transform:uppercase;font-size:16px;border:1px solid #777;padding:4px}
+.classica .campos{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end}.classica .campos i{flex:1;min-width:70px;border-bottom:1px solid #999}
+.classica .quadros{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;align-items:start}
+.classica table{margin-bottom:8px;font-size:11px;border-color:#777}.classica th,.classica td{border-color:#bfbfbf;padding:2px 3px}
+.classica th{text-align:center;font-size:8px;text-transform:uppercase;white-space:nowrap;padding:2px 1px}.classica th.grupo{font-size:12px;letter-spacing:.12em;border:1px solid #777}
+.classica td{height:18px}.classica td:not(:nth-child(2)){text-align:center;width:11%}.classica tr.meu td{background:#eef2f7;font-weight:700}
+@page classica{size:A4 landscape;margin:7mm}
+@media print{.fimp{padding:0;border-radius:0;font-size:10pt}.moderna section{break-inside:avoid}.moderna .so-papel{display:table-cell;width:9%}.moderna th.dia{color:#777;font-weight:400;text-align:center}
+.classica{page:classica}.classica .quadros{grid-template-columns:repeat(4,1fr);gap:2mm}.classica h1{font-size:12pt;padding:1mm}.classica p{margin:1.5mm 0;font-size:8pt}
+.classica table{font-size:7pt;margin-bottom:2mm}.classica th,.classica td{border-width:.5pt;padding:0 1mm;line-height:1.15}.classica td{height:3.7mm}.classica th{font-size:6pt}.classica th.grupo{font-size:8pt}}
 @media print{body,body:not(.entrada){background:#fff!important;zoom:1!important}.folha{padding:0}.folha th,.folha td{border:.5pt dotted #bfbfbf;font-size:9pt;padding:2pt 3pt}.folha table{border:.75pt solid #bfbfbf}
 body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.card::before,.card::after{display:none!important}}
 .item-com{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.item-com span{display:block}
@@ -736,7 +757,8 @@ V.fichas=()=>{
   if(ui.form==='sugerir')return telaSugerir();
   if(ui.edit)return telaFicha();
   const fs=fichas();
-  return `${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
+  if(ui.form==='verficha'&&fs.length)return telaVerFicha(fs);
+  return `${fs.length?bt('verFicha','📄 Ver e imprimir ficha','ac wide'):''}${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
     ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')
@@ -744,6 +766,36 @@ V.fichas=()=>{
     +(fs.length?bt('verPlano',ui.novoPlano?'Fechar plano por dias':'Montar mais dias','wide'):'')
     +bt('nova','+ Ficha manual','ac wide');
 };
+
+/* a ficha para ver e imprimir, em dois modelos: moderna (um quadro por dia) e a clássica de academia (um quadro por músculo) */
+const BLOCOS=[[['Peitorais',['Peito'],17],['Dorsais',['Costas'],17]],[['Tríceps',['Tríceps'],17],['Bíceps',['Bíceps'],17]],[['Deltoides',['Ombros'],17],['Abdômen',['Abdômen'],17]],[['Mem. inferiores',['Quadríceps','Posterior','Glúteos','Panturrilha'],25],['Outros',['Antebraço','Outros'],9]]];
+function fichaModerna(lista){
+  return `<div class="fimp moderna"><h1>Meu Treino</h1>${lista.map(f=>`<section><h2>${esc(f.nome)}</h2>${f.antes?`<p>${esc(f.antes)}</p>`:''}<table><thead><tr><th>Exercício</th><th class="n">Séries</th><th class="n">Desc.</th><th class="n">Kg</th>${'<th class="so-papel dia">__/__</th>'.repeat(5)}</tr></thead><tbody>${f.ex.map((e,i)=>`<tr><td><b>${i+1}</b><span>${esc(e.nome)}<small>${musculoDe(e)}${e.aq?' · com aquecimento':''}</small></span></td><td class="n forte">${esc(e.series)}×${esc(e.reps)}</td><td class="n">${e.desc?esc(e.desc)+'s':''}</td><td class="n">${num(e.kg)?fmt(num(e.kg)):''}</td>${'<td class="so-papel"></td>'.repeat(5)}</tr>`).join('')}</tbody></table>${f.depois?`<p>${esc(f.depois)}</p>`:''}</section>`).join('')}</div>`;
+}
+function fichaClassica(fs,um){
+  /* ORD = letra do dia e posição: A1, B3… */
+  const marcas=new Map();
+  fs.forEach((f,d)=>{if(um&&f.id!==um)return;f.ex.forEach((e,i)=>{const k=e.nome.trim().toLowerCase(),m=marcas.get(k);
+    if(m)m.ord.push('ABCDEFGHIJ'[d]+(i+1));else marcas.set(k,{nome:e.nome,m:musculoDe(e),ord:['ABCDEFGHIJ'[d]+(i+1)],s:e.series,r:e.reps,kg:num(e.kg)})})});
+  const itens=equip().itens,catalogo=todosEx().filter(x=>serveCom(x[2],itens));
+  const bloco=([titulo,ms,n])=>{
+    const meus=[...marcas.values()].filter(x=>ms.includes(x.m)||(titulo==='Outros'&&!GRUPOS_EX.includes(x.m)));
+    const ja=new Set(meus.map(x=>x.nome.trim().toLowerCase())),resto=[];
+    catalogo.forEach(x=>{const k=x[1].trim().toLowerCase();if(ms.includes(x[0])&&!ja.has(k)&&!marcas.has(k)){ja.add(k);resto.push({nome:x[1]})}});
+    const l=[...meus,...resto.slice(0,Math.max(0,n-meus.length))];
+    while(l.length<Math.round(n*.85))l.push({nome:''});
+    return `<table><thead><tr><th colspan="5" class="grupo">${titulo}</th></tr><tr><th>Ord.</th><th>Exercícios</th><th>Série</th><th>Rep.</th><th>Carg.</th></tr></thead><tbody>${l.map(x=>`<tr${x.ord?' class="meu"':''}><td>${x.ord?x.ord.join(' '):''}</td><td>${esc(x.nome)}</td><td>${x.ord?esc(x.s):''}</td><td>${x.ord?esc(x.r):''}</td><td>${x.kg?fmt(x.kg):''}</td></tr>`).join('')}</tbody></table>`;
+  };
+  const dias=fs.map((f,d)=>[f,d]).filter(([f])=>!um||f.id===um).map(([f,d])=>'<b>'+'ABCDEFGHIJ'[d]+'</b> '+esc(f.nome)).join(' &nbsp; ');
+  return `<div class="fimp classica"><h1>Exercícios localizados</h1><p class="campos">Nome: <i></i> Início: <i></i> Troca: <i></i></p><p>${dias}</p><div class="quadros">${BLOCOS.map(c=>`<div>${c.map(bloco).join('')}</div>`).join('')}</div></div>`;
+}
+function telaVerFicha(fs){
+  const um=fs.some(f=>f.id===ui.fichaDia)?ui.fichaDia:'',classica=ui.fichaModelo==='classica';
+  return `<div class="nao-imprime">${chips('fichaModelo',[['moderna','Moderna'],['classica','Academia']],classica?'classica':'moderna')}
+    ${fs.length>1?chips('fichaDia',[['','Todos os dias'],...fs.map(f=>[f.id,esc(f.nome)])],um):''}
+    <div style="margin:8px 0">${bt('imprimir','🖨️ Imprimir ou salvar em PDF','ac wide')}${bt('voltar','Voltar','wide')}</div></div>
+    ${classica?fichaClassica(fs,um):fichaModerna(um?fs.filter(f=>f.id===um):fs)}`;
+}
 
 const segunda=d=>{const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
 function semana(d){
@@ -2441,6 +2493,9 @@ const A={
   medico:()=>{ui.form='medico';$('#main').scrollTop=0},
   meses:v=>{ui.meses=+v},
   imprimir:()=>{window.print();return false},
+  verFicha:()=>{ui.form='verficha';ui.fichaDia='';$('#main').scrollTop=0},
+  fichaDia:v=>{ui.fichaDia=v},
+  fichaModelo:v=>{ui.fichaModelo=v},
   mandarMedico:()=>{
     const t=textoMedico(ui.meses??6),copiar=()=>navigator.clipboard.writeText(t).then(()=>$('#md_msg').textContent='Copiado! É só colar na mensagem.');
     navigator.share?navigator.share({text:t}).catch(()=>{}):copiar();return false;
