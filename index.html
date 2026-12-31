@@ -2851,8 +2851,8 @@ function telaAparencia(){
   const t=tema();
   return `${cartaoNivel('Como você quer usar')}<div class="card so-grande"><h2>Tamanho na tela do computador</h2>${chips('tamanho',[['p','Pequeno'],['m','Médio'],['g','Grande']],tamanho())}</div><div class="card"><h2>Tema</h2>${chips('modo',[['escuro','🌙 Escuro'],['claro','☀️ Claro'],['auto','📱 Igual ao celular']],t.modo)}</div>
   <div class="card"><h2>Combinações prontas</h2><div class="cores">${PARES.map(([a,b],i)=>`<button data-a="par" data-v="${i}" aria-label="combinação ${i+1}" class="${a===t.p&&b===t.s?'on':''}" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></button>`).join('')}</div></div>
-  <div class="card"><h2>Minhas cores</h2>${[['p','Principal','corP'],['s','Secundária','corS']].map(([k,r,a])=>`<label for="cor_${k}">${r}</label><div class="paleta">${CORES.map(c=>`<button data-a="${a}" data-v="${c}" aria-label="cor ${r.toLowerCase()} ${c}" aria-pressed="${c===t[k]}" class="${c===t[k]?'on':''}" style="background:${c}"></button>`).join('')}</div>
-    <div class="row" style="margin-bottom:12px"><span class="mut grow">Outra cor:</span><input id="cor_${k}" type="color" value="${t[k]}" style="width:90px"></div>`).join('')}</div>
+  ${!ui.verCores?bt('verCores','🎨 Personalizar cores','wide'):`<div class="card"><h2>Minhas cores</h2>${[['p','Principal','corP'],['s','Secundária','corS']].map(([k,r,a])=>`<label for="cor_${k}">${r}</label><div class="paleta">${CORES.map(c=>`<button data-a="${a}" data-v="${c}" aria-label="cor ${r.toLowerCase()} ${c}" aria-pressed="${c===t[k]}" class="${c===t[k]?'on':''}" style="background:${c}"></button>`).join('')}</div>
+    <div class="row" style="margin-bottom:12px"><span class="mut grow">Outra cor:</span><input id="cor_${k}" type="color" value="${t[k]}" style="width:90px"></div>`).join('')}${bt('verCores','Fechar','wide')}</div>`}
   <div class="card">${campo('cor_nome','Nome no topo do app',t.nome,'text')}</div>
   <div class="card"><h2>Comida: quanto quer anotar</h2>${escolheComida()}</div>
   <div class="card"><h2>Desenho do corpo</h2>${chips('corpoMeu',[[0,'Padrão'],[1,'Parecido comigo']],S.cfg.cfg?.corpoMeu?1:0)}<p class="mut">"Parecido comigo" usa o sexo do seu perfil e a última medição (peso, gordura). É uma silhueta aproximada.</p>
@@ -2865,11 +2865,12 @@ const tamanho=()=>localStorage.getItem('meutreino_tam')||'m';
 document.documentElement.dataset.tam=tamanho();
 Object.assign(ACOES,{
   tamanho:v=>{localStorage.setItem('meutreino_tam',v);document.documentElement.dataset.tam=v},
-  aparencia:()=>{ui.form='aparencia';ui.edit=null},
+  aparencia:()=>{ui.form='aparencia';ui.edit=null;ui.verCores=false},
   corpoLiso:v=>put('cfg','cfg',{...S.cfg.cfg,corpoLiso:+v===1}),
   corpoMeu:v=>put('cfg','cfg',{...S.cfg.cfg,corpoMeu:+v===1}),
   sexo:v=>put('cfg','cfg',{...S.cfg.cfg,perfil:{...perfil(),sexo:v}}),
   modo:v=>mudaTema({modo:v}),
+  verCores:()=>{ui.verCores=!ui.verCores},
   corP:v=>mudaTema({p:v}),
   corS:v=>mudaTema({s:v}),
   par:v=>mudaTema({p:PARES[v][0],s:PARES[v][1]}),
