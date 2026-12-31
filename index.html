@@ -68,6 +68,9 @@ a.btn{display:inline-block;text-decoration:none}
 svg{display:block;width:100%;height:auto}
 .crono{position:sticky;top:-4px;z-index:5;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-bottom:10px;backdrop-filter:blur(12px)}
 .crono b{flex:1;font-size:26px;font-variant-numeric:tabular-nums}
+.iso{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+.iso b{flex:1;text-align:right;font-size:30px;font-variant-numeric:tabular-nums}
+.iso.on{border:2px solid var(--act)}.iso.on b{color:var(--act);font-size:40px}
 #calc{position:fixed;inset:0;z-index:40;background:rgba(5,8,12,.8);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 #calc .caixa{width:100%;max-width:380px;background:#141a22;border:1px solid var(--line);border-radius:18px;padding:14px;color:#eef3f8}
 #calc .visor{font-size:34px;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -495,7 +498,7 @@ const abaPermitida=t=>{
 /* ---------- ajudas do treino ---------- */
 const comoFazer=nome=>`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('como fazer '+nome+' execução correta')}">▶ Como fazer</a>`;
 const valendo=l=>l.filter(x=>x.t!=='A');
-const volume=l=>valendo(l).reduce((a,x)=>a+num(x.kg)*num(x.reps),0);
+const volume=l=>valendo(l).filter(x=>!x.seg).reduce((a,x)=>a+num(x.kg)*num(x.reps),0);
 const TIPOS={A:'aquecimento',D:'drop',F:'até a falha'};
 /* anilhas de cada lado da barra */
 function anilhas(total,barra){
@@ -786,7 +789,7 @@ const nomeSuper=g=>'Superset '+'ABCDEFGHIJ'[g.g%10];
 const seloSuper=g=>g?`<div class="selo-ss">${g.ini?`<b>🔗 ${nomeSuper(g)}</b> · `:''}${g.pos} de ${g.n} · ${g.fim?'descanse depois deste':'siga sem descansar'}</div>`:'';
 function exDraft(e){
   const u=ultimaVez(e.nome);
-  return {nome:e.nome,desc:e.desc,...(e.bi?{bi:true}:{}),alvo:String(e.reps??''),series:[...(e.aq?[{t:'A',kg:'',reps:'12',ok:false}]:[]),...Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:x?x.reps:e.reps,ok:false}})]};
+  return {nome:e.nome,desc:e.desc,...(e.bi?{bi:true}:{}),alvo:String(e.reps??''),series:[...(e.aq?[{t:'A',kg:'',reps:'12',ok:false}]:[]),...Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:porTempo(e.nome)&&num(x?x.reps:e.reps)<15?'60':x?x.reps:e.reps,ok:false}})]};
 }
 function cartaoExercicio(){
   const i=ui.troca,velho=S.draft.ex[i],usados=new Set(S.draft.ex.map(e=>e.nome.trim().toLowerCase()));
@@ -801,31 +804,61 @@ function cartaoExercicio(){
 function cartaoSimples(e,i){
   const g=superset(S.draft.ex,i);
   return `<div class="card${claSuper(g)}">${seloSuper(g)}<div class="row"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
-  <div class="row" style="margin-top:6px"><span class="grow mut">${valendo(e.series).length} × ${esc(e.alvo||e.series[0]?.reps||'')}${e.series.some(x=>x.t==='A')?' · A = aquecimento, peso leve':''}</span>${comoFazer(e.nome)}</div>
+  <div class="row" style="margin-top:6px"><span class="grow mut">${valendo(e.series).length} × ${porTempo(e.nome)?alvoSeg(e.series.at(-1))+' segundos':esc(e.alvo||e.series[0]?.reps||'')}${e.series.some(x=>x.t==='A')?' · A = aquecimento, peso leve':''}</span>${comoFazer(e.nome)}</div>
+  ${porTempo(e.nome)?linhaIso(e,i):''}
   <div class="bolas">${e.series.map((x,j)=>`<button class="${x.ok?'done':''}" data-a="ok" data-v="${i},${j}" aria-label="série ${x.t==='A'?'de aquecimento':j+1}">${x.ok?'✓':x.t==='A'?'A':valendo(e.series.slice(0,j+1)).length}</button>`).join('')}</div></div>`;
 }
 function cartaoCompleto(e,i){
   const adv=avancado(),u=ultimaVez(e.nome),sb=subida(e),um=adv?maxima(u):0,g=superset(S.draft.ex,i);
   return `<div class="card${claSuper(g)}">${seloSuper(g)}<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
-  <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo','sm'+(e.bi?' ac':''),i):''}</div>
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${bt('porTempo',porTempo(e.nome)?'⏱ Por tempo ✓':'⏱ Por tempo','sm'+(porTempo(e.nome)?' ac':''),i)}${i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo','sm'+(e.bi?' ac':''),i):''}</div>
   ${e.series.some(x=>x.t==='A')?'<div class="mut" style="margin-bottom:8px">A = série de aquecimento: peso leve, sem cansar.</div>':''}
   ${e.n>valendo(e.series).length?`<div class="mut" style="margin-bottom:8px">Trocado: aqui ficou só o que você já tinha feito. O novo exercício vem logo abaixo, completo.</div>`:''}
   ${um?`<div class="mut" style="margin-bottom:8px">Máxima estimada (1 repetição): <b>${um} kg</b></div>`:''}
   ${adv&&ui.anilha===i?cartaoAnilhas(e):''}
   ${sb?`<div class="dica">💪 Você fechou as repetições da última vez. Que tal ${fmt(sb.novo)} kg?${bt('subirCarga','Usar mais '+fmt(sb.inc)+' kg','ac wide',i)}</div>`:''}
-  <div class="set"><span></span><span>kg</span><span>reps</span><span></span></div>
+  ${porTempo(e.nome)?linhaIso(e,i):''}
+  <div class="set"><span></span><span>kg</span><span>${porTempo(e.nome)?'seg':'reps'}</span><span></span></div>
   ${(()=>{let w=-1;return e.series.map((x,j)=>{const ant=x.t==='A'?null:u?.[++w];return `<div class="set ${x.ok?'done':''}">${adv?`<button class="tipo ${x.t?'m':''}" data-a="tipo" data-v="${i},${j}" aria-label="tipo da série">${x.t||valendo(e.series.slice(0,j+1)).length}</button>`:`<span>${x.t==='A'?'A':valendo(e.series.slice(0,j+1)).length}</span>`}
     <input inputmode="decimal" data-d="${i},${j},kg" value="${esc(x.kg)}" aria-label="carga">
-    <input inputmode="numeric" data-d="${i},${j},reps" value="${esc(x.reps)}" aria-label="repetições">
-    <button class="chk" data-a="ok" data-v="${i},${j}" aria-label="feita">✓</button>${ant||x.t?`<small>${[TIPOS[x.t],ant?`última: ${fmt(ant.kg)} kg × ${esc(ant.reps)}`:''].filter(Boolean).join(' · ')}</small>`:''}</div>`}).join('')})()}
+    <input inputmode="numeric" data-d="${i},${j},reps" value="${esc(x.reps)}" aria-label="${porTempo(e.nome)?'segundos':'repetições'}">
+    <button class="chk" data-a="ok" data-v="${i},${j}" aria-label="feita">✓</button>${ant||x.t?`<small>${[TIPOS[x.t],ant?porTempo(e.nome)?`última: ${esc(ant.reps)} s${num(ant.kg)?' com '+fmt(ant.kg)+' kg':''}`:`última: ${fmt(ant.kg)} kg × ${esc(ant.reps)}`:''].filter(Boolean).join(' · ')}</small>`:''}</div>`}).join('')})()}
   <div class="row">${bt('mais','+ série','sm',i)}${e.series.length>1?bt('menos','− série','sm',i):''}<span class="mut grow" style="text-align:right">descanso ${e.desc}s</span></div></div>`;
 }
-/* cronômetro do treino: a pessoa liga, pausa e zera; o tempo vai junto quando termina */
-const cronoSeg=c=>c?Math.floor(((c.acc||0)+(c.t0?Date.now()-c.t0:0))/1000):0;
+/* tempo do treino: conta sozinho desde o "começar" e só para ao terminar */
 const relogio=seg=>{const h=Math.floor(seg/3600),m=Math.floor(seg/60)%60,x=String(seg%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
-const barraCrono=d=>{const c=d.crono,on=!!c?.t0;
-  return `<div class="crono inteiro"><span aria-hidden="true">⏱</span><b id="cr_t">${relogio(cronoSeg(c))}</b>${bt('crono',on?'Pausar':c?'Continuar':'Iniciar','sm'+(on?'':' ac'))}${c&&!on?bt('cronoZera','Zerar','sm'):''}${bt('calc','🧮','sm')}</div>`};
-setInterval(()=>{const e=document.getElementById('cr_t');if(e&&S.draft?.crono?.t0)e.textContent=relogio(cronoSeg(S.draft.crono))},500);
+const treinoSeg=d=>{const t=d?.ini?Math.floor((Date.now()-d.ini)/1000):-1;return t>=0&&t<21600?t:null};
+const barraCrono=d=>{const t=treinoSeg(d);
+  return `<div class="crono inteiro"><span class="mut">⏱ Treino</span><b id="cr_t">${t===null?'—':relogio(t)}</b>${bt('calc','🧮','sm')}</div>`};
+
+/* exercício de ficar parado (isometria): conta o tempo em vez de repetições */
+const porTempo=nome=>S.cfg.cfg?.tempo?.[nome]??(/prancha|isom[eé]tr|isometria|na parede \(|suspensão|vácuo/i.test(nome)&&!/toque no ombro/i.test(nome));
+const alvoSeg=s=>num(s.reps)>=15?num(s.reps):60;
+function linhaIso(e,i){
+  const r=ui.iso&&ui.iso.i===i&&ui.iso.nome===e.nome?ui.iso:null,j=e.series.findIndex(x=>!x.ok);
+  if(r)return `<div class="iso on"><span id="iso_r">${isoTexto().rotulo}</span><b id="iso_t">${isoTexto().tempo}</b>${bt('isoPara','■ Parar','sm')}</div>`;
+  if(j<0)return '';
+  return `<div class="iso"><span>⏱ Série ${valendo(e.series.slice(0,j+1)).length||'A'}</span><b>${relogio(alvoSeg(e.series[j]))}</b>${bt('isoVai','▶ Começar','sm ac',i+','+j)}</div>`;
+}
+function isoTexto(){
+  const c=ui.iso,agora=Date.now();
+  return agora<c.ini?{rotulo:'Prepare-se',tempo:String(Math.ceil((c.ini-agora)/1000))}:{rotulo:'Aguente!',tempo:relogio(Math.max(0,Math.ceil((c.ini+c.alvo*1000-agora)/1000)))};
+}
+let telaAcesa=null;
+function isoFim(seg){
+  const c=ui.iso;ui.iso=null;telaAcesa?.release().catch(()=>{});telaAcesa=null;
+  const e=S.draft?.ex[c.i],s=e?.series[c.j];
+  if(!s||e.nome!==c.nome||seg<1)return;
+  s.reps=String(seg);s.ok=true;local();
+  if(!(e.bi&&S.draft.ex[c.i+1]?.series.some(x=>!x.ok)))descanso(e.desc);
+}
+setInterval(()=>{
+  const e=document.getElementById('cr_t'),t=treinoSeg(S.draft);if(e&&t!==null)e.textContent=relogio(t);
+  const c=ui.iso;if(!c)return;
+  if(S.draft?.ex[c.i]?.nome!==c.nome){ui.iso=null;return}
+  if(Date.now()>=c.ini+c.alvo*1000){apito();isoFim(c.alvo);render();return}
+  const a=document.getElementById('iso_t');if(a){const x=isoTexto();a.textContent=x.tempo;document.getElementById('iso_r').textContent=x.rotulo}
+},250);
 
 /* calculadora: para somar elástico, anilha quebrada e o que mais precisar */
 let calcTxt='',calcAlvo=null;
@@ -2290,7 +2323,7 @@ function telaFeito(){
 document.addEventListener('input',e=>{const k=e.target.dataset?.f;if(!k||!ui.feito)return;const [i,campo]=k.split('|');ui.feito.ex[i][campo]=e.target.value});
 
 function linhaEvento(e){
-  const det=ui.aberto===e.chave&&e.t?.ex?e.t.ex.map(x=>`<div class="mut">• ${esc(x.nome)}: ${x.series.map(s=>`${fmt(s.kg)}kg×${s.reps}`).join(', ')}</div>`).join('')+bt('denovo','↻ Fazer este treino de novo','sm wide',e.t.id):'';
+  const det=ui.aberto===e.chave&&e.t?.ex?e.t.ex.map(x=>`<div class="mut">• ${esc(x.nome)}: ${x.series.map(s=>s.seg?`${s.reps} s${num(s.kg)?' com '+fmt(s.kg)+'kg':''}`:`${fmt(s.kg)}kg×${s.reps}`).join(', ')}</div>`).join('')+bt('denovo','↻ Fazer este treino de novo','sm wide',e.t.id):'';
   return `<div class="list" style="display:block"><div class="row"><span style="font-size:20px">${e.icone}</span><div class="grow"><b>${br(e.data)} · ${esc(e.titulo)}</b><div class="mut">${e.tipo==='treino'?e.det:esc(e.det)}</div></div>
     ${e.t?.ex?bt('abrir',ui.aberto===e.chave?'▲':'▼','sm',e.chave):''}${e.dia?bt('verDia','Ver','sm',e.dia):bt('del','✕','sm danger',e.chave)}</div>${e.t?.marcado?bt('feito','✏️ Colocar o que treinei','sm wide',e.t.id):e.t?.depois?bt('feito','✏️ Editar','sm wide',e.t.id):''}${det}</div>`;
 }
@@ -2729,11 +2762,10 @@ const A={
   },
   subirCarga:v=>{const e=S.draft.ex[v],sb=subida(e);if(sb)valendo(e.series).forEach((x,j)=>{if(!x.ok)x.kg=fmt(num((sb.u[j]||sb.u.at(-1)).kg)+sb.inc)});local()},
   fim:()=>{
-    const d=S.draft,ex=d.ex.map(e=>({nome:e.nome,series:e.series.filter(s=>s.ok).map(s=>({kg:num(s.kg),reps:num(s.reps),...(s.t?{t:s.t}:{})}))})).filter(e=>e.series.length);
+    const d=S.draft,ex=d.ex.map(e=>({nome:e.nome,series:e.series.filter(s=>s.ok).map(s=>({kg:num(s.kg),reps:num(s.reps),...(s.t?{t:s.t}:{}),...(porTempo(e.nome)?{seg:1}:{})}))})).filter(e=>e.series.length);
     if(!ex.length){ui.apagar='';status('marque ao menos uma série ✓');return false}
     const passou=d.ini&&d.data===hoje()?Math.max(1,Math.round((Date.now()-d.ini)/60000)):0;
-    let dur=passou<360?passou:0,medido=cronoSeg(d.crono);
-    if(medido)dur=Math.max(1,Math.round(medido/60));
+    let dur=passou<360?passou:0;
     const maior=l=>Math.max(0,...valendo(l).map(x=>num(x.kg))),antes=n=>Math.max(0,...treinos().flatMap(t=>t.ex||[]).filter(x=>x.nome.trim().toLowerCase()===n.trim().toLowerCase()).map(x=>maior(x.series)));
     const todas=ex.flatMap(e=>e.series);
     ui.fim={nome:d.nome,dur,exs:ex.length,series:todas.length,vol:volume(todas),recordes:ex.map(e=>[e.nome,maior(e.series),antes(e.nome)]).filter(x=>x[2]&&x[1]>x[2])};
@@ -2741,8 +2773,19 @@ const A={
     S.draft=null;ui.troca=null;ui.form='resumo';ui.mes=new Date();local();parar();$('#main').scrollTop=0;
   },
   descartar:()=>{S.draft=null;ui.troca=null;local();parar()},
-  crono:()=>{const c=S.draft.crono||{acc:0};if(c.t0){c.acc+=Date.now()-c.t0;delete c.t0}else c.t0=Date.now();S.draft.crono=c;local()},
-  cronoZera:()=>{delete S.draft.crono;local()},
+  isoVai:v=>{
+    const [i,j]=v.split(',').map(Number),e=S.draft.ex[i];
+    try{audio=audio||new AudioContext();audio.resume()}catch(x){}
+    ui.iso={i,j,nome:e.nome,alvo:alvoSeg(e.series[j]),ini:Date.now()+5000};
+    navigator.wakeLock?.request('screen').then(w=>telaAcesa=w).catch(()=>{});
+  },
+  isoPara:()=>isoFim(Math.min(ui.iso.alvo,Math.floor((Date.now()-ui.iso.ini)/1000))),
+  porTempo:v=>{
+    const e=S.draft.ex[+v],liga=!porTempo(e.nome);
+    put('cfg','cfg',{...S.cfg.cfg,tempo:{...S.cfg.cfg?.tempo,[e.nome]:liga}});
+    e.series.filter(x=>!x.ok).forEach(x=>{if(liga&&num(x.reps)<15)x.reps='60';else if(!liga&&num(x.reps)>=30)x.reps='12'});
+    ui.iso=null;local();
+  },
   calc:()=>{mostraCalc();return false},
   salvarCardio:()=>{
     const t={id:uid(),nome:$('#c_tipo').value,data:$('#c_data').value||hoje(),km:num($('#c_km').value),seg:Math.round(num($('#c_min').value)*60+num($('#c_seg').value)),obs:$('#c_obs').value.trim()};
