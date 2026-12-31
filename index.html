@@ -1680,6 +1680,7 @@ V.inicio=()=>{
   <div>${simples()?mapaCorpo():`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${macros(tot,m)}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>`}
+  ${resumoGasto()}
   <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
   ${medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
   ${cartaoDoses()}`}</div>
@@ -2488,6 +2489,8 @@ const A={
     ids.forEach(id=>{const t=S.treinos[id];if(t)put('treinos',id,{id,ficha:f?x.ficha:'',nome:f?f.nome:'Musculação',data:t.data,ex,depois:true})});
     ui.feito=null;ui.form=null;$('#main').scrollTop=0;aviso(ids.length>1?'Salvo em '+ids.length+' dias':'Treino salvo');
   },
+  gastoAtividade:()=>{S.tab='treinar';ui.form='cardio';ui.edit=null;$('#main').scrollTop=0},
+  gasto:()=>put('cfg','cfg',{...S.cfg.cfg,gasto:!S.cfg.cfg?.gasto}),
   mes:v=>ui.mes=new Date(ui.mes.getFullYear(),ui.mes.getMonth()+ +v,1),
   meta:v=>put('cfg','cfg',{...S.cfg.cfg,meta:Math.min(7,Math.max(1,meta()+ +v))}),
   novoExame:()=>{ui.form='exame';$('#main').scrollTop=0},
@@ -2755,12 +2758,57 @@ V.peso=()=>{
 };
 
 /* ---------- histórico de calorias ---------- */
+/* gasto x ingerido: o gasto é uma estimativa (corpo parado + rotina + treinos e atividades) */
+function basal(){
+  const b=medicoes().at(-1)?.tmb;if(num(b))return {v:Math.round(num(b)),de:'da sua balança'};
+  const p=perfil(),peso=pesagens().at(-1)?.peso,h=num(p.altura),i=num(p.idade);
+  return peso&&h&&i?{v:Math.round(10*peso+6.25*h-5*i+(p.sexo==='F'?-161:5)),de:'calculado por peso, altura, idade e sexo'}:null;
+}
+function gastoTreino(t,peso){
+  if(t.km&&/corrida|caminhada/i.test(t.nome))return peso*t.km*(/corrida/i.test(t.nome)?.9:.5);
+  const met={Corrida:9,Caminhada:3.5,Bicicleta:7,'Natação':7,Futebol:8,Luta:9}[t.nome]||5;
+  const min=t.seg?t.seg/60:t.dur||(t.km?t.km*4:+equip().tempo||45);
+  return (met-1)*peso*min/60;
+}
+/* o resuminho do dia, na tela de início; o gráfico fica em Histórico, Calorias */
+function resumoGasto(){
+  const liga=S.cfg.cfg?.gasto,b=liga&&basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso),d=hoje();
+  const topo=extra=>`<div class="row"><h2 class="grow" style="margin:0">Gasto x ingerido</h2>${extra}</div>`;
+  if(!liga)return `<div class="card">${topo(bt('gasto','Ligar','sm'))}<div class="mut">Quanto você comeu e quanto gastou no dia.</div></div>`;
+  if(!b||!peso)return `<div class="card">${topo(bt('irPara','Ver','sm','kcal'))}<div class="mut">Faltam seus dados para estimar o gasto.</div></div>`;
+  const treino=Math.round(treinos().filter(t=>t.data===d).reduce((a,t)=>a+gastoTreino(t,peso),0)),gasto=Math.round(b.v*1.2)+treino,come=Math.round(totais(doDia(d)).kcal),falta=gasto-come;
+  return `<div class="card toca" data-a="irPara" data-v="kcal">${topo(bt('irPara','Ver','sm','kcal'))}
+    <div class="grid3" style="margin-top:8px;text-align:center"><div><div class="big">${fmt(come)}</div><div class="mut">comeu</div></div><div><div class="big">${fmt(gasto)}</div><div class="mut">gasta no dia</div></div><div><div class="big">${fmt(Math.abs(falta))}</div><div class="mut">${falta>=0?'faltam':'passou'}</div></div></div>
+    <div class="mut" style="margin-top:4px">Estimativa em kcal${treino?', com '+fmt(treino)+' de treino':''}.</div></div>`;
+}
+function cartaoGasto(dd){
+  if(!S.cfg.cfg?.gasto)return `<div class="card"><h2>Gasto x ingerido</h2><p class="mut">Um gráfico por dia com quanto você comeu e quanto gastou, contando treinos e atividades.</p>${bt('gasto','Ligar','ac wide')}</div>`;
+  const fim=`<div style="margin-top:8px">${bt('gasto','Desligar este gráfico','wide')}</div></div>`,b=basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso);
+  if(!b||!peso)return `<div class="card"><h2>Gasto x ingerido</h2><p class="mut">Para estimar o gasto, preciso do seu peso (aba Peso) e de altura, idade e sexo (em Saúde, Composição).</p>${bt('irPara','Registrar peso','ac wide','peso')}${bt('irPara','Preencher meus dados','wide','bio')}${fim}`;
+  const rotina=Math.round(b.v*1.2),ts=treinos();
+  const l=dd.slice(-30).map(x=>({d:x.d,come:x.n?Math.round(x.kcal):0,treino:Math.round(ts.filter(t=>t.data===x.d).reduce((a,t)=>a+gastoTreino(t,peso),0))}));
+  l.forEach(x=>x.gasto=rotina+x.treino);
+  const completos=l.filter(x=>x.come&&x.d<hoje()),saldo=completos.length?Math.round(completos.reduce((a,x)=>a+x.come-x.gasto,0)/completos.length):null;
+  const max=Math.max(...l.map(x=>Math.max(x.come,x.gasto))),W=320,H=140,passo=W/l.length,lb=Math.max(1.5,passo*.36);
+  const barra1=(x,v,cor,txt)=>v?`<rect x="${x.toFixed(1)}" y="${(H-v/max*H).toFixed(1)}" width="${lb.toFixed(1)}" height="${(v/max*H).toFixed(1)}" rx="1.5" fill="${cor}"><title>${txt}</title></rect>`:'';
+  const legenda=(cor,t)=>`<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${cor};margin-right:5px"></i>${t}</span>`;
+  const h=l.at(-1),falta=h.gasto-h.come;
+  const agora=`<div class="dica"><b>Hoje</b><div>${h.come?`comeu ${fmt(h.come)} kcal, gasta cerca de ${fmt(h.gasto)} no dia inteiro${h.treino?' (treino '+fmt(h.treino)+')':''}`:`gasta cerca de ${fmt(h.gasto)} kcal no dia inteiro${h.treino?' (treino '+fmt(h.treino)+')':''}. Lance o que comeu para ver a conta`}</div>${h.come?`<div class="big">${falta>=0?'faltam '+fmt(falta):'passou '+fmt(-falta)} kcal</div><div class="mut">${falta>=0?'para empatar com o que gasta':'do que você gasta'}</div>`:''}<div class="grid2" style="margin-top:8px">${bt('gastoAtividade','Registrar atividade')}${bt('irPara','Lançar comida','','comida')}</div></div>`;
+  return `<div class="card"><h2>Gasto x ingerido</h2>${agora}
+  ${saldo===null?'<div class="mut">Registre a comida de um dia inteiro para ver o saldo.</div>':`<div><span class="big">${saldo>0?'+':''}${fmt(saldo)} kcal</span> <span class="mut">por dia, ${saldo>0?'comeu a mais do que gastou':'gastou a mais do que comeu'}</span></div>`}
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="comido e gasto por dia" style="width:100%;height:auto;margin-top:10px;display:block">${l.map((x,i)=>{const x0=i*passo+(passo-lb*2-1)/2;return barra1(x0,x.come,'var(--act)',br(x.d)+': comeu '+x.come+' kcal')+barra1(x0+lb+1,x.gasto,'var(--sec)',br(x.d)+': gastou '+x.gasto+' kcal')}).join('')}</svg>
+  <div class="row mut" style="justify-content:space-between"><span>${br(l[0].d)}</span><span>${br(l.at(-1).d)}</span></div>
+  <div class="mut" style="display:flex;gap:14px;margin-top:4px">${legenda('var(--act)','Comeu')}${legenda('var(--sec)','Gastou')}</div>
+  ${l.slice(-7).reverse().map(x=>`<div class="list"><div class="grow"><b>${br(x.d)}</b><div class="mut">gastou ${fmt(x.gasto)}${x.treino?' (treino '+fmt(x.treino)+')':''}, ${x.come?'comeu '+fmt(x.come):'sem comida registrada'}</div></div><span class="mut">${x.come?(x.come>x.gasto?'+':'')+fmt(x.come-x.gasto):''}</span></div>`).join('')}
+  <p class="mut">É uma estimativa, não uma medida: ${fmt(b.v)} kcal do corpo parado (${b.de}), mais 20% da rotina, mais os treinos. O saldo não conta o dia de hoje.</p>${fim}`;
+}
 V.kcal=()=>{
   const m=metas(),dias=Array.from({length:ui.perKcal},(_,i)=>somaDias(hoje(),i-ui.perKcal+1));
   const dd=dias.map(d=>({d,n:doDia(d).length,...totais(doDia(d))})),com=dd.filter(x=>x.n);
   const med=k=>com.length?Math.round(com.reduce((a,x)=>a+x[k],0)/com.length):0;
   return `${chips('perKcal',[[7,'7 dias'],[14,'14 dias'],[30,'30 dias'],[90,'90 dias']],ui.perKcal)}
   ${resumoNum([[com.length?fmt(med('kcal')):'—','kcal por dia'],[com.filter(x=>x.kcal>=m.kcal*.85&&x.kcal<=m.kcal*1.1).length+'/'+com.length,'dias na meta'],[com.length?med('p')+' g':'—','proteína por dia']])}
+  ${cartaoGasto(dd)}
   <div class="card"><h2>Calorias por dia</h2>${com.length?desenha(dd.map(x=>[x.d,Math.round(x.kcal)]),'kcal',{barras:true,meta:m.kcal,limite:true,titulo:'calorias por dia'})+`<div class="mut">Linha tracejada: sua meta de ${fmt(m.kcal)} kcal</div>`:'<div class="mut">Registre uma refeição para ver o gráfico.</div>'}</div>
   ${com.length?`<div class="card"><h2>Proteína por dia</h2>${desenha(dd.map(x=>[x.d,Math.round(x.p)]),'g',{barras:true,meta:m.p,titulo:'proteína por dia'})}</div>
   ${nivelComida()!=='avancado'?'':[['c','Carboidrato'],['g','Gordura']].map(([k,r])=>`<div class="card"><h2>${r} por dia</h2>${desenha(dd.map(x=>[x.d,Math.round(x[k])]),'g',{barras:true,meta:m[k],limite:true,titulo:r.toLowerCase()+' por dia'})}</div>`).join('')}
