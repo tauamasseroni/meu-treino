@@ -108,6 +108,7 @@ svg{display:block;width:100%;height:auto}
 .corpos.tres svg{width:100%;max-height:max(420px,min(78vh,660px))}
 @media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
 .corpos.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
+.anim .longe .pele,.anim .longe .musc:not(.usa){opacity:.45}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,58vh,540px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3710,9 +3711,9 @@ const OSSO={tronco:['quadril','peito',50,.4],braco:['ombro','cot',31,.3],ante:['
 const ESCALA=2.15;
 const deQue=id=>{const g=id.slice(0,3);return g==='ant'?'ante':(g==='bic'||g==='tri'||g==='omb')?'braco':(g==='qua'||g==='pos')?'coxa':g==='pan'?'canela':'tronco'};
 /* leva o osso do desenho (a→b) até o lugar novo: gira, encurta quando aponta para a gente e mantém a largura */
-function matriz(a,b,a2,dir,f){
+function matriz(a,b,a2,dir,f,g){
   const L=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[-u[1],u[0]],m=[-dir[1],dir[0]];
-  const A=f*dir[0]*u[0]+m[0]*n[0],B=f*dir[1]*u[0]+m[1]*n[0],C=f*dir[0]*u[1]+m[0]*n[1],D=f*dir[1]*u[1]+m[1]*n[1];
+  const A=f*dir[0]*u[0]+g*m[0]*n[0],B=f*dir[1]*u[0]+g*m[1]*n[0],C=f*dir[0]*u[1]+g*m[0]*n[1],D=f*dir[1]*u[1]+g*m[1]*n[1];
   return [A,B,C,D,a2[0]-A*a[0]-C*a[1],a2[1]-B*a[0]-D*a[1]];
 }
 const aplica=(M,p)=>[M[0]*p[0]+M[2]*p[1]+M[4],M[1]*p[0]+M[3]*p[1]+M[5]];
@@ -3724,7 +3725,7 @@ function pose(m,k,vista){
   const M={},P={};
   const poe=(chave,o,inicio,espelha)=>{
     const esp=q=>espelha?[200-q[0],q[1]]:q,a=esp(R[o.a]),b=esp(R[o.b]),L=Math.hypot(b[0]-a[0],b[1]-a[1])*o.f;
-    let T=matriz(a,b,inicio,o.dir,o.f);
+    let T=matriz(a,b,inicio,o.dir,o.f,lado&&!chave.startsWith('pe')?1.32:1);
     if(espelha)T=[-T[0],-T[1],T[2],T[3],200*T[0]+T[4],200*T[1]+T[5]];
     M[chave]=T;return [inicio[0]+o.dir[0]*L,inicio[1]+o.dir[1]*L];
   };
@@ -3760,15 +3761,15 @@ function bonecoMusculos(vista,pri,aj){
   const porBaixo=tipo&&(tipo.estado==='acima'||tipo.estado==='leve')?{...tipo,estado:'medio'}:tipo;
   const lista=lado?[...LADO_TRONCO,...LADO_BRACOS]:(costas?COSTAS_NIVEL[nivel()]||COSTAS:FRENTE_NIVEL[nivel()]||FRENTE);
   const forma=(d,t)=>lado?d:molda(d,t);
-  const musculos=parte=>lista.filter(([p])=>p&&deQue(p)===parte).map(([p,d])=>{const n=musNome(p),c=pri.includes(n)?'#ff8a00':aj.includes(n)?'#ffc978':'';
-    return `<path class="musc" d="${forma(d,porBaixo)}" style="${c?`fill:${c};stroke:#fff`:'fill:color-mix(in srgb,var(--sec) 20%,var(--card))'}"/>`}).join('');
+  const musculos=parte=>lista.filter(([p])=>p&&deQue(p)===parte).map(([p,d])=>{const n=musNome(p),c=pri.includes(n)?'#ff3b30':aj.includes(n)?'#ffd60a':'';
+    return `<path class="musc${c?' usa':''}" d="${forma(d,porBaixo)}" style="${c?`fill:${c};stroke:#fff`:'fill:color-mix(in srgb,var(--sec) 20%,var(--card))'}"/>`}).join('');
   const P=lado?PARTE_L:PARTE_F;
   const contorno=parte=>`<path class="pele" d="${forma(lado&&parte==='tronco'&&fem?P.troncoF:P[parte],tipo)}"/>`;
   const osso=(parte,s,longe)=>{
     const braco=lado&&(parte==='braco'||parte==='ante'),dentro=contorno(parte)+musculos(parte);
-    return `<g data-m="${parte+s}"${longe?' opacity=".5"':''}>${braco?`<g transform="translate(-45 0) scale(1.5 1)">${dentro}</g>`:dentro}</g>`;
+    return `<g data-m="${parte+s}"${longe?' class="longe"':''}>${braco?`<g transform="translate(-45 0) scale(1.5 1)">${dentro}</g>`:dentro}</g>`;
   };
-  const cabeca=lado?`<ellipse class="pele" cx="102" cy="34" rx="19" ry="26"/><path class="pele" d="M119 30L125 42L118 45Z"/>${fem?`<path class="pele" d="${LADO_CABELO}"/>`:''}`
+  const cabeca=lado?`<ellipse class="pele" cx="102" cy="34" rx="16" ry="26"/>${fem?`<path class="pele" d="${LADO_CABELO}"/>`:''}`
     :`<ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${fem?`<path class="pele" d="${CABELO}"/>`:''}`;
   const metade=contorno('tronco')+musculos('tronco');
   const tronco=`<g data-m="tronco">${cabeca}${metade}${lado?'':`<g transform="matrix(-1 0 0 1 200 0)">${metade}</g>`}</g>`;
@@ -3811,8 +3812,8 @@ function cenarioM(m,vista,cx){
     const pe=(x,y)=>l([x,y],[x,chao],9,'var(--bbanco)'),sentado=Math.abs(m.de.p)<45;
     const dx=P.peito[0]-P.quadril[0],dy=P.peito[1]-P.quadril[1],t=Math.hypot(dx,dy)||1,u=[dx/t,dy/t];
     let n=[-u[1],u[0]];if(n[0]*q.frente[0]+n[1]*q.frente[1]>0)n=[-n[0],-n[1]];/* o lado das costas */
-    const enc=d=>[P.quadril[0]+u[0]*d+n[0]*34,P.quadril[1]+u[1]*d+n[1]*34];
-    if(sentado){const y=Math.max(P.quadril[1],P.joeD[1])+32,x1=P.quadril[0]-32,x2=P.quadril[0]+Math.max(40,(P.joeD[0]-P.quadril[0])*.7);s+=l([x1,y],[x2,y],16,'var(--bbanco)')+pe(x1+8,y)+pe(x2-8,y);
+    const enc=d=>[P.quadril[0]+u[0]*d+n[0]*42,P.quadril[1]+u[1]*d+n[1]*42];
+    if(sentado){const y=Math.max(P.quadril[1],P.joeD[1])+38,x1=P.quadril[0]-32,x2=P.quadril[0]+Math.max(40,(P.joeD[0]-P.quadril[0])*.7);s+=l([x1,y],[x2,y],16,'var(--bbanco)')+pe(x1+8,y)+pe(x2-8,y);
       if(Math.abs(m.de.p)>10)s+=l(enc(5),enc(t*1.15),16,'var(--bbanco)')}
     else{const a=enc(-20),b=enc(t*1.55);s+=l(a,b,17,'var(--bbanco)')+pe(a[0]+u[0]*30,a[1]+u[1]*30)+pe(b[0]-u[0]*30,b[1]-u[1]*30)}
   }
@@ -3889,13 +3890,13 @@ V.musculos=()=>{
     setTimeout(animar);
     return `<div class="card inteiro" id="quadro_anim"><h2>${esc(ui.anima)}</h2>
       <div id="anim" class="corpos anim"></div>
-      <div class="legenda">${pri.length?`<span><i style="background:#ff8a00"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffc978"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
+      <div class="legenda">${pri.length?`<span><i style="background:#ff3b30"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffd60a"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
       <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
       <p class="mut">Mostra o caminho do movimento. Para postura e pegada, veja o vídeo.</p></div>
       <div class="card inteiro">${sel.length?listaDoMusculo(sel):''}</div>`;
   }
   const figuraLado=()=>{const parte=([p,d])=>{const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
-    return `<div class="de-lado"><svg viewBox="30 0 230 420" role="img" aria-label="músculos, de lado"><g class="lado" transform="translate(-26 0) scale(1.1 1)"><ellipse class="pele" cx="102" cy="34" rx="18" ry="26"/><path class="pele" d="M118 30L124 42L117 45Z"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<g transform="translate(-45 0) scale(1.5 1)"><path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></g></svg><small>de lado</small></div>`};
+    return `<div class="de-lado"><svg viewBox="30 0 230 420" role="img" aria-label="músculos, de lado"><g class="lado" transform="translate(-51 0) scale(1.35 1)"><ellipse class="pele" cx="102" cy="34" rx="16" ry="26"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<g transform="matrix(1.22 0 0 1.25 -18 -22.75)"><path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></g></svg><small>de lado</small></div>`};
   return `<div class="card inteiro"><h2>Toque no músculo</h2>
     <div class="modos">${bt('musModo','Um músculo',mix?'':'on','')}${bt('musModo','🔀 Misturar',mix?'on':'','1')}</div>
     <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${[ONDE_FICA[chave],lados&&'veja no boneco '+lados].filter(Boolean).join(' · ')}</span>`:`<span>${mix?'Toque em dois ou mais músculos.':'Toque numa parte do boneco para ver o nome.'}</span>`}</div>
