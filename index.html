@@ -113,6 +113,8 @@ svg{display:block;width:100%;height:auto}
 #mus_achados:empty{display:none}
 #mus_achados{margin-top:8px}
 #fase{text-align:center;font-weight:600;min-height:1.5em;margin:6px 0 0}
+.corpos.anim.zoom{display:flex;flex-wrap:wrap}.corpos.anim.zoom figure{flex:1 1 150px}.anim figure[hidden]{display:none}
+@media (max-width:600px){.corpos.anim.zoom figure{grid-column:auto}}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,calc(100vh - 390px),440px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3911,6 +3913,36 @@ function moldaMusculo(o,c){
   o.el.setAttribute('transform',`translate(${x} ${y}) scale(${(deitado?curto:grosso).toFixed(3)} ${(deitado?grosso:curto).toFixed(3)}) translate(${-x} ${-y})`);
   o.el.style.fillOpacity=c===null?1:(.55+.45*c).toFixed(2);
 }
+/* foco: aproxima a região do músculo principal. Some a vista que não mostra ele e, em braço e perna, olha um lado só */
+const JUNTAS_FOCO={bic:['ombro','cot','mao'],tri:['ombro','cot','mao'],ant:['cot','mao'],omb:['ombro','cot','mao'],pei:['ombro','cot','mao'],cos:['ombro','cot','mao'],
+  qua:['bac','joe','torn'],pos:['bac','joe','torn'],glu:['bac','joe'],pan:['joe','torn','pe'],abd:['ombro','bac','joe']};
+function focar(figs,m){
+  const tem=figs.some(f=>f.el.querySelector('path[data-pri]'));
+  for(const f of figs){
+    let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+    const ps=[...f.el.querySelectorAll('path[data-g]')],pri=ps.filter(el=>el.hasAttribute('data-pri')),alvo=(pri.length?pri:ps)
+      .filter(el=>!el.closest('g[data-m]').dataset.m.endsWith(f.v==='lado'?'E':'D'));
+    if(tem&&!pri.length){f.area=0;continue}
+    const lados=f.v==='lado'?['D']:['E'],grupos=[...new Set(alvo.map(el=>el.dataset.g.slice(0,3)))];
+
+    for(const k of [0,.5,1]){
+      const q=quadro(m,k,f.v);
+      for(const g of f.partes){const M=q.M[g.dataset.m];if(M)g.setAttribute('transform','matrix('+M.join(' ')+')')}
+      const volta=f.el.getScreenCTM()?.inverse();if(!volta)return;
+      for(const el of alvo){const r=el.getBoundingClientRect();if(!r.width)continue;
+        for(const [x,y] of [[r.left,r.top],[r.right,r.bottom]]){const p=new DOMPoint(x,y).matrixTransform(volta);x1=Math.min(x1,p.x);y1=Math.min(y1,p.y);x2=Math.max(x2,p.x);y2=Math.max(y2,p.y)}}
+    }
+    f.area=x2>x1?(x2-x1)*(y2-y1):0;
+    for(const k of [0,.5,1]){const P=quadro(m,k,f.v).P;for(const g of grupos)for(const j of JUNTAS_FOCO[g]||[])for(const l of lados){const p=P[j+l];if(!p)continue;x1=Math.min(x1,p[0]-20);y1=Math.min(y1,p[1]-20);x2=Math.max(x2,p[0]+20);y2=Math.max(y2,p[1]+20)}}
+    f.zoom=[x1,y1,x2,y2];
+  }
+  const maior=Math.max(...figs.map(f=>f.area));if(!maior)return;
+  for(const f of figs){
+    if(f.area<maior*.3){f.el.closest('figure').hidden=true;continue}
+    const [x1,y1,x2,y2]=f.zoom,w=Math.max((x2-x1)*1.15,120),h=Math.max((y2-y1)*1.15,120);
+    f.el.setAttribute('viewBox',[(x1+x2)/2-w/2,(y1+y2)/2-h/2,w,h].map(Math.round).join(' '));
+  }
+}
 let quadroAnim=0;
 function animar(){
   cancelAnimationFrame(quadroAnim);
@@ -3923,8 +3955,10 @@ function animar(){
   caixa.classList.toggle('deitado',vistas.length===2);
   caixa.innerHTML=vistas.map((v,i)=>`<figure><svg viewBox="${quadros[i].join(' ')}" role="img" aria-label="${esc(nome)}, visto ${rotulo(v)}">${cenarioM(m,v,quadros[i])}${bonecoMusculos(v,pri,aj)}<g data-carga></g></svg><small>${rotulo(v)}</small></figure>`).join('');
   const figs=[...caixa.querySelectorAll('svg')].map((el,i)=>({el,v:vistas[i],cx:quadros[i],partes:[...el.querySelectorAll('g[data-m]')],carga:el.querySelector('g[data-carga]')}));
-  const usados=figs.flatMap(f=>[...f.el.querySelectorAll('path[data-g]')].map(el=>({el,g:el.dataset.g,L:el.closest('g[data-m]').dataset.m.endsWith('D')?-1:1,pri:el.hasAttribute('data-pri')}))),guia=usados.find(o=>o.pri)||usados[0];
+  const usados=figs.flatMap(f=>[...f.el.querySelectorAll('path[data-g]')].map(el=>({el,g:el.dataset.g,L:el.closest('g[data-m]').dataset.m.endsWith('D')?-1:1,pri:el.hasAttribute('data-pri')}))),guia=usados.find(o=>o.pri&&contracao(o.g,m,0,o.L)!==null)||usados.find(o=>o.pri)||usados[0];
   const fase_=document.getElementById('fase');let cAntes=null;
+  if(ui.animaZoom)focar(figs,m);
+  caixa.classList.toggle('zoom',!!ui.animaZoom);
   let t=0,antes=0,visto=-1;
   const passo=agora=>{
     if(!caixa.isConnected)return;
@@ -3975,7 +4009,7 @@ V.musculos=()=>{
       <div id="anim" class="corpos anim"></div>
       <div id="fase" aria-live="off"></div>
       <div class="legenda">${pri.length?`<span><i style="background:#ff3b30"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffd60a"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
-      <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
+      <div class="row opcoes">${bt('animaZoom',ui.animaZoom?'🧍 Corpo inteiro':'🔍 Focar no músculo','sm'+(ui.animaZoom?' ac':''))}${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
       <p class="mut">${movDe(ui.anima).parado?'Este é parado mesmo: segure a posição.':'Mostra o caminho do movimento.'} Para postura e pegada, veja o vídeo.</p></div>
       ${cartaoBusca()}${sel.length?`<div class="card inteiro">${listaDoMusculo(sel)}</div>`:''}`;
   }
@@ -4033,6 +4067,7 @@ Object.assign(ACOES,{
   musLimpa:()=>{ui.musSel=[];ui.poeMus='';ui.todosMus='';ui.anima=''},
   anima:v=>{ui.anima=v;ui.animaPausa=false;setTimeout(()=>$('#quadro_anim')?.scrollIntoView({block:'start'}))},
   animaPausa:()=>{ui.animaPausa=!ui.animaPausa},
+  animaZoom:()=>{ui.animaZoom=!ui.animaZoom},
   animaFecha:()=>{ui.anima=''},
   musEx:v=>{ui.poeMus=ui.poeMus===v?'':v},
   musTodos:v=>{ui.todosMus=ui.todosMus===v?'':v},
