@@ -90,6 +90,18 @@ svg{display:block;width:100%;height:auto}
 .ex .bolas{margin-top:6px;gap:8px}.ex .bolas button{width:46px;height:46px;font-size:17px}
 .ex .iso{margin:4px 0 6px;padding:4px 8px}.ex .iso b{font-size:24px}.ex .iso.on b{font-size:32px}
 .crono{padding:3px 10px;margin-bottom:8px}.crono b{font-size:21px}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:8px}
+.modos button{margin:0;border:0;border-radius:9px;background:none;color:var(--txt);padding:8px;font:600 15px system-ui,sans-serif}
+.modos button.on{background:var(--ac);color:var(--acx)}
+.andamento{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.andamento i{display:block;height:100%;background:var(--ac)}
+.guia h2{font-size:24px;margin:2px 0}.guia .qual{font-size:18px;font-weight:700;color:var(--act);margin-bottom:2px}
+.campos-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.campo-g{text-align:center;min-width:0}.campo-g>div{display:flex;align-items:center;gap:4px}
+.campo-g button{margin:0;flex:none;width:38px;height:48px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--txt);font:700 22px system-ui,sans-serif}
+.campo-g input{flex:1;min-width:0;width:100%;height:48px;text-align:center;font-size:24px;font-weight:700;padding:0}
+.feito-g{font-size:22px;padding:16px;margin-top:6px}
+.guia .bolas{justify-content:center;margin:10px 0}.bolas button.agora{border-color:var(--act)}
+.depois-g{display:block}.depois-g .btn{margin-top:8px}
 .iso{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
 .iso b{flex:1;text-align:right;font-size:30px;font-variant-numeric:tabular-nums}
 .iso.on{border:2px solid var(--act)}.iso.on b{color:var(--act);font-size:40px}
@@ -932,14 +944,54 @@ function toqueCalc(e){
   mostraCalc();
 }
 
+/* modo guiado: um exercício por vez, na ordem certa (no superset alterna uma série de cada). Quem prefere continua na lista */
+const guiado=()=>!!S.cfg.cfg?.guiado;
+function grupos(ex){const g=[];ex.forEach((e,i)=>{if(i&&ex[i-1].bi)g.at(-1).push(i);else g.push([i])});return g}
+function proximaSerie(ex,primeiro){
+  const g=grupos(ex),ini=Math.max(0,g.findIndex(l=>l.includes(primeiro)));
+  for(let k=0;k<g.length;k++){
+    const l=g[(ini+k)%g.length].filter(i=>ex[i].series.some(x=>!x.ok));
+    if(!l.length)continue;
+    const feitas=i=>ex[i].series.filter(x=>x.ok).length,i=l.reduce((a,b)=>feitas(b)<feitas(a)?b:a);
+    return {i,j:ex[i].series.findIndex(x=>!x.ok),g:(ini+k)%g.length};
+  }
+  return null;
+}
+function telaGuiada(d){
+  const total=d.ex.reduce((n,e)=>n+e.series.length,0),feitas=d.ex.reduce((n,e)=>n+e.series.filter(x=>x.ok).length,0);
+  const andamento=`<div class="andamento"><i style="width:${total?Math.round(feitas/total*100):0}%"></i></div><div class="mut" style="margin:4px 2px 8px">${feitas} de ${total} séries</div>`;
+  const p=proximaSerie(d.ex,ui.guia);
+  if(!p)return andamento+`<div class="card guia" style="text-align:center"><div class="big">Tudo feito 🎉</div><p class="mut">Toque em Terminar treino para salvar.</p></div>`;
+  const {i,j}=p,e=d.ex[i],x=e.series[j],tp=porTempo(e.nome),g=superset(d.ex,i),s1=simples(),u=ultimaVez(e.nome),sb=!s1&&subida(e);
+  const vez=y=>tp?`${esc(y.reps)} s${num(y.kg)?' com '+fmt(y.kg)+' kg':''}`:`${fmt(y.kg)} kg × ${esc(y.reps)}`;
+  const n=valendo(e.series).length,qual=x.t==='A'?'Aquecimento':`Série ${valendo(e.series.slice(0,j+1)).length} de ${n}`;
+  const campoG=(k,rot,modo)=>`<div class="campo-g"><span class="mut">${rot}</span><div>${bt('passoG','−','',`${i},${j},${k},-1`)}<input inputmode="${modo}" data-d="${i},${j},${k}" value="${esc(x[k])}" aria-label="${rot}">${bt('passoG','+','',`${i},${j},${k},1`)}</div></div>`;
+  const depois=structuredClone(d.ex);depois[i].series[j].ok=true;
+  const q=proximaSerie(depois,i),gr=grupos(d.ex),pendentes=gr.filter(l=>l.some(k=>d.ex[k].series.some(y=>!y.ok))).length;
+  return andamento+`<div class="card guia${claSuper(g)}">
+    ${g?`<div class="selo-ss"><b>🔗 ${nomeSuper(g)}</b> · ${g.pos} de ${g.n} · ${g.fim?'descanse depois':'siga sem descansar'}</div>`:''}
+    <h2>${esc(e.nome)}</h2>
+    <div class="qual">${qual}${s1?' · '+(tp?alvoSeg(x)+' segundos':esc(e.alvo||x.reps)+' repetições'):''}</div>
+    ${s1||!u?.length?'':`<div class="mut">última: ${[...new Set(u.map(vez))].join(' · ')}</div>`}
+    ${sb?bt('subirCarga','💪 Subir para '+fmt(sb.novo)+' kg','sm sobe',i):''}
+    ${s1?'':`<div class="campos-g">${campoG('kg','kg','decimal')}${campoG('reps',tp?'segundos':'repetições','numeric')}</div>`}
+    ${tp?linhaIso(e,i):''}
+    <button class="btn ac wide feito-g" data-a="ok" data-v="${i},${j}">✓ Feito</button>
+    <div class="bolas">${e.series.map((y,k)=>`<button class="${y.ok?'done':''}${k===j?' agora':''}" data-a="ok" data-v="${i},${k}" aria-label="série ${k+1}${y.ok?', tocar para desmarcar':''}">${y.ok?'✓':y.t==='A'?'A':valendo(e.series.slice(0,k+1)).length}</button>`).join('')}</div>
+    <div class="row opcoes">${bt('trocaEx','⇄ Trocar','sm',i)}${comoFazer(e.nome)}${bt('mais','+ série','sm',i)}${e.series.length>1?bt('menos','− série','sm',i):''}</div>
+  </div>
+  <div class="card depois-g"><span class="mut">Depois:</span> ${q?`<b>${esc(d.ex[q.i].nome)}</b> <span class="mut">série ${q.j+1}</span>`:'<b>acabou o treino</b>'}
+    ${pendentes>1?bt('pulaG','Fazer outro antes ›','sm wide',gr[p.g][0]):''}</div>`;
+}
 function telaTreino(){
-  const d=S.draft,s1=simples();
+  const d=S.draft,s1=simples(),gu=guiado();
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(d.nome)}</h2><span class="mut">${br(d.data)}</span></div>
   ${barraCrono(d)}
+  <div class="modos">${bt('modoTreino','📋 Lista',gu?'':'on','0')}${bt('modoTreino','🎯 Guiado',gu?'on':'','1')}</div>
   ${d.antes?`<div class="card mut">${esc(d.antes)}</div>`:''}
-  ${d.ex.map((e,i)=>ui.troca===i?cartaoExercicio():s1?cartaoSimples(e,i):cartaoCompleto(e,i)).join('')}
+  ${gu?(ui.troca!==null&&ui.troca!==undefined&&ui.troca<d.ex.length?cartaoExercicio():telaGuiada(d)):d.ex.map((e,i)=>ui.troca===i?cartaoExercicio():s1?cartaoSimples(e,i):cartaoCompleto(e,i)).join('')}
   ${ui.troca===d.ex.length?cartaoExercicio():bt('trocaEx','+ Incluir exercício','wide',d.ex.length)}
-  ${s1?'':bt('falar','🎤 Falar o que fiz','wide')}
+  ${s1||gu?'':bt('falar','🎤 Falar o que fiz','wide')}
   ${d.depois?`<div class="card mut">${esc(d.depois)}</div>`:''}
   ${bt('fim','Terminar treino','ac wide')}
   <div style="text-align:center;margin-top:8px">${apagar('descartar','','Descartar treino')}</div>`;
@@ -1121,7 +1173,53 @@ function render(){
   $('#main').scrollTop=abaAtual===S.tab+!!S.draft+ui.form+!!ui.edit?y:0;
   abaAtual=S.tab+!!S.draft+ui.form+!!ui.edit;
   $('#nav').innerHTML=TABS.filter(([k])=>grupoDe(abaPermitida(k))===k).map(([k,i,r])=>`<button data-a="aba" data-v="${abaPermitida(k)}" class="${k===grupoDe(S.tab)?'on':''}">${ic(i)}${r}</button>`).join('');
+  anota_lugar();guarda();
 }
+
+/* ---------- voltar do celular ---------- */
+/* Enquanto houver para onde voltar, fica uma entrada a mais no histórico. O voltar do aparelho gasta essa entrada e o app
+   fecha a última coisa aberta; só na tela inicial o voltar sai do app. */
+const TELAS_SEMPRE=['ajustes','conta','aparencia','copia','metas','prontos','equip','verficha'];
+let caminho=[],aqui=null,voltando=false,guardado=!!history.state?.guarda,ignora=false;
+const lugarAtual=()=>({tab:S.tab,form:ui.form||null,edit:!!ui.edit});
+const mesmo=(a,b)=>a&&b&&a.tab===b.tab&&a.form===b.form&&a.edit===b.edit;
+function anota_lugar(){
+  const l=lugarAtual();
+  if(!voltando&&aqui&&!mesmo(aqui,l)){if(mesmo(caminho.at(-1),l))caminho.pop();else caminho.push(aqui);if(caminho.length>30)caminho.shift()}
+  aqui=l;
+}
+const telaRaiz=()=>abaPermitida('inicio');
+const podeVoltar=()=>!!(document.getElementById('calc')||ui.bal.fase||ui.mais||ui.form||ui.edit||(S.tab==='treinar'&&S.draft&&(ui.troca!=null||ui.opc!=null))||S.tab!==telaRaiz());
+function guarda(){
+  if(ignora)return;
+  const pode=podeVoltar();
+  if(pode&&!guardado){history.pushState({guarda:1},'');guardado=true}
+  else if(!pode&&guardado){ignora=true;guardado=false;history.back()}
+}
+function volta(){
+  if(document.getElementById('calc'))return fechaCalc();
+  if(ui.bal.fase){(ACOES.fecharBal||A.fecharBal)();return render()}
+  if(ui.mais){ui.mais=false;return render()}
+  if(S.tab==='treinar'&&S.draft&&!ui.form&&!ui.edit&&(ui.troca!=null||ui.opc!=null)){ui.troca=null;ui.opc=null;return render()}
+  if(ui.form==='quest'&&ui.q&&ui.q.passo>(ui.q.pula?Q_PASSOS.indexOf('objetivo'):0)){ACOES.qPasso(-1);return render()}
+  if(ui.edit&&ui.edit.passo==='marca'&&!S.fichas[ui.edit.id]){ui.edit.passo='eq';return render()}
+  calarComida();if(ouvindo)ditado.stop().catch(()=>{});
+  const atual=lugarAtual();let ant=null;
+  while(caminho.length&&!ant){const l=caminho.pop();if(!mesmo(l,atual)&&!l.edit&&(!l.form||TELAS_SEMPRE.includes(l.form))&&!(l.tab===atual.tab&&!l.form&&!atual.form&&!atual.edit))ant=l}
+  ui.edit=null;ui.marcar=false;
+  if(ant){S.tab=ant.tab;ui.form=ant.form}
+  else if(atual.form||atual.edit)ui.form=null;
+  else{S.tab=telaRaiz();ui.form=null}
+  voltando=true;render();voltando=false;
+}
+window.addEventListener('popstate',()=>{
+  if(ignora){ignora=false;guarda();return}
+  guardado=false;
+  if(podeVoltar())volta();
+  guarda();
+});
+/* o que abre sem redesenhar a tela (a calculadora) também entra na conta */
+window.addEventListener('click',()=>setTimeout(guarda));
 
 /* ---------- voz: falar o treino ---------- */
 let ditado=null,ia=null,ouvindo=false;
@@ -2766,11 +2864,14 @@ const A={
     const f=S.fichas[v];
     ui.troca=null;S.draft={id:uid(),ini:Date.now(),ficha:f.id,nome:f.nome,data:hoje(),ex:f.ex.map(exDraft),antes:f.antes||'',depois:f.depois||''};local();
   },
-  ok:v=>{const [i,j]=v.split(',').map(Number),e=S.draft.ex[i],s=e.series[j];s.ok=!s.ok;local();if(s.ok&&!(e.bi&&S.draft.ex[i+1]?.series.some(x=>!x.ok)))descanso(e.desc)},
+  ok:v=>{const [i,j]=v.split(',').map(Number),e=S.draft.ex[i],s=e.series[j];s.ok=!s.ok;if(s.ok)ui.guia=i;local();if(s.ok&&!(e.bi&&S.draft.ex[i+1]?.series.some(x=>!x.ok)))descanso(e.desc)},
   tipo:v=>{const [i,j]=v.split(',').map(Number),x=S.draft.ex[i].series[j],o=['','A','D','F'];x.t=o[(o.indexOf(x.t||'')+1)%o.length];local()},
   bi:v=>{const e=S.draft.ex[v];e.bi=!e.bi;local()},
   anilha:v=>{ui.anilha=ui.anilha===+v?null:+v},
   opc:v=>{ui.opc=ui.opc===+v?null:+v},
+  modoTreino:v=>{ui.troca=null;ui.guia=undefined;put('cfg','cfg',{...S.cfg.cfg,guiado:v==='1'})},
+  pulaG:v=>{const g=grupos(S.draft.ex),k=g.findIndex(l=>l.includes(+v));for(let n=1;n<g.length;n++){const l=g[(k+n)%g.length];if(l.some(i=>S.draft.ex[i].series.some(x=>!x.ok))){ui.guia=l[0];break}}},
+  passoG:v=>{const [i,j,k,dir]=v.split(','),x=S.draft.ex[i].series[j];x[k]=(k==='kg'?fmt(Math.max(0,num(x.kg)+ +dir)):String(Math.max(0,num(x.reps)+ +dir)));local()},
   vendo:v=>{ui.vendo=+v},
   barra:v=>{ui.barra=+v},
   instalar:()=>{
