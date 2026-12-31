@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#101418">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icone-192.png">
-<link rel="apple-touch-icon" href="icone-apple.png">
+<link rel="icon" href="icone-pb-192.png">
+<link rel="apple-touch-icon" href="icone-pb-apple.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meu Treino</title>
 <meta name="claude:search" content="Diário de treino e alimentação para celular, com histórico e relatórios: fale o treino que fez, cadastre seus aparelhos, monte um plano por dias (A, B, C) com aviso dos músculos que faltam, marque séries e cargas com cronômetro de descanso, registre corridas e outros esportes, e acompanhe frequência, evolução, peso e medidas.">
@@ -227,6 +227,12 @@ header,nav,#timer,#aviso,#ovl,#calc,#fundo,.nao-imprime{display:none!important}
 main{overflow:visible!important;max-width:none!important;padding:0!important}
 .card{break-inside:avoid}
 }
+/* abertura: continua o branco do ícone e some devagar, mostrando o app */
+#abre{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:#fff;pointer-events:none;animation:abre-sai .55s ease .9s forwards}
+#abre img{width:min(210px,52vw);animation:abre-logo .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes abre-logo{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+@keyframes abre-sai{to{opacity:0;visibility:hidden}}
+@media print{#abre{display:none}}
 .logo-grande{display:block;width:min(200px,56%);margin:0 auto 16px;filter:drop-shadow(0 4px 14px #000a)}
 /* computador: menu na lateral e quadros em duas colunas; o celular não muda */
 @media (min-width:900px){
@@ -458,6 +464,7 @@ body:has(#mais .fab) main{padding-bottom:84px}
 </style>
 </head>
 <body>
+<div id="abre" aria-hidden="true"><img src="logo-preta.png" alt=""></div>
 <div id="app">
   <div id="fundo" hidden><video muted loop playsinline preload="none" poster="fundo.jpg" data-src="fundo.mp4"></video></div>
   <header><img class="marca" src="logo-branca.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="ajustes" aria-label="Ajustes" style="background:none;border:0;font-size:20px;cursor:pointer">⚙️</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
@@ -759,7 +766,7 @@ function cartaoLembretes(){
 }
 async function avisar(texto){
   try{
-    if(window.Notification?.permission==='granted'){const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification('Meu Treino',{body:texto,icon:'icone-192.png'});return}}
+    if(window.Notification?.permission==='granted'){const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification('Meu Treino',{body:texto,icon:'icone-pb-192.png'});return}}
   }catch(e){}
   aviso(texto);
 }
@@ -1771,7 +1778,7 @@ const DOMINIO='@tauamasseroni.github.io';
 const paraEmail=v=>v.includes('@')?v:v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'.').replace(/[^a-z0-9._-]/g,'')+DOMINIO;
 function telaLogin(){
   const novo=ui.novo;
-  return `<img class="logo-grande" src="${logoTema()}" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
+  return `<img class="logo-grande" src="logo-branca.png" alt="Meu Treino" onerror="this.remove()"><div class="card"><h2>${novo?'Criar minha conta':'Entrar'}</h2>
   <form id="login"><label for="l_email">Nome ou e-mail</label><input id="l_email" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" value="${esc(ui.email)}">
   <label for="l_senha" style="margin-top:8px">${novo?'Crie uma senha (6 caracteres ou mais)':'Senha'}</label><input id="l_senha" type="password" autocomplete="${novo?'new-password':'current-password'}">
   ${novo?'<label for="l_senha2" style="margin-top:8px">Repita a senha</label><input id="l_senha2" type="password" autocomplete="new-password">':''}
@@ -2820,7 +2827,7 @@ function tema(){
 }
 function logoTema(){
   const m=tema().modo;
-  return m==='claro'||(m==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'logo-vermelha.png':'logo-branca.png';
+  return m==='claro'||(m==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'logo-preta.png':'logo-branca.png';
 }
 function aplicarTema(){
   const t=tema(),p=hex(t.p)||'#22e4ff',s=hex(t.s)||'#7c6cff';

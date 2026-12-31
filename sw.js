@@ -1,6 +1,6 @@
 /* Meu Treino: guarda o app no aparelho para abrir sem internet. Os dados na nuvem não passam por aqui. */
-const CACHE='meutreino-v1';
-const BASE=['./','manifest.json','icone-192.png','icone-512.png','logo-branca.png','logo-vermelha.png','fundo.jpg'];
+const CACHE='meutreino-v2';
+const BASE=['./','manifest.json','icone-pb-192.png','icone-pb-512.png','logo-branca.png','logo-preta.png','fundo.jpg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(BASE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 const guardar=(req,r)=>{if(r.ok&&r.status===200){const c=r.clone();caches.open(CACHE).then(x=>x.put(req,c))}return r};
