@@ -61,6 +61,7 @@ a.btn{display:inline-block;text-decoration:none}
 .cal i{font-style:normal;color:var(--mut);font-size:11px}
 .cal span{padding:7px 0;border-radius:8px}
 .cal span.t{background:var(--ac);color:var(--acx);font-weight:700}
+.cal span.a{box-shadow:inset 0 0 0 2px #199e70;font-weight:700}
 .cal span.h{outline:1px solid var(--mut)}
 .big{font-size:28px;font-weight:700}
 svg{display:block;width:100%;height:auto}
@@ -423,7 +424,9 @@ async function conectar(){
 const atualizar=()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()};
 
 const fichas=()=>Object.values(S.fichas).sort((a,b)=>a.nome.localeCompare(b.nome));
-const treinos=()=>{const l=Object.values(S.treinos),real=new Set(l.filter(t=>!t.marcado).map(t=>t.data));return l.filter(t=>!t.marcado||!real.has(t.data)).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))};
+/* corrida, caminhada e esportes têm km/tempo: são atividade, não treino */
+const atividade=t=>'km' in t;
+const treinos=()=>{const l=Object.values(S.treinos),real=new Set(l.filter(t=>!t.marcado&&!atividade(t)).map(t=>t.data));return l.filter(t=>!t.marcado||!real.has(t.data)).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))};
 const meta=()=>S.cfg.cfg?.meta||4;
 function ultimaVez(nome){
   const n=nome.trim().toLowerCase();
@@ -843,7 +846,7 @@ function telaVerFicha(fs){
 const segunda=d=>{const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
 function semana(d){
   const x=segunda(d),ini=iso(x);x.setDate(x.getDate()+6);const fim=iso(x);
-  return new Set(treinos().filter(t=>t.data>=ini&&t.data<=fim).map(t=>t.data)).size;
+  return new Set(treinos().filter(t=>!atividade(t)&&t.data>=ini&&t.data<=fim).map(t=>t.data)).size;
 }
 function sequencia(){
   let d=new Date(),n=semana(d)>=meta()?1:0;
@@ -1689,16 +1692,23 @@ const pesagens=()=>Object.values(S.corpo).filter(x=>x.peso).sort((a,b)=>a.id.loc
 const refAgora=()=>{const h=new Date().getHours();return h<11?'cafe':h<15?'almoco':h<18?'lanche':'jantar'};
 
 /* metas: as escolhidas pela pessoa ou uma estimativa a partir do peso e do perfil */
+/* de onde a pessoa está para onde quer chegar: peso e gordura. Com só a gordura, o peso sai da massa magra de hoje */
+function rumo(m){
+  const peso=pesagens().at(-1)?.peso||0,g=num([...medicoes()].reverse().find(y=>num(y.gord))?.gord),gq=num(m.gordura);
+  let alvo=num(m.peso);
+  if(!alvo&&gq&&g&&peso)alvo=Math.round(peso*(1-g/100)/(1-gq/100)*10)/10;
+  return {peso,g,gq,alvo,secar:!!(gq&&g&&gq<g-.5)};
+}
 function metas(troca){
-  const m=troca||S.cfg.cfg?.metas||{},alvo=num(m.peso),p=perfil(),peso=pesagens().at(-1)?.peso||0;
+  const m=troca||S.cfg.cfg?.metas||{},p=perfil(),{peso,alvo,gq,secar}=rumo(m);
   let kcal=2000,prot=100,ag=2500,estimada=false;
   if(peso&&num(p.altura)&&num(p.idade)){
     const obj=equip().objetivo;
     const basal=10*peso+6.25*num(p.altura)-5*num(p.idade)+(p.sexo==='M'?5:-161);
     /* com peso alvo escolhido, é ele que diz se é para descer, subir ou manter */
-    const ajuste=alvo?(alvo<peso-.5?-400:alvo>peso+.5?300:0):obj==='Ganhar massa'?300:obj==='Emagrecer'?-400:0;
+    const ajuste=alvo||gq?(alvo&&alvo<peso-.5?-400:alvo>peso+.5?(secar?150:300):secar?-200:0):obj==='Ganhar massa'?300:obj==='Emagrecer'?-400:0;
     kcal=Math.round((basal*1.45+ajuste)/50)*50;
-    prot=Math.round((alvo||peso)*1.8/5)*5;ag=Math.round(peso*35/100)*100;estimada=true;
+    prot=Math.round((alvo||peso)*(secar?2:1.8)/5)*5;ag=Math.round(peso*35/100)*100;estimada=true;
   }
   const k=m.kcal||kcal,pr=m.p||prot,gor=m.g||Math.round(k*.25/9/5)*5,car=m.c||Math.max(0,Math.round((k-pr*4-gor*9)/4/5)*5);  /* gordura 25% das calorias, carboidrato com o resto */
   return {kcal:k,p:pr,c:car,g:gor,agua:m.agua||ag,propria:!!m.kcal,estimada};
@@ -1721,8 +1731,30 @@ function anel(v,max,centro){
   const C=2*Math.PI*42,f=Math.min(1,max?v/max:0);
   return `<svg viewBox="0 0 100 100" style="width:104px;flex:none"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle class="arco" cx="50" cy="50" r="42" fill="none" stroke="var(--act)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" fill="var(--txt)" font-size="24" font-weight="700">${centro}</text></svg>`;
 }
-function telaMetas(){const m=metas();return `<div class="card"><h2>Minhas metas</h2>${campo('g_peso','Peso alvo (kg)',S.cfg.cfg?.metas?.peso?fmt(S.cfg.cfg.metas.peso):'','decimal')}<p class="mut" style="margin:6px 0 12px">Ao mudar o peso alvo, as metas do dia são recalculadas. Você ainda pode ajustar qualquer uma.</p>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div>
-    <p class="mut" style="margin-top:8px">A sugestão é uma conta geral com peso, altura, idade e objetivo. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar a sugestão','wide')}${bt('voltar','Cancelar','wide')}</div>`}
+/* o caminho até a meta, em palavras */
+function planoMeta(m){
+  const r=rumo(m),n=metas(m),linhas=[];
+  if(!num(m.peso)&&!r.gq)return '<p class="mut">Escreva o peso, a gordura ou os dois: o app calcula o resto.</p>';
+  if(!n.estimada)return '<p class="mut">Para calcular, preencha altura, idade e sexo no perfil e registre seu peso.</p>';
+  const muda=(v,nome)=>Math.abs(v)<.5?'manter '+nome:(v<0?'perder ':'ganhar ')+txt1(Math.abs(Math.round(v*10)/10))+' kg de '+nome;
+  let perde=0;
+  if(r.gq&&r.g){const gordura=r.alvo*r.gq/100-r.peso*r.g/100;perde=-gordura;linhas.push(muda(gordura,'gordura'),muda(r.alvo-r.peso-gordura,'massa magra'))}
+  else{perde=r.peso-r.alvo;linhas.push(muda(r.alvo-r.peso,'peso'))}
+  const basal=Math.round(10*r.peso+6.25*num(perfil().altura)-5*num(perfil().idade)+(perfil().sexo==='M'?5:-161)),deficit=basal*1.45-n.kcal;
+  const semanas=perde>=.5&&deficit>100?Math.round(perde*7700/deficit/7):0,minimo=perfil().sexo==='F'?16:8,alt=num(perfil().altura)/100;
+  const avisos=[r.gq&&r.gq<minimo?'Essa gordura é muito baixa para a maioria das pessoas. Fale com um profissional.':'',r.alvo&&r.alvo<18.5*alt*alt?'Esse peso fica abaixo da faixa saudável para a sua altura.':''].filter(Boolean);
+  return `<div class="list"><span>Caminho</span><b style="text-align:right">${linhas.join('<br>')}</b></div>${!num(m.peso)?`<div class="list"><span>Peso nessa gordura</span><b>cerca de ${txt1(r.alvo)} kg</b></div>`:''}
+    <div class="list"><span>Comer por dia</span><b>${fmt(n.kcal)} kcal</b></div><div class="list"><span>Proteína por dia</span><b>${fmt(n.p)} g</b></div>${semanas?`<div class="list"><span>Prazo estimado</span><b>cerca de ${semanas} semanas</b></div>`:''}
+    ${avisos.map(t=>`<p class="mut" style="margin-top:6px;color:#ef4444">${t}</p>`).join('')}`;
+}
+function telaMetas(){
+  const c=S.cfg.cfg?.metas||{},m=metas(),r=rumo(c),propria=['kcal','p','c','g','agua'].some(k=>c[k]);
+  const hojeTxt=(v,un)=>v?` · hoje ${txt1(v)}${un}`:'';
+  return `<div class="card"><h2>Minhas metas</h2>${campo('g_peso','Peso que quero (kg)'+hojeTxt(r.peso,' kg'),c.peso?fmt(c.peso):'','decimal')}<div style="margin-top:8px">${campo('g_gord','Gordura que quero (%)'+hojeTxt(r.g,' %'),c.gordura?fmt(c.gordura):'','decimal')}</div>
+    <div id="g_plano" style="margin:10px 0">${planoMeta(c)}</div>
+    <details ${propria?'open':''} style="margin-bottom:10px"><summary style="padding:10px 0;cursor:pointer">Quero escolher as calorias e os gramas eu mesmo</summary>${campo('g_kcal','Calorias (kcal)',m.kcal,'numeric')}<div style="margin-top:8px">${campo('g_p','Proteína (g)',m.p,'numeric')}</div><div style="margin-top:8px">${campo('g_c','Carboidrato (g)',m.c,'numeric')}</div><div style="margin-top:8px">${campo('g_g','Gordura para comer (g)',m.g,'numeric')}</div><div style="margin-top:8px">${campo('g_agua','Água (ml)',m.agua,'numeric')}</div></details>
+    <p class="mut">É uma conta geral e um prazo aproximado. Para uma dieta de verdade, fale com um nutricionista.</p>${bt('salvarMetas','Salvar','ac wide')}${bt('metasAuto','Usar o cálculo do app','wide')}${bt('voltar','Cancelar','wide')}</div>`;
+}
 function telaAjustes(){
   const b=(a,t,v='')=>bt(a,t,'wide',v);
   return `<div class="card"><h2>Ajustes</h2>${b('aparencia','🎨 Aparência e modo (simples, moderado, avançado)')}${b('pesoAlvo','🎯 Minhas metas')}${b('meusAparelhos','🧰 Meus aparelhos')}${b('irPara','📤 Exportar relatórios','exportar')}${b('copia','💾 Cópia de segurança')}</div>${bt('voltar','Fechar','ac wide')}`;
@@ -1733,7 +1765,7 @@ function telaCopia(){
 /* todas as metas num quadro só */
 function cartaoMetas(){
   const m=metas(),alvo=num(S.cfg.cfg?.metas?.peso),linha=(r,v)=>`<div class="list"><span>${r}</span><b>${v}</b></div>`;
-  return `<div class="card"><h2>Minhas metas</h2>${linha('Peso alvo',alvo?fmt(alvo)+' kg':'não escolhido')}${abaPermitida('comida')==='comida'?linha('Calorias por dia',fmt(m.kcal)+' kcal')+linha('Proteína por dia',fmt(m.p)+' g')+linha('Água por dia',fmt(m.agua)+' ml'):''}
+  return `<div class="card"><h2>Minhas metas</h2>${linha('Peso alvo',alvo?fmt(alvo)+' kg':'não escolhido')+linha('Gordura alvo',num(S.cfg.cfg?.metas?.gordura)?fmt(num(S.cfg.cfg.metas.gordura))+' %':'não escolhida')}${abaPermitida('comida')==='comida'?linha('Calorias por dia',fmt(m.kcal)+' kcal')+linha('Proteína por dia',fmt(m.p)+' g')+linha('Água por dia',fmt(m.agua)+' ml'):''}
     <div class="row list"><span class="grow">Treinos por semana: <b>${meta()}</b></span>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>${bt('pesoAlvo','Mudar metas','wide')}</div>`;
 }
 V.inicio=()=>{
@@ -1749,7 +1781,7 @@ V.inicio=()=>{
   return `<h2 style="margin:4px 2px 10px">${esc(oi+nome)}</h2>
   <div class="ini${simples()?' simp':''}"><div>${S.cfg.cfg?.nivel?'':cartaoNivel('Como você quer usar?')}
   <div class="card toca" data-a="irPara" data-v="${simples()?'hist':'rel'}"><div class="row">${anel(sem,meta(),sem+'/'+meta())}<div class="grow"><b>Treinos na semana</b><div class="mut">${sq?sq+(sq===1?' semana seguida':' semanas seguidas')+' na meta 🔥':sem>=meta()?'Meta batida!':'Faltam '+(meta()-sem)+' para a meta'}</div></div></div>
-    <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k)?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
+    <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k&&!atividade(t))?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
   <div class="card">${S.draft?`<b>Treino em andamento: ${esc(S.draft.nome)}</b>${bt('aba','Continuar','ac wide','treinar')}`
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
     :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
@@ -2116,16 +2148,17 @@ function linhaEvento(e){
 V.hist=()=>{
   if(ui.form==='feito'&&ui.feito)return telaFeito();
   const m=ui.mes,a=m.getFullYear(),mm=m.getMonth(),todos=eventos().filter(e=>!simples()||e.tipo==='treino');
-  const treinou=new Set(treinos().map(t=>t.data)),comeu=new Set(comidas().filter(x=>x.nome).map(x=>x.data));
+  const treinou=new Set(treinos().filter(t=>!atividade(t)).map(t=>t.data)),mexeu=new Set(treinos().filter(atividade).map(t=>t.data)),comeu=new Set(comidas().filter(x=>x.nome).map(x=>x.data));
   const pre=iso(new Date(a,mm,1)).slice(0,7),marcar=ui.marcar;
   const feitos=[...treinou].filter(k=>k.startsWith(pre)).length;
   const passados=pre<hoje().slice(0,7)?new Date(a,mm+1,0).getDate():pre===hoje().slice(0,7)?new Date().getDate():0;
-  const conta=`<p style="text-align:center;margin:10px 0 0"><b>${feitos} ${feitos===1?'dia':'dias'} com treino</b>${passados?` <span class="mut">e ${Math.max(passados-feitos,0)} sem</span>`:''}</p>`;
+  const soAtiv=[...mexeu].filter(k=>k.startsWith(pre)&&!treinou.has(k)).length;
+  const conta=`<p style="text-align:center;margin:10px 0 0"><b>${feitos} ${feitos===1?'dia':'dias'} com treino</b>${soAtiv?` <span class="mut">· ${soAtiv} só com atividade</span>`:''}${passados?` <span class="mut">e ${Math.max(passados-feitos,0)} sem</span>`:''}</p>`;
   let g=['S','T','Q','Q','S','S','D'].map(x=>`<i>${x}</i>`).join('')+'<span></span>'.repeat((new Date(a,mm,1).getDay()+6)%7);
-  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
+  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':mexeu.has(k)?'a':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
   const lista=todos.filter(e=>(ui.diaSel?e.data===ui.diaSel:e.data.startsWith(pre))&&(simples()||ui.filtro==='tudo'||e.tipo===ui.filtro));
   return `<div class="duas cal-lista"><div><div class="card"><div class="row">${bt('mes','‹','sm',-1)}<h2 class="grow" style="margin:0;text-align:center">${m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>${bt('mes','›','sm',1)}</div>
-    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Marcado: treinou'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
+    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Cheio: treino · contorno verde: atividade'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
     ${bt('modoMarcar',marcar?'Pronto':'✅ Marcar dias que treinei',marcar?'ac wide':'wide')}</div>
   ${marcar?'':`<div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`}</div>
   <div>${marcar?'':`
@@ -2338,11 +2371,11 @@ const ACOES={
   agua:v=>{const d=S.tab==='comida'?ui.data:hoje(),t=Math.max(0,agua(d)+ +v);put('comida','agua_'+d,{id:'agua_'+d,data:d,agua:t});if(S.tab==='inicio')aviso('Água: '+t+' ml')},
   dia:v=>{ui.data=somaDias(ui.data,+v)},
   metas:()=>{ui.form='metas'},
-  salvarMetas:()=>{const v=k=>num($('#g_'+k).value),peso=v('peso')>=30&&v('peso')<=300?v('peso'):0,sug=metas({peso}),novas=peso?{peso}:{};
+  salvarMetas:()=>{const v=k=>num($('#g_'+k)?.value),peso=v('peso')>=30&&v('peso')<=300?v('peso'):0,gordura=v('gord')>=3&&v('gord')<=60?v('gord'):0,novas={...(peso&&{peso}),...(gordura&&{gordura})},sug=metas(novas);
     /* só guarda o que a pessoa mudou: o resto continua se recalculando sozinho */
     ['kcal','p','c','g','agua'].forEach(k=>{if(v(k)&&v(k)!==sug[k])novas[k]=v(k)});put('cfg','cfg',{...S.cfg.cfg,metas:novas});ui.form=null;
     const m=metas(),soma=m.p*4+m.c*4+m.g*9;const alt=num(perfil().altura)/100;aviso(alt&&m.kcal&&num(S.cfg.cfg.metas.peso)&&num(S.cfg.cfg.metas.peso)<18.5*alt*alt?'Metas salvas. Atenção: esse peso alvo fica abaixo da faixa saudável para a sua altura':Math.abs(soma-m.kcal)>m.kcal*.1?`Metas salvas. Atenção: proteína, carboidrato e gordura somam ${soma} kcal`:'Metas salvas')},
-  metasAuto:()=>{const peso=S.cfg.cfg?.metas?.peso;put('cfg','cfg',{...S.cfg.cfg,metas:peso?{peso}:null});ui.form=null},
+  metasAuto:()=>{const {peso,gordura}=S.cfg.cfg?.metas||{};put('cfg','cfg',{...S.cfg.cfg,metas:peso||gordura?{...(peso&&{peso}),...(gordura&&{gordura})}:null});ui.form=null},
   vista:v=>ui.costas=+v===1,
   comparar:()=>{ui.form='comparar';ui.edit=null;$('#main').scrollTop=0},
   pesoAlvo:()=>{ui.form='metas';ui.edit=null;$('#main').scrollTop=0},
@@ -2355,7 +2388,7 @@ const ACOES={
   modoMarcar:()=>{ui.marcar=!ui.marcar;ui.diaSel=''},
   marcaDia:v=>{
     if(v>hoje()){aviso('Esse dia ainda não chegou');return false}
-    const doDia=treinos().filter(t=>t.data===v),m=doDia.filter(t=>t.marcado);
+    const doDia=treinos().filter(t=>t.data===v&&!atividade(t)),m=doDia.filter(t=>t.marcado);
     if(m.length)m.forEach(t=>put('treinos',t.id,null));
     else if(doDia.length){aviso('Esse dia já tem um treino registrado');return false}
     else{const id=uid();put('treinos',id,{id,nome:'Treino',data:v,marcado:true})}
@@ -2714,7 +2747,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='fala'){ui.fala=t.value;ui.lido=null}
-  if(t.id==='g_peso'){const v=num(t.value);if(v>=30&&v<=300||!t.value){const n=metas({peso:v,agua:S.cfg.cfg?.metas?.agua});['kcal','p','c','g','agua'].forEach(k=>{const c=$('#g_'+k);if(c)c.value=n[k]})}}
+  if(t.id==='g_peso'||t.id==='g_gord'){const peso=num($('#g_peso').value),gordura=num($('#g_gord').value),novas={...(peso>=30&&peso<=300&&{peso}),...(gordura>=3&&gordura<=60&&{gordura})},n=metas({...novas,agua:S.cfg.cfg?.metas?.agua});['kcal','p','c','g','agua'].forEach(k=>{const c=$('#g_'+k);if(c)c.value=n[k]});$('#g_plano').innerHTML=planoMeta(novas)}
   if(t.id==='ped'){ui.q.r.pedido=t.value.slice(0,200);$('#ped_lido').textContent=entendi(t.value)}
   if(t.id==='s_pesos'&&ui.fora)ui.fora.pesos=t.value;
   if(t.id?.startsWith('q_'))guardaEquip({[t.id.slice(2)]:t.value});
