@@ -93,6 +93,8 @@ svg{display:block;width:100%;height:auto}
 #ordem button{width:44px;height:40px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--txt);font-size:14px}
 #ordem button:disabled{opacity:.25}
 #ordem.solta .nome b{color:var(--mut)}
+.card.em-ss,#fordem .item.em-ss,.list.em-ss{border-left:4px solid var(--act);padding-left:8px}
+.selo-ss{color:var(--act);font-size:13px;font-weight:700;margin-bottom:6px}
 #fordem .item{padding:8px 0;border-top:1px solid var(--line);-webkit-touch-callout:none}
 #fordem .item.solto{border:2px solid var(--ac);border-radius:11px;padding:6px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 #fordem .item b,#fordem .pega{user-select:none;-webkit-user-select:none}
@@ -741,9 +743,17 @@ function subida(e){
   return {u,inc,novo:kg+inc};
 }
 /* exercício do treino em andamento, já preenchido com a última vez */
+/* superset: exercícios seguidos, um depois do outro, descansando só no fim. Cada um guarda se está junto com o de baixo. */
+function superset(lista,i){
+  let a=i,b=i;
+  while(a>0&&lista[a-1].bi)a--;
+  while(b<lista.length-1&&lista[b].bi)b++;
+  return b>a?{pos:i-a+1,n:b-a+1,fim:i===b}:null;
+}
+const seloSuper=g=>g?`<div class="selo-ss">🔗 Superset · ${g.pos} de ${g.n} · ${g.fim?'descanse depois deste':'siga sem descansar'}</div>`:'';
 function exDraft(e){
   const u=ultimaVez(e.nome);
-  return {nome:e.nome,desc:e.desc,alvo:String(e.reps??''),series:[...(e.aq?[{t:'A',kg:'',reps:'12',ok:false}]:[]),...Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:x?x.reps:e.reps,ok:false}})]};
+  return {nome:e.nome,desc:e.desc,...(e.bi?{bi:true}:{}),alvo:String(e.reps??''),series:[...(e.aq?[{t:'A',kg:'',reps:'12',ok:false}]:[]),...Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:x?x.reps:e.reps,ok:false}})]};
 }
 function cartaoExercicio(){
   const i=ui.troca,velho=S.draft.ex[i],usados=new Set(S.draft.ex.map(e=>e.nome.trim().toLowerCase()));
@@ -756,17 +766,17 @@ function cartaoExercicio(){
   <p class="mut" id="ex_erro" style="color:var(--err)"></p>${bt('poeEx',velho?'Trocar':'Incluir','ac wide','')}${bt('fechaEx','Cancelar','wide')}</div>`;
 }
 function cartaoSimples(e,i){
-  return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
+  const g=superset(S.draft.ex,i);
+  return `<div class="card${g?' em-ss':''}">${seloSuper(g)}<div class="row"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
   <div class="row" style="margin-top:6px"><span class="grow mut">${valendo(e.series).length} × ${esc(e.alvo||e.series[0]?.reps||'')}${e.series.some(x=>x.t==='A')?' · A = aquecimento, peso leve':''}</span>${comoFazer(e.nome)}</div>
   <div class="bolas">${e.series.map((x,j)=>`<button class="${x.ok?'done':''}" data-a="ok" data-v="${i},${j}" aria-label="série ${x.t==='A'?'de aquecimento':j+1}">${x.ok?'✓':x.t==='A'?'A':valendo(e.series.slice(0,j+1)).length}</button>`).join('')}</div></div>`;
 }
 function cartaoCompleto(e,i){
-  const adv=avancado(),u=ultimaVez(e.nome),sb=subida(e),um=adv?maxima(u):0,ligado=S.draft.ex[i-1]?.bi;
-  return `<div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
-  <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${adv&&i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Bi-set ligado':'🔗 Bi-set','sm'+(e.bi?' ac':''),i):''}</div>
+  const adv=avancado(),u=ultimaVez(e.nome),sb=subida(e),um=adv?maxima(u):0,g=superset(S.draft.ex,i);
+  return `<div class="card${g?' em-ss':''}">${seloSuper(g)}<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo','sm'+(e.bi?' ac':''),i):''}</div>
   ${e.series.some(x=>x.t==='A')?'<div class="mut" style="margin-bottom:8px">A = série de aquecimento: peso leve, sem cansar.</div>':''}
   ${e.n>valendo(e.series).length?`<div class="mut" style="margin-bottom:8px">Trocado: aqui ficou só o que você já tinha feito. O novo exercício vem logo abaixo, completo.</div>`:''}
-  ${adv&&(e.bi||ligado)?`<div class="mut" style="margin-bottom:8px">${e.bi?'Bi-set: faça o próximo exercício sem descansar.':'Bi-set com o exercício de cima: descanse depois deste.'}</div>`:''}
   ${um?`<div class="mut" style="margin-bottom:8px">Máxima estimada (1 repetição): <b>${um} kg</b></div>`:''}
   ${adv&&ui.anilha===i?cartaoAnilhas(e):''}
   ${sb?`<div class="dica">💪 Você fechou as repetições da última vez. Que tal ${fmt(sb.novo)} kg?${bt('subirCarga','Usar mais '+fmt(sb.inc)+' kg','ac wide',i)}</div>`:''}
@@ -818,7 +828,7 @@ V.fichas=()=>{
   return `<div class="inteiro"><div class="acoes">${fs.length?bt('verFicha','📄 Ver e imprimir ficha','ac wide'):''}${bt('prontos','📋 Montar meu treino','wide')}${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +'<div class="dias">'+fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
-    ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')+'</div>'
+    ${f.ex.map((e,i)=>`<div class="list${superset(f.ex,i)?' em-ss':''}"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}${superset(f.ex,i)?' · 🔗 superset':''}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')+'</div>'
     +cartaoFaltas()
     +`<div class="acoes">${fs.length?bt('verPlano',ui.novoPlano?'Fechar plano por dias':'Montar mais dias','wide'):''}${bt('nova','+ Ficha manual','ac wide')}</div></div>`;
 };
@@ -826,7 +836,7 @@ V.fichas=()=>{
 /* a ficha para ver e imprimir, em dois modelos: moderna (um quadro por dia) e a clássica de academia (um quadro por músculo) */
 const BLOCOS=[[['Peitorais',['Peito'],17],['Dorsais',['Costas'],17]],[['Tríceps',['Tríceps'],17],['Bíceps',['Bíceps'],17]],[['Deltoides',['Ombros'],17],['Abdômen',['Abdômen'],17]],[['Mem. inferiores',['Quadríceps','Posterior','Glúteos','Panturrilha'],25],['Outros',['Antebraço','Outros'],9]]];
 function fichaModerna(lista){
-  return `<div class="fimp moderna"><h1>Meu Treino</h1>${lista.map(f=>`<section><h2>${esc(f.nome)}</h2>${f.antes?`<p>${esc(f.antes)}</p>`:''}<table><thead><tr><th>Exercício</th><th class="n">Séries</th><th class="n">Desc.</th><th class="n">Kg</th>${'<th class="so-papel dia">__/__</th>'.repeat(5)}</tr></thead><tbody>${f.ex.map((e,i)=>`<tr><td><b>${i+1}</b><span>${esc(e.nome)}<small>${musculoDe(e)}${e.aq?' · com aquecimento':''}</small></span></td><td class="n forte">${esc(e.series)}×${esc(e.reps)}</td><td class="n">${e.desc?esc(e.desc)+'s':''}</td><td class="n">${num(e.kg)?fmt(num(e.kg)):''}</td>${'<td class="so-papel"></td>'.repeat(5)}</tr>`).join('')}</tbody></table>${f.depois?`<p>${esc(f.depois)}</p>`:''}</section>`).join('')}</div>`;
+  return `<div class="fimp moderna"><h1>Meu Treino</h1>${lista.map(f=>`<section><h2>${esc(f.nome)}</h2>${f.antes?`<p>${esc(f.antes)}</p>`:''}<table><thead><tr><th>Exercício</th><th class="n">Séries</th><th class="n">Desc.</th><th class="n">Kg</th>${'<th class="so-papel dia">__/__</th>'.repeat(5)}</tr></thead><tbody>${f.ex.map((e,i)=>`<tr><td><b>${i+1}</b><span>${esc(e.nome)}<small>${musculoDe(e)}${e.aq?' · com aquecimento':''}${superset(f.ex,i)?' · superset '+superset(f.ex,i).pos+'/'+superset(f.ex,i).n:''}</small></span></td><td class="n forte">${esc(e.series)}×${esc(e.reps)}</td><td class="n">${e.desc?esc(e.desc)+'s':''}</td><td class="n">${num(e.kg)?fmt(num(e.kg)):''}</td>${'<td class="so-papel"></td>'.repeat(5)}</tr>`).join('')}</tbody></table>${f.depois?`<p>${esc(f.depois)}</p>`:''}</section>`).join('')}</div>`;
 }
 function fichaClassica(fs,um){
   /* ORD = letra do dia e posição: A1, B3… */
@@ -1108,7 +1118,17 @@ const BANCO_EX=[
 ['Posterior','Cadeira flexora','Máquinas',''],['Posterior','Flexora em pé','Máquinas',''],['Posterior','Terra romeno unilateral','Halteres,Kettlebell','l'],['Posterior','Bom dia','Barra,Elásticos','l'],['Posterior','Flexão nórdica','','j'],
 ['Glúteos','Elevação pélvica com barra','Barra+Banco,Smith+Banco',''],['Glúteos','Coice na polia','Polia / crossover',''],['Glúteos','Cadeira abdutora','Máquinas',''],['Glúteos','Caminhada lateral com elástico','Elásticos',''],['Glúteos','Balanço com kettlebell','Kettlebell','l'],
 ['Panturrilha','Panturrilha no leg press','Leg press',''],['Panturrilha','Panturrilha no Smith','Smith',''],['Panturrilha','Panturrilha na máquina','Máquinas',''],['Panturrilha','Panturrilha numa perna só','',''],
-['Abdômen','Abdominal na polia','Polia / crossover','l'],['Abdômen','Abdominal na máquina','Máquinas','l'],['Abdômen','Abdominal infra no banco','Banco','lq'],['Abdômen','Elevação de pernas na barra','Barra fixa','ol'],['Abdômen','Prancha lateral','','o'],['Abdômen','Abdominal oblíquo','',''],['Abdômen','Abdominal com giro (russo)','','l'],['Abdômen','Escalador','','p'],['Abdômen','Rolinho abdominal (roda)','','lop']];
+['Abdômen','Abdominal na polia','Polia / crossover','l'],['Abdômen','Abdominal na máquina','Máquinas','l'],['Abdômen','Abdominal infra no banco','Banco','lq'],['Abdômen','Elevação de pernas na barra','Barra fixa','ol'],['Abdômen','Prancha lateral','','o'],['Abdômen','Abdominal oblíquo','',''],['Abdômen','Abdominal com giro (russo)','','l'],['Abdômen','Escalador','','p'],['Abdômen','Rolinho abdominal (roda)','','lop'],
+['Peito','Supino reto no Smith','Smith+Banco',''],['Peito','Supino inclinado no Smith','Smith+Banco',''],['Peito','Supino declinado com halteres','Halteres+Banco',''],['Peito','Supino com halteres neutro','Halteres+Banco',''],['Peito','Supino alternado com halteres','Halteres+Banco',''],['Peito','Supino inclinado na máquina','Máquinas',''],['Peito','Supino declinado na máquina','Máquinas',''],['Peito','Crucifixo na polia alta','Polia / crossover','o'],['Peito','Crucifixo unilateral na polia','Polia / crossover','o'],['Peito','Supino na polia em pé','Polia / crossover',''],['Peito','Crucifixo declinado com halteres','Halteres+Banco','o'],['Peito','Squeeze press com halteres','Halteres+Banco',''],['Peito','Supino com kettlebell no chão','Kettlebell',''],['Peito','Supino inclinado com elástico','Elásticos',''],['Peito','Flexão de braço declinada','','p'],['Peito','Flexão de braço fechada no peito','','p'],['Peito','Flexão de braço arqueiro','','p'],['Peito','Flexão de braço com palma','','op'],['Peito','Flexão de braço lenta','','p'],['Peito','Flexão de braço com mochila','','p'],['Peito','Flexão de braço na parede','',''],['Peito','Flexão de braço com elástico','Elásticos','p'],['Peito','Flexão de braço entre cadeiras','','op'],['Peito','Crucifixo no chão com garrafas','',''],
+['Costas','Puxada aberta','Puxador (costas),Polia / crossover',''],['Costas','Puxada neutra','Puxador (costas),Polia / crossover',''],['Costas','Puxada unilateral na polia','Polia / crossover',''],['Costas','Puxada na máquina','Máquinas',''],['Costas','Barra fixa pegada neutra','Barra fixa','c'],['Costas','Barra fixa assistida com elástico','Barra fixa+Elásticos','o'],['Costas','Barra fixa negativa','Barra fixa','oc'],['Costas','Gravitron (barra assistida)','Máquinas',''],['Costas','Pullover na polia com barra','Polia / crossover',''],['Costas','Pullover na máquina','Máquinas','o'],['Costas','Pulldown unilateral com elástico (dorsal)','Elásticos',''],['Costas','Remada curvada supinada','Barra','l'],['Costas','Remada no Smith','Smith','l'],['Costas','Remada Pendlay','Barra','l'],['Costas','Remada serrote no banco','Halteres+Banco',''],['Costas','Remada unilateral na polia','Polia / crossover',''],['Costas','Remada alta na polia para costas','Polia / crossover',''],['Costas','Remada aberta na máquina','Máquinas',''],['Costas','Remada com kettlebell curvada','Kettlebell','l'],['Costas','Remada com halteres curvada','Halteres','l'],['Costas','Remada com elástico unilateral','Elásticos',''],['Costas','Remada com elástico sentado','Elásticos',''],['Costas','Remada invertida embaixo da mesa','',''],['Costas','Remada na porta com toalha','',''],['Costas','Remada com garrafas curvada','',''],['Costas','Pull apart com elástico','Elásticos',''],['Costas','Y no chão (de bruços)','',''],['Costas','Remada com toalha no chão','',''],['Costas','Extensão lombar no chão','','l'],['Costas','Perdigueiro','',''],
+['Ombros','Desenvolvimento com barra em pé','Barra','ol'],['Ombros','Desenvolvimento sentado com halteres','Halteres+Banco','o'],['Ombros','Desenvolvimento no Smith','Smith+Banco','o'],['Ombros','Desenvolvimento unilateral','Halteres,Kettlebell','o'],['Ombros','Desenvolvimento com kettlebell','Kettlebell','o'],['Ombros','Desenvolvimento com elástico','Elásticos','o'],['Ombros','Desenvolvimento com mochila','','o'],['Ombros','Elevação lateral sentado','Halteres+Banco',''],['Ombros','Elevação lateral unilateral','Halteres',''],['Ombros','Elevação lateral na máquina','Máquinas',''],['Ombros','Elevação lateral com elástico','Elásticos',''],['Ombros','Elevação lateral com mochila','',''],['Ombros','Elevação frontal com anilha','Anilhas','o'],['Ombros','Elevação frontal na polia','Polia / crossover','o'],['Ombros','Elevação frontal com elástico','Elásticos','o'],['Ombros','Elevação frontal com garrafas','','o'],['Ombros','Crucifixo inverso no banco inclinado','Halteres+Banco',''],['Ombros','Crucifixo inverso na polia','Polia / crossover',''],['Ombros','Crucifixo inverso com elástico','Elásticos',''],['Ombros','Face pull com elástico','Elásticos',''],['Ombros','W no chão (de bruços)','',''],['Ombros','Flexão pike elevada','','op'],['Ombros','Parada de mãos na parede (isométrico)','','opc'],['Ombros','Toque no ombro em prancha','','p'],['Ombros','Círculos com os braços','',''],['Ombros','Rotação externa com elástico','Elásticos',''],
+['Bíceps','Rosca direta na barra reta','Barra','cp'],['Bíceps','Rosca direta com halteres','Halteres','c'],['Bíceps','Rosca no Smith','Smith','cp'],['Bíceps','Rosca na máquina','Máquinas','c'],['Bíceps','Rosca martelo cruzada','Halteres',''],['Bíceps','Rosca martelo Scott','Halteres+Banco',''],['Bíceps','Rosca concentrada na polia','Polia / crossover','c'],['Bíceps','Rosca unilateral na polia','Polia / crossover','c'],['Bíceps','Rosca alta na polia (duplo bíceps)','Polia / crossover','o'],['Bíceps','Rosca Bayesian na polia','Polia / crossover','o'],['Bíceps','Rosca na barra W no banco Scott','Barra+Banco','c'],['Bíceps','Rosca Zottman','Halteres','p'],['Bíceps','Rosca arrasto','Barra,Smith','c'],['Bíceps','Rosca com kettlebell','Kettlebell','c'],['Bíceps','Rosca com anilha','Anilhas','c'],['Bíceps','Rosca com elástico unilateral','Elásticos',''],['Bíceps','Rosca concentrada com elástico','Elásticos',''],['Bíceps','Rosca com garrafas','',''],['Bíceps','Rosca martelo com mochila','',''],['Bíceps','Rosca com toalha e perna','',''],['Bíceps','Barra fixa fechada supinada','Barra fixa','oc'],['Bíceps','Rosca invertida na mesa','','c'],
+['Tríceps','Tríceps na polia com barra V','Polia / crossover',''],['Tríceps','Tríceps na polia com barra reta','Polia / crossover',''],['Tríceps','Tríceps coice na polia','Polia / crossover',''],['Tríceps','Tríceps cruzado na polia','Polia / crossover',''],['Tríceps','Tríceps francês na polia com corda','Polia / crossover','oc'],['Tríceps','Tríceps francês unilateral','Halteres','oc'],['Tríceps','Tríceps francês sentado','Halteres+Banco','oc'],['Tríceps','Tríceps testa com halteres','Halteres+Banco','c'],['Tríceps','Tríceps testa na polia','Polia / crossover+Banco','c'],['Tríceps','Tríceps testa no Smith','Smith+Banco','c'],['Tríceps','Supino fechado com halteres','Halteres+Banco',''],['Tríceps','Mergulho na máquina (gravitron)','Máquinas','o'],['Tríceps','Mergulho no banco com peso','Banco+Anilhas','op'],['Tríceps','Tríceps coice com elástico','Elásticos',''],['Tríceps','Tríceps na porta com elástico','Elásticos',''],['Tríceps','Tríceps unilateral com elástico','Elásticos',''],['Tríceps','Tríceps com mochila acima da cabeça','','oc'],['Tríceps','Tríceps com garrafa acima da cabeça','','oc'],['Tríceps','Flexão de braço fechada','','pc'],['Tríceps','Flexão tríceps no chão (cotovelos)','','c'],['Tríceps','Flexão diamante inclinada','','pc'],['Tríceps','Tríceps na bancada ou pia','','pc'],
+['Quadríceps','Agachamento com halteres','Halteres','j'],['Quadríceps','Agachamento com kettlebell na frente','Kettlebell','j'],['Quadríceps','Agachamento na máquina pendulum','Máquinas','j'],['Quadríceps','Agachamento sissy','','j'],['Quadríceps','Agachamento na caixa (banco)','Banco',''],['Quadríceps','Agachamento búlgaro com halteres','Halteres+Banco','jq'],['Quadríceps','Agachamento búlgaro no Smith','Smith+Banco','jq'],['Quadríceps','Leg press 45 graus','Leg press',''],['Quadríceps','Leg press horizontal','Máquinas',''],['Quadríceps','Leg press unilateral','Leg press',''],['Quadríceps','Extensora unilateral','Cadeira extensora','j'],['Quadríceps','Afundo com halteres','Halteres','jq'],['Quadríceps','Afundo no Smith','Smith','jq'],['Quadríceps','Afundo para trás','','q'],['Quadríceps','Afundo lateral','','q'],['Quadríceps','Passada com halteres','Halteres','jq'],['Quadríceps','Subida no banco com halteres','Halteres+Banco','j'],['Quadríceps','Agachamento com mochila','','j'],['Quadríceps','Agachamento com pausa','','j'],['Quadríceps','Agachamento com salto','','jlq'],['Quadríceps','Agachamento sumô sem peso','','j'],['Quadríceps','Agachamento numa perna (pistol)','','jq'],['Quadríceps','Agachamento espanhol com elástico','Elásticos',''],
+['Posterior','Mesa flexora unilateral','Mesa flexora',''],['Posterior','Flexora na polia em pé','Polia / crossover',''],['Posterior','Flexora com halter deitado','Halteres+Banco','j'],['Posterior','Stiff com halteres','Halteres','l'],['Posterior','Stiff no Smith','Smith','l'],['Posterior','Stiff unilateral na polia','Polia / crossover','l'],['Posterior','Levantamento romeno com barra','Barra','l'],['Posterior','Levantamento romeno com elástico','Elásticos',''],['Posterior','Terra sumô','Barra,Kettlebell,Halteres','l'],['Posterior','Levantamento com kettlebell','Kettlebell','l'],['Posterior','Bom dia no Smith','Smith','l'],['Posterior','Bom dia sem peso','',''],['Posterior','Stiff com mochila','','l'],['Posterior','Stiff numa perna sem peso','',''],['Posterior','Flexora no chão com toalha','',''],['Posterior','Flexora sentado com elástico','Elásticos',''],['Posterior','Flexora na bola','',''],['Posterior','Ponte numa perna com pé no alto','Banco',''],
+['Glúteos','Elevação pélvica na máquina','Máquinas',''],['Glúteos','Elevação pélvica numa perna','',''],['Glúteos','Elevação pélvica com halter','Halteres',''],['Glúteos','Elevação pélvica com elástico','Elásticos',''],['Glúteos','Elevação pélvica com mochila','',''],['Glúteos','Glúteo na máquina (coice)','Máquinas',''],['Glúteos','Coice com caneleira ou elástico','Elásticos',''],['Glúteos','Abdução na polia','Polia / crossover',''],['Glúteos','Abdução em pé com elástico','Elásticos',''],['Glúteos','Abdução sentado com elástico','Elásticos',''],['Glúteos','Cadeira adutora','Máquinas',''],['Glúteos','Adução com elástico','Elásticos',''],['Glúteos','Hidrante (de quatro)','',''],['Glúteos','Concha com elástico','Elásticos',''],['Glúteos','Agachamento sumô com kettlebell','Kettlebell','j'],['Glúteos','Afundo cruzado (curtsy)','','jq'],['Glúteos','Subida no banco alta para glúteo','Banco','jq'],['Glúteos','Extensão de quadril no banco','Banco','l'],
+['Panturrilha','Panturrilha sentado na máquina','Máquinas',''],['Panturrilha','Panturrilha burrinho','Máquinas',''],['Panturrilha','Panturrilha em pé com halteres','Halteres',''],['Panturrilha','Panturrilha em pé com barra','Barra',''],['Panturrilha','Panturrilha numa perna com halter','Halteres',''],['Panturrilha','Panturrilha no degrau','',''],['Panturrilha','Panturrilha com elástico','Elásticos',''],['Panturrilha','Panturrilha sentado com mochila','',''],['Panturrilha','Panturrilha com mochila','',''],['Panturrilha','Panturrilha com pausa em cima (isometria)','',''],['Panturrilha','Pular corda','Corda de pular','jq'],['Panturrilha','Elevação da ponta do pé (tibial)','',''],
+['Abdômen','Abdominal curto (crunch)','','l'],['Abdômen','Abdominal completo','','lq'],['Abdômen','Abdominal com peso','Anilhas','l'],['Abdômen','Abdominal no banco declinado','Banco','lq'],['Abdômen','Abdominal infra no chão','','l'],['Abdômen','Canivete','','lq'],['Abdômen','Tesoura','','lq'],['Abdômen','Dead bug (inseto morto)','',''],['Abdômen','Prancha alta','','op'],['Abdômen','Prancha com elevação de perna','','o'],['Abdômen','Prancha lateral com elevação','','o'],['Abdômen','Toque no calcanhar','',''],['Abdômen','Joelhos ao peito na barra','Barra fixa','o'],['Abdômen','Rotação na polia (lenhador)','Polia / crossover','l'],['Abdômen','Pallof press com elástico','Elásticos',''],['Abdômen','Flexão lateral com halter','Halteres','l'],['Abdômen','Abdominal com bola','','l'],['Abdômen','Vácuo abdominal (isometria)','','']];
 /* uma lista só de exercícios para o app todo: plano, ficha, sugestão e troca */
 const DE_GRUPO={Peito:'P',Tríceps:'P',Costas:'C',Bíceps:'C',Ombros:'O',Abdômen:'O'};
 const LISTA=BANCO_EX.map(x=>[DE_GRUPO[x[0]]||'L',x[1],x[2]]);
@@ -2588,9 +2608,11 @@ const A={
   maisEx:()=>ui.edit.ex.push({nome:'',series:3,reps:12,desc:60}),
   tiraEx:v=>ui.edit.ex.splice(+v,1),
   sobe:v=>{const e=ui.edit.ex,i=+v;[e[i-1],e[i]]=[e[i],e[i-1]]},
+  fJunta:v=>{const e=ui.edit.ex[v];e.bi=!e.bi},
   desce:v=>{const e=ui.edit.ex,i=+v;[e[i+1],e[i]]=[e[i],e[i+1]]},
   salvarFicha:()=>{
-    const f=ui.edit,ex=f.ex.filter(e=>e.nome.trim()).map(e=>({nome:e.nome.trim(),series:Math.min(20,Math.max(1,Math.round(num(e.series))||1)),reps:String(e.reps).trim(),desc:Math.max(0,Math.round(num(e.desc))),kg:num(e.kg),m:e.m||'',...(e.aq?{aq:true}:{})}));
+    const f=ui.edit,ex=f.ex.filter(e=>e.nome.trim()).map(e=>({nome:e.nome.trim(),series:Math.min(20,Math.max(1,Math.round(num(e.series))||1)),reps:String(e.reps).trim(),desc:Math.max(0,Math.round(num(e.desc))),kg:num(e.kg),m:e.m||'',...(e.aq?{aq:true}:{}),...(e.bi?{bi:true}:{})}));
+    if(ex.length)delete ex[ex.length-1].bi;
     if(!f.nome.trim()||!ex.length){$('#f_erro').textContent='Dê um nome à ficha e a pelo menos um exercício.';return false}
     put('fichas',f.id,{id:f.id,nome:f.nome.trim(),ex,...(f.antes?{antes:f.antes}:{}),...(f.depois?{depois:f.depois}:{})});ui.edit=null;
   },
@@ -2599,7 +2621,7 @@ const A={
     const f=S.fichas[v];
     ui.troca=null;S.draft={id:uid(),ini:Date.now(),ficha:f.id,nome:f.nome,data:hoje(),ex:f.ex.map(exDraft),antes:f.antes||'',depois:f.depois||''};local();
   },
-  ok:v=>{const [i,j]=v.split(',').map(Number),e=S.draft.ex[i],s=e.series[j];s.ok=!s.ok;local();if(s.ok&&!(avancado()&&e.bi&&S.draft.ex[i+1]))descanso(e.desc)},
+  ok:v=>{const [i,j]=v.split(',').map(Number),e=S.draft.ex[i],s=e.series[j];s.ok=!s.ok;local();if(s.ok&&!(e.bi&&S.draft.ex[i+1]?.series.some(x=>!x.ok)))descanso(e.desc)},
   tipo:v=>{const [i,j]=v.split(',').map(Number),x=S.draft.ex[i].series[j],o=['','A','D','F'];x.t=o[(o.indexOf(x.t||'')+1)%o.length];local()},
   bi:v=>{const e=S.draft.ex[v];e.bi=!e.bi;local()},
   anilha:v=>{ui.anilha=ui.anilha===+v?null:+v},
@@ -2623,7 +2645,7 @@ const A={
   poeEx:v=>{
     const nome=v||$('#ex_nome').value.trim()||$('#ex_lista').value;
     if(!nome){$('#ex_erro').textContent='Escolha ou escreva um exercício.';return false}
-    const i=ui.troca,velho=S.draft.ex[i],novo=exDraft({nome,series:velho?velho.n||valendo(velho.series).length||3:3,aq:!!velho?.series.some(x=>x.t==='A'),reps:velho?.alvo||(nome==='Prancha'?'30s':'12'),desc:velho?velho.desc:60,kg:0});
+    const i=ui.troca,velho=S.draft.ex[i],novo=exDraft({nome,series:velho?velho.n||valendo(velho.series).length||3:3,aq:!!velho?.series.some(x=>x.t==='A'),reps:velho?.alvo||(nome==='Prancha'?'30s':'12'),desc:velho?velho.desc:60,kg:0,bi:velho?.bi});
     const feitas=velho&&velho.series.some(x=>x.ok&&x.t!=='A')?velho.series.filter(x=>x.ok):[];
     if(!velho)S.draft.ex.push(novo);
     else if(feitas.length){velho.n=velho.n||valendo(velho.series).length;velho.series=feitas;S.draft.ex.splice(i+1,0,novo)}  /* o que já foi feito não se perde */
@@ -3462,9 +3484,222 @@ const DICA={
 'Abdominal oblíquo':'Deitado, leva o cotovelo na direção do joelho oposto',
 'Abdominal com giro (russo)':'Sentado inclinado, gira o tronco de um lado ao outro',
 'Escalador':'Na posição de flexão, puxa os joelhos alternando',
-'Rolinho abdominal (roda)':'De joelhos, rola para a frente e volta'};
+'Rolinho abdominal (roda)':'De joelhos, rola para a frente e volta',
+'Supino reto no Smith':'Deitado, empurra a barra guiada',
+'Supino inclinado no Smith':'Banco inclinado, barra guiada',
+'Supino declinado com halteres':'Banco com a cabeça baixa, empurra os halteres',
+'Supino com halteres neutro':'Palmas viradas uma para a outra, empurra',
+'Supino alternado com halteres':'Empurra um braço de cada vez',
+'Supino inclinado na máquina':'Sentado, empurra para cima e para a frente',
+'Supino declinado na máquina':'Sentado, empurra para baixo e para a frente',
+'Crucifixo na polia alta':'Puxa os cabos de cima para baixo, juntando',
+'Crucifixo unilateral na polia':'Um braço de cada vez puxando o cabo',
+'Supino na polia em pé':'Em pé, empurra os dois cabos à frente',
+'Crucifixo declinado com halteres':'Banco declinado, abre e fecha os braços',
+'Squeeze press com halteres':'Aperta um halter no outro enquanto empurra',
+'Supino com kettlebell no chão':'Deitado no chão, empurra os kettlebells',
+'Supino inclinado com elástico':'Empurra o elástico para cima e para a frente',
+'Flexão de braço declinada':'Pés no alto, pega a parte de cima do peito',
+'Flexão de braço fechada no peito':'Mãos pouco afastadas, cotovelos junto',
+'Flexão de braço arqueiro':'Desce para um lado de cada vez',
+'Flexão de braço com palma':'Empurra forte e bate palma no ar',
+'Flexão de braço lenta':'Desce em 3 segundos e sobe',
+'Flexão de braço com mochila':'Flexão com peso nas costas',
+'Flexão de braço na parede':'Em pé, mãos na parede: bem fácil',
+'Flexão de braço com elástico':'Flexão com o elástico nas costas',
+'Flexão de braço entre cadeiras':'Mãos em duas cadeiras firmes, desce mais fundo',
+'Crucifixo no chão com garrafas':'Deitado, abre e fecha os braços com garrafas',
+'Puxada aberta':'Mãos bem afastadas, puxa até o peito',
+'Puxada neutra':'Palmas uma para a outra, puxa até o peito',
+'Puxada unilateral na polia':'Um braço de cada vez, puxa de cima',
+'Puxada na máquina':'Sentado na máquina, puxa os apoios para baixo',
+'Barra fixa pegada neutra':'Sobe com as palmas uma para a outra',
+'Barra fixa assistida com elástico':'Elástico ajuda a subir',
+'Barra fixa negativa':'Começa em cima e desce bem devagar',
+'Gravitron (barra assistida)':'Máquina que ajuda a subir o corpo',
+'Pullover na polia com barra':'Braços quase retos, puxa a barra até a coxa',
+'Pullover na máquina':'Sentado, desce os braços em arco',
+'Pulldown unilateral com elástico (dorsal)':'Um braço esticado de cada vez, até a coxa',
+'Remada curvada supinada':'Remada com as palmas para cima',
+'Remada no Smith':'Tronco inclinado, puxa a barra guiada',
+'Remada Pendlay':'Barra sai do chão a cada repetição',
+'Remada serrote no banco':'Joelho no banco, puxa o halter',
+'Remada unilateral na polia':'Um braço de cada vez puxando o cabo',
+'Remada alta na polia para costas':'Cabo de cima, puxa na direção do peito',
+'Remada aberta na máquina':'Cotovelos abertos, puxa os apoios',
+'Remada com kettlebell curvada':'Tronco inclinado, puxa os kettlebells',
+'Remada com halteres curvada':'Tronco inclinado, puxa os dois halteres',
+'Remada com elástico unilateral':'Um braço de cada vez puxando o elástico',
+'Remada com elástico sentado':'Sentado, elástico nos pés, puxa até a barriga',
+'Remada invertida embaixo da mesa':'Deitado sob uma mesa firme, puxa o peito',
+'Remada na porta com toalha':'Segura a toalha presa na porta e puxa o corpo',
+'Remada com garrafas curvada':'Tronco inclinado, puxa duas garrafas cheias',
+'Pull apart com elástico':'Braços à frente, estica o elástico para os lados',
+'Y no chão (de bruços)':'De bruços, levanta os braços em Y',
+'Remada com toalha no chão':'De bruços, puxa a toalha esticada até a nuca',
+'Extensão lombar no chão':'De bruços, levanta o peito do chão',
+'Perdigueiro':'De quatro, estica um braço e a perna contrária',
+'Desenvolvimento com barra em pé':'Empurra a barra acima da cabeça',
+'Desenvolvimento sentado com halteres':'Sentado, empurra os halteres para cima',
+'Desenvolvimento no Smith':'Sentado, barra guiada para cima',
+'Desenvolvimento unilateral':'Um braço de cada vez acima da cabeça',
+'Desenvolvimento com kettlebell':'Empurra os kettlebells para cima',
+'Desenvolvimento com elástico':'Pisa no elástico e empurra para cima',
+'Desenvolvimento com mochila':'Empurra uma mochila pesada para cima',
+'Elevação lateral sentado':'Sentado, abre os braços para os lados',
+'Elevação lateral unilateral':'Um braço de cada vez para o lado',
+'Elevação lateral na máquina':'Sentado, levanta os braços contra os apoios',
+'Elevação lateral com elástico':'Pisa no elástico e abre os braços',
+'Elevação lateral com mochila':'Levanta a mochila para o lado, um braço',
+'Elevação frontal com anilha':'Segura a anilha e leva até os olhos',
+'Elevação frontal na polia':'Puxa o cabo de baixo para a frente',
+'Elevação frontal com elástico':'Pisa no elástico e levanta à frente',
+'Elevação frontal com garrafas':'Levanta duas garrafas à frente',
+'Crucifixo inverso no banco inclinado':'Peito no banco, abre os braços',
+'Crucifixo inverso na polia':'Cabos cruzados, abre os braços para trás',
+'Crucifixo inverso com elástico':'Abre o elástico para trás',
+'Face pull com elástico':'Puxa o elástico na direção do rosto',
+'W no chão (de bruços)':'De bruços, puxa os cotovelos formando um W',
+'Flexão pike elevada':'Pés no alto, quadril dobrado: mais difícil',
+'Parada de mãos na parede (isométrico)':'De cabeça para baixo apoiado na parede',
+'Toque no ombro em prancha':'Na posição de flexão, toca um ombro de cada vez',
+'Círculos com os braços':'Braços abertos, faz círculos pequenos até cansar',
+'Rotação externa com elástico':'Cotovelo junto ao corpo, gira o braço para fora',
+'Rosca direta na barra reta':'Dobra os cotovelos levando a barra ao peito',
+'Rosca direta com halteres':'Dois halteres ao mesmo tempo',
+'Rosca no Smith':'Rosca com a barra guiada',
+'Rosca na máquina':'Sentado, braços no apoio, dobra',
+'Rosca martelo cruzada':'Leva o halter na direção do ombro oposto',
+'Rosca martelo Scott':'Martelo com o braço apoiado no banco',
+'Rosca concentrada na polia':'Um braço, cotovelo apoiado, puxa o cabo',
+'Rosca unilateral na polia':'Um braço de cada vez no cabo de baixo',
+'Rosca alta na polia (duplo bíceps)':'Braços abertos, puxa os cabos até a cabeça',
+'Rosca Bayesian na polia':'De costas para a polia, braço atrás do corpo',
+'Rosca na barra W no banco Scott':'Scott com a barra em zigue-zague',
+'Rosca Zottman':'Sobe palma para cima, desce palma para baixo',
+'Rosca arrasto':'Barra sobe rente ao corpo, cotovelos para trás',
+'Rosca com kettlebell':'Dobra os cotovelos com o kettlebell',
+'Rosca com anilha':'Segura a anilha e dobra os cotovelos',
+'Rosca com elástico unilateral':'Um braço de cada vez, pisando no elástico',
+'Rosca concentrada com elástico':'Sentado, cotovelo na coxa, puxa o elástico',
+'Rosca com garrafas':'Dobra os cotovelos com garrafas cheias',
+'Rosca martelo com mochila':'Segura a mochila pelas alças, palmas para dentro',
+'Rosca com toalha e perna':'Toalha embaixo da coxa, puxa fazendo força contra ela',
+'Barra fixa fechada supinada':'Mãos juntas, palmas para você, sobe',
+'Rosca invertida na mesa':'Sob a mesa firme, puxa com as palmas para cima',
+'Tríceps na polia com barra V':'Empurra a barra em V para baixo',
+'Tríceps na polia com barra reta':'Empurra a barra reta para baixo',
+'Tríceps coice na polia':'Tronco inclinado, estica o braço para trás',
+'Tríceps cruzado na polia':'Cabos cruzados, estica os braços para os lados',
+'Tríceps francês na polia com corda':'Corda atrás da cabeça, estica para a frente',
+'Tríceps francês unilateral':'Um braço atrás da cabeça, estica',
+'Tríceps francês sentado':'Sentado, halter atrás da cabeça',
+'Tríceps testa com halteres':'Deitado, desce os halteres ao lado da cabeça',
+'Tríceps testa na polia':'Deitado, puxa o cabo e estica',
+'Tríceps testa no Smith':'Deitado, barra guiada até a testa',
+'Supino fechado com halteres':'Halteres juntos, cotovelos perto do corpo',
+'Mergulho na máquina (gravitron)':'Máquina que ajuda no mergulho',
+'Mergulho no banco com peso':'Mergulho com a anilha no colo',
+'Tríceps coice com elástico':'Tronco inclinado, estica o elástico para trás',
+'Tríceps na porta com elástico':'Elástico preso no alto da porta, empurra para baixo',
+'Tríceps unilateral com elástico':'Um braço de cada vez contra o elástico',
+'Tríceps com mochila acima da cabeça':'Mochila atrás da cabeça, estica os braços',
+'Tríceps com garrafa acima da cabeça':'Garrafa atrás da cabeça, estica os braços',
+'Flexão de braço fechada':'Mãos na largura do peito, cotovelos junto',
+'Flexão tríceps no chão (cotovelos)':'Apoia nos antebraços e estica até as mãos',
+'Flexão diamante inclinada':'Diamante com as mãos no alto: mais fácil',
+'Tríceps na bancada ou pia':'Mãos juntas na bancada, dobra só os cotovelos',
+'Agachamento com halteres':'Halteres ao lado do corpo, agacha',
+'Agachamento com kettlebell na frente':'Dois kettlebells no peito, agacha',
+'Agachamento na máquina pendulum':'Máquina em arco, agacha fundo',
+'Agachamento sissy':'Inclina para trás dobrando só os joelhos',
+'Agachamento na caixa (banco)':'Senta no banco e levanta',
+'Agachamento búlgaro com halteres':'Pé de trás no banco, halteres nas mãos',
+'Agachamento búlgaro no Smith':'Uma perna, barra guiada',
+'Leg press 45 graus':'Empurra a plataforma inclinada',
+'Leg press horizontal':'Sentado, empurra para a frente',
+'Leg press unilateral':'Uma perna de cada vez',
+'Extensora unilateral':'Uma perna de cada vez',
+'Afundo com halteres':'Passo à frente segurando halteres',
+'Afundo no Smith':'Afundo com a barra guiada',
+'Afundo para trás':'Passo para trás: mais leve no joelho',
+'Afundo lateral':'Passo grande para o lado e agacha',
+'Passada com halteres':'Anda dando passos com halteres',
+'Subida no banco com halteres':'Sobe no banco segurando halteres',
+'Agachamento com mochila':'Agacha com a mochila no peito',
+'Agachamento com pausa':'Segura 3 segundos embaixo',
+'Agachamento com salto':'Agacha e pula',
+'Agachamento sumô sem peso':'Pés bem abertos, agacha',
+'Agachamento numa perna (pistol)':'Agacha numa perna só, com apoio se precisar',
+'Agachamento espanhol com elástico':'Elástico atrás dos joelhos, agacha reto',
+'Mesa flexora unilateral':'Uma perna de cada vez',
+'Flexora na polia em pé':'Tornozelo no cabo, dobra o joelho',
+'Flexora com halter deitado':'De bruços, halter entre os pés, dobra',
+'Stiff com halteres':'Desce os halteres rente às pernas',
+'Stiff no Smith':'Stiff com a barra guiada',
+'Stiff unilateral na polia':'Numa perna, puxa o cabo de baixo',
+'Levantamento romeno com barra':'Joelhos pouco dobrados, desce e sobe o tronco',
+'Levantamento romeno com elástico':'Pisa no elástico e sobe o tronco',
+'Terra sumô':'Pés abertos, levanta o peso do chão',
+'Levantamento com kettlebell':'Levanta o kettlebell do chão com as costas retas',
+'Bom dia no Smith':'Barra guiada nos ombros, inclina o tronco',
+'Bom dia sem peso':'Mãos na nuca, inclina o tronco à frente',
+'Stiff com mochila':'Segura a mochila e desce o tronco',
+'Stiff numa perna sem peso':'Numa perna só, inclina o tronco',
+'Flexora no chão com toalha':'Calcanhares na toalha, puxa em direção ao quadril',
+'Flexora sentado com elástico':'Sentado, puxa o elástico dobrando o joelho',
+'Flexora na bola':'Calcanhares na bola, quadril alto, puxa',
+'Ponte numa perna com pé no alto':'Calcanhar no banco, levanta o quadril',
+'Elevação pélvica na máquina':'Máquina de hip thrust, levanta o quadril',
+'Elevação pélvica numa perna':'Uma perna estendida, levanta o quadril',
+'Elevação pélvica com halter':'Halter no quadril, levanta',
+'Elevação pélvica com elástico':'Elástico nos joelhos, levanta o quadril',
+'Elevação pélvica com mochila':'Mochila no quadril, levanta',
+'Glúteo na máquina (coice)':'Empurra a plataforma para trás',
+'Coice com caneleira ou elástico':'De quatro, chuta para trás contra o elástico',
+'Abdução na polia':'Tornozelo no cabo, abre a perna para o lado',
+'Abdução em pé com elástico':'Em pé, abre a perna para o lado',
+'Abdução sentado com elástico':'Sentado, abre os joelhos contra o elástico',
+'Cadeira adutora':'Fecha as pernas: trabalha a parte de dentro',
+'Adução com elástico':'Puxa a perna para dentro contra o elástico',
+'Hidrante (de quatro)':'De quatro, abre a perna para o lado',
+'Concha com elástico':'Deitado de lado, abre os joelhos',
+'Agachamento sumô com kettlebell':'Pés abertos, peso no meio, agacha',
+'Afundo cruzado (curtsy)':'Perna de trás cruza por trás da outra',
+'Subida no banco alta para glúteo':'Banco mais alto, sobe empurrando o calcanhar',
+'Extensão de quadril no banco':'Tronco no banco, levanta as pernas',
+'Panturrilha sentado na máquina':'Sentado, apoio nos joelhos, sobe',
+'Panturrilha burrinho':'Tronco inclinado, sobe na ponta dos pés',
+'Panturrilha em pé com halteres':'Halteres nas mãos, sobe na ponta dos pés',
+'Panturrilha em pé com barra':'Barra nas costas, sobe na ponta dos pés',
+'Panturrilha numa perna com halter':'Uma perna, halter na mão',
+'Panturrilha no degrau':'Calcanhar para fora do degrau, desce e sobe',
+'Panturrilha com elástico':'Sentado, empurra o elástico com a ponta do pé',
+'Panturrilha sentado com mochila':'Mochila nos joelhos, sobe a ponta dos pés',
+'Panturrilha com mochila':'Em pé com a mochila, sobe na ponta dos pés',
+'Panturrilha com pausa em cima (isometria)':'Sobe e segura',
+'Pular corda':'Pula baixinho na ponta dos pés',
+'Elevação da ponta do pé (tibial)':'Calcanhar no chão, levanta a ponta do pé',
+'Abdominal curto (crunch)':'Deitado, joelhos dobrados, sobe só os ombros',
+'Abdominal completo':'Sobe até sentar',
+'Abdominal com peso':'Abdominal segurando a anilha no peito',
+'Abdominal no banco declinado':'Pés presos, banco inclinado, sobe o tronco',
+'Abdominal infra no chão':'Deitado, tira o quadril do chão com as pernas',
+'Canivete':'Sobe tronco e pernas ao mesmo tempo',
+'Tesoura':'Pernas esticadas cruzando no ar',
+'Dead bug (inseto morto)':'Deitado, estica braço e perna contrários',
+'Prancha alta':'Na posição de flexão, parado',
+'Prancha com elevação de perna':'Prancha levantando uma perna',
+'Prancha lateral com elevação':'De lado, sobe e desce o quadril',
+'Toque no calcanhar':'Deitado, inclina para tocar um calcanhar de cada vez',
+'Joelhos ao peito na barra':'Pendurado, traz os joelhos ao peito',
+'Rotação na polia (lenhador)':'Puxa o cabo na diagonal girando o tronco',
+'Pallof press com elástico':'Empurra o elástico à frente sem deixar girar',
+'Flexão lateral com halter':'Halter numa mão, inclina para o lado e volta',
+'Abdominal com bola':'Deitado na bola, sobe o tronco',
+'Vácuo abdominal (isometria)':'Solta o ar e puxa a barriga para dentro'};
 /* para quem ainda não sabe os nomes: deixar de fora por tipo de movimento */
-const EVITA=[['chao','Exercícios deitado no chão',/abdominal|prancha|superman|ponte|elevação de pernas|flexão|coice|deitado/i],['flex','Flexões, apoiando as mãos no chão',/flexão (de braço|diamante|pike)/i],['pernas','Agachar e dar passos',/agachamento|afundo|passada|subida no banco/i],['cima','Levantar peso acima da cabeça',/desenvolvimento|tríceps francês/i],['pendura','Me pendurar na barra',/barra fixa/i],['barrao','Usar a barra grande com anilhas',/supino reto|supino inclinado com barra|supino fechado|agachamento livre|agachamento frontal|remada curvada|remada cavalinho|terra|stiff/i]];
+const EVITA=[['chao','Exercícios deitado no chão',/abdominal|prancha|superman|ponte|elevação de pernas|flexão|coice|deitado/i],['flex','Flexões, apoiando as mãos no chão',/flexão (de braço|diamante|pike)/i],['pernas','Agachar e dar passos',/agachamento|afundo|passada|subida no banco/i],['cima','Levantar peso acima da cabeça',/desenvolvimento|tríceps francês|acima da cabeça|parada de mãos/i],['pendura','Me pendurar na barra',/barra fixa|joelhos ao peito na barra|pernas na barra|suspensão/i],['barrao','Usar a barra grande com anilhas',/supino reto|supino inclinado com barra|supino fechado|agachamento livre|agachamento frontal|remada curvada|remada cavalinho|terra|stiff/i]];
 const evitado=(r,nome)=>r.nao.includes(nome)||EVITA.some(([k,,re])=>(r.evita||[]).includes(k)&&re.test(nome));
 const ACADEMIA=APARELHOS.slice();
 const LUGARES=[['academia','Academia completa',ACADEMIA],['predio','Academia pequena ou do prédio',['Halteres','Banco','Polia / crossover','Esteira','Bicicleta','Colchonete']],['casa','Em casa, com alguns aparelhos',[]],['nada','Em casa, sem aparelho',[]],['rua','Parque ou ao ar livre',['Barra fixa']]];
@@ -3713,6 +3948,19 @@ const todosEx=()=>[...BANCO_EX,...EXTRA_FICHA,...meusEx().map(x=>[x.m,x.nome,'']
 const GRUPOS_EX=['Peito','Costas','Ombros','Bíceps','Tríceps','Antebraço','Quadríceps','Posterior','Glúteos','Panturrilha','Abdômen','Outros'];
 const igual=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
 function letraLivre(){const usadas=fichas().map(f=>f.nome);return 'Treino '+([...'ABCDEFGHIJ'].find(l=>!usadas.some(n=>n.startsWith('Treino '+l)))||'novo')}
+/* busca na ficha: acha em todos os músculos, pelo nome ou pelo aparelho, sem ligar para acento */
+function achados(f,lista){
+  const termos=semAcento(f.busca||'').split(' ').filter(Boolean);
+  if(!termos.length)return '';
+  const l=lista.filter(x=>{const t=semAcento(x[1]+' '+x[0]+' '+x[2]);return termos.every(w=>t.includes(w))});
+  return l.slice(0,30).map(x=>{const on=f.ex.some(e=>igual(e.nome,x[1]));return `<button class="dose${on?' done':''}" data-a="fMarca" data-v="${esc(x[0]+'|'+x[1])}" aria-pressed="${on}">${on?'☑':'☐'} ${esc(x[1])}<span class="quantos">${x[0]}</span></button>`}).join('')
+    +(l.length>30?'<p class="mut">Há mais: escreva mais um pouco.</p>':l.length?'':'<p class="mut">Nada com esse nome nos seus aparelhos. Abra um grupo abaixo para incluir o seu.</p>');
+}
+document.addEventListener('input',e=>{
+  if(e.target.id!=='f_busca'||!ui.edit)return;
+  ui.edit.busca=e.target.value;
+  const q=equip();$('#f_achados').innerHTML=achados(ui.edit,todosEx().filter(x=>serveCom(x[2],q.itens)));
+});
 function telaFicha(){
   const f=ui.edit,q=equip();
   if(f.passo==='eq')return `<div class="card"><h2>O que você tem para treinar?</h2><p class="mut">A lista de exercícios segue o que você marcar. Sem nada marcado, aparecem os que usam só o corpo.</p>
@@ -3729,13 +3977,13 @@ function telaFicha(){
   const num4=(i,c,r,v,m='numeric')=>`<div><label>${r}</label><input inputmode="${m}" data-f="${i},${c}" value="${esc(v??'')}" style="padding-left:6px;padding-right:6px;text-align:center"></div>`;
   return `<div class="card"><label for="f_nome">Nome da ficha</label><input id="f_nome" data-f="nome" value="${esc(f.nome)}" placeholder="Treino A - Peito e tríceps">
     <div style="margin-top:8px">${bt('fPasso','🧰 Mudar aparelhos','sm','eq')}</div></div>
-  <div class="card"><h2>Marque o que vai fazer</h2>${GRUPOS_EX.map(g=>{const l=lista.filter(x=>x[0]===g);if(!l.length)return '';const n=l.filter(x=>marcado(x[1])).length,aberto=f.aberto===g;
+  <div class="card"><h2>Marque o que vai fazer</h2><label for="f_busca">Procurar pelo nome</label><input id="f_busca" type="search" autocomplete="off" placeholder="martelo, dorsal, elástico…" value="${esc(f.busca||'')}"><div id="f_achados" style="margin:8px 0">${achados(f,lista.filter(x=>x[0]))}</div>${GRUPOS_EX.map(g=>{const l=lista.filter(x=>x[0]===g);if(!l.length)return '';const n=l.filter(x=>marcado(x[1])).length,aberto=f.aberto===g;
     return `<button class="dose${n?' done':''}" data-a="fGrupo" data-v="${g}" aria-expanded="${aberto}"><b>${aberto?'▾':'▸'} ${g}</b><span class="quantos">${n?n+' marcado'+(n>1?'s':''):l.length+' opções'}</span></button>${aberto?`<div style="margin:0 0 10px 12px">${l.map(linha).join('')}</div>`:''}`}).join('')}
     <h3>Falta algum exercício?</h3>${campo('f_novo','Nome do exercício','','text')}
     <div style="margin-top:8px"><label for="f_mus">Músculo</label><select id="f_mus">${GRUPOS_EX.map(g=>`<option ${g===f.aberto?'selected':''}>${g}</option>`).join('')}</select></div>
     <div style="margin-top:8px">${bt('fNovoEx','Incluir e marcar','wide')}</div></div>
-  <div class="card"><h2>Sua ficha</h2>${f.ex.length>1?'<p class="mut">Para mudar a ordem, arraste pelo ☰ ou use as setas.</p>':''}<div id="fordem">${f.ex.map((e,i)=>`<div class="item" data-k="${i}"><div class="row" style="gap:6px"><span class="pega" aria-hidden="true">☰</span><b class="grow">${i+1}. ${esc(e.nome)}</b>${i?bt('sobe','↑','sm',i):''}${i<f.ex.length-1?bt('desce','↓','sm',i):''}${bt('fMarca','✕','sm','|'+e.nome)}</div>
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">${num4(i,'series','Séries',e.series)}${num4(i,'reps','Reps',e.reps,'text')}${num4(i,'kg','Kg',e.kg||'','decimal')}${num4(i,'desc','Desc. (s)',e.desc)}</div></div>`).join('')+'</div>'+(f.ex.length?'':'<p class="mut">Nada marcado ainda.</p>')}</div>
+  <div class="card"><h2>Sua ficha</h2>${f.ex.length>1?'<p class="mut">Para mudar a ordem, arraste pelo ☰ ou use as setas. Faz um exercício atrás do outro sem descansar? Junte com o de baixo; dá para juntar 3 ou mais.</p>':''}<div id="fordem">${f.ex.map((e,i)=>`<div class="item${superset(f.ex,i)?' em-ss':''}" data-k="${i}">${seloSuper(superset(f.ex,i))}<div class="row" style="gap:6px"><span class="pega" aria-hidden="true">☰</span><b class="grow">${i+1}. ${esc(e.nome)}</b>${i?bt('sobe','↑','sm',i):''}${i<f.ex.length-1?bt('desce','↓','sm',i):''}${bt('fMarca','✕','sm','|'+e.nome)}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">${num4(i,'series','Séries',e.series)}${num4(i,'reps','Reps',e.reps,'text')}${num4(i,'kg','Kg',e.kg||'','decimal')}${num4(i,'desc','Desc. (s)',e.desc)}</div>${i<f.ex.length-1?`<div style="margin-top:8px">${bt('fJunta',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo (superset)','sm wide'+(e.bi?' ac':''),i)}</div>`:''}</div>`).join('')+'</div>'+(f.ex.length?'':'<p class="mut">Nada marcado ainda.</p>')}</div>
   <p class="mut" id="f_erro" style="color:var(--err)"></p>
   ${bt('salvarFicha','Salvar ficha','ac wide')}${bt('voltar','Cancelar','wide')}
   ${S.fichas[f.id]?`<div style="text-align:center;margin-top:8px">${apagar('apagaFicha',f.id,'Apagar ficha')}</div>`:''}`;
@@ -3751,7 +3999,7 @@ Object.assign(ACOES,{
   fGrupo:v=>{ui.edit.aberto=ui.edit.aberto===v?'':v},
   fMarca:v=>{
     const i=v.indexOf('|'),m=v.slice(0,i),nome=v.slice(i+1),ex=ui.edit.ex,j=ex.findIndex(e=>igual(e.nome,nome));
-    if(j>=0)ex.splice(j,1);
+    if(j>=0){if(j&&!ex[j].bi)delete ex[j-1].bi;ex.splice(j,1)}
     else ex.push({nome,series:3,reps:/Prancha|isom/.test(nome)?'30s':'12',desc:60,kg:0,m:MUSCULOS.includes(m)||m==='Antebraço'?m:''});
   },
   fNovoEx:()=>{
