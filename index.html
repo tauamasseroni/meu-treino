@@ -311,6 +311,16 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .classica table{font-size:7pt;margin-bottom:2mm}.classica th,.classica td{border-width:.5pt;padding:0 1mm;line-height:1.15}.classica td{height:3.7mm}.classica th{font-size:6pt}.classica th.grupo{font-size:8pt}}
 @media print{body,body:not(.entrada){background:#fff!important;zoom:1!important}.folha{padding:0}.folha th,.folha td{border:.5pt dotted #bfbfbf;font-size:9pt;padding:2pt 3pt}.folha table{border:.75pt solid #bfbfbf}
 body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.card::before,.card::after{display:none!important}}
+/* botão + sempre à mão */
+#mais{position:relative;height:0;z-index:20}
+#mais .fab{position:absolute;right:14px;bottom:12px;width:58px;height:58px;border-radius:50%;border:0;background:var(--act,var(--ac));color:var(--acx);font:300 34px/1 system-ui;cursor:pointer;box-shadow:0 6px 18px #0007;z-index:2}
+#mais .menu{position:absolute;right:14px;bottom:80px;display:flex;flex-direction:column;gap:8px;width:230px;z-index:2}
+#mais .menu .btn{margin:0;text-align:left;background:var(--card);border:1px solid var(--act,var(--line));box-shadow:0 6px 18px #0007}
+#mais .veu{position:fixed;inset:0;background:#0008;border:0;width:100%;padding:0}
+#mais:not(:empty)~#nav{position:relative;z-index:1}
+body:has(#mais .fab) main{padding-bottom:84px}
+@media (min-width:900px){#mais{position:fixed;right:24px;bottom:24px;width:0}#mais .fab{right:0;bottom:0}#mais .menu{right:0;bottom:68px}}
+@media print{#mais{display:none}}
 .item-com{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.item-com span{display:block}
 </style>
 </head>
@@ -319,6 +329,7 @@ body:not(.entrada) .card{background:#fff;box-shadow:none;border-color:#bfbfbf}.c
   <div id="fundo" hidden><video muted loop playsinline preload="none" poster="fundo.jpg" data-src="fundo.mp4"></video></div>
   <header><img class="marca" src="logo-branca.png" alt="" onerror="this.remove()"><h1 id="titulo">Meu Treino</h1><button data-a="aparencia" aria-label="Aparência" style="background:none;border:0;font-size:18px">🎨</button><button id="sync" data-a="conta" style="background:none;border:0;color:var(--mut);font-size:12px">salvo neste aparelho</button></header>
   <main id="main"></main>
+  <div id="mais"></div>
   <div id="timer"><b id="tt">0:00</b><button data-a="tmais">+15s</button><button data-a="tfim">Pular</button></div>
   <nav id="nav"></nav>
 </div>
@@ -876,12 +887,19 @@ V.corpo=()=>{
 };
 
 let abaAtual='';
+/* no meio de um formulário o botão some, para não tampar o Salvar */
+function botaoMais(login){
+  const some=login||ui.form||ui.edit;
+  if(some)ui.mais=false;
+  $('#mais').innerHTML=some?'':`${ui.mais?`<button class="veu" data-a="mais" aria-label="Fechar"></button><div class="menu">${abaPermitida('comida')==='comida'?bt('maisComida','🍽️ Registrar comida','wide'):''}${bt('aba','🏋️ Treino','wide','treinar')}${bt('gastoAtividade','🚶 Atividade (caminhada, corrida…)','wide')}${bt('irPara','⚖️ Peso','wide','peso')}</div>`:''}<button class="fab" data-a="mais" aria-label="${ui.mais?'Fechar':'Registrar'}" aria-expanded="${!!ui.mais}">${ui.mais?'×':'+'}</button>`;
+}
 function render(){
   const y=$('#main').scrollTop;
   aplicarTema();
   setTimeout(fundo);
   const login=nuvemLigada&&!sessao&&!localStorage.getItem('meutreino_semconta');
   $('#nav').style.display=login?'none':'';
+  botaoMais(login);
   if(login){$('#main').innerHTML=telaLogin();return}
   S.tab=abaPermitida(S.tab);
   setTimeout(carregarImagens);
@@ -2191,6 +2209,8 @@ Object.assign(ui,{data:hoje(),ref:'almoco',busca:'',sel:'',qtd:1,texto:'',filtro
 
 const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
+  mais:()=>{ui.mais=!ui.mais},
+  maisComida:()=>{ui.data=hoje();A.novaComida?A.novaComida(refAgora()):ACOES.novaComida(refAgora())},
   novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
   fotoPrato:v=>{calarComida();ui.form='prato';ui.ref=v||refAgora();ui.prato={img:'',resp:'',msg:'',itens:null,lendo:false,erro:''}},
   pratoLer:()=>{lerFotoPrato();return false},
@@ -2620,6 +2640,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a,v=b.dataset.v;
   if(PEDE_DOIS.includes(a)&&ui.apagar!==a+v){ui.apagar=a+v;render();return}
   ui.apagar='';
+  if(a!=='mais')ui.mais=false;
   if((ACOES[a]||A[a])(v)!==false)render();
 });
 document.addEventListener('input',e=>{
@@ -2772,6 +2793,7 @@ function gastoTreino(t,peso){
 }
 /* o resuminho do dia, na tela de início; o gráfico fica em Histórico, Calorias */
 function resumoGasto(){
+  if(abaPermitida('comida')!=='comida')return '';
   const liga=S.cfg.cfg?.gasto,b=liga&&basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso),d=hoje();
   const topo=extra=>`<div class="row"><h2 class="grow" style="margin:0">Gasto x ingerido</h2>${extra}</div>`;
   if(!liga)return `<div class="card">${topo(bt('gasto','Ligar','sm'))}<div class="mut">Quanto você comeu e quanto gastou no dia.</div></div>`;
