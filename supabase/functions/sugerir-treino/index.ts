@@ -20,15 +20,48 @@ const ESQUEMA = {
       type: "ARRAY",
       items: {
         type: "OBJECT",
-        properties: { nome: texto, series: numero, reps: texto, desc: numero, kg: numero, dica: texto },
-        required: ["nome", "series", "reps", "desc", "kg", "dica"],
+        properties: { nome: texto, usa: texto, series: numero, reps: texto, desc: numero, kg: numero, dica: texto },
+        required: ["nome", "usa", "series", "reps", "desc", "kg", "dica"],
       },
     },
   },
   required: ["nome", "ex"],
 };
-// o primeiro é o fixado; os outros entram se ele sair do ar ou estiver sobrecarregado (o último é o mais leve)
-const MODELOS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
+// o mais leve vai na frente (rápido e com cota própria); os outros entram se ele falhar ou demorar
+const MODELOS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.8-flash"];
+
+// chama o primeiro modelo; se em 8 s não respondeu (ou falhou), chama o próximo sem desistir dele. Vale o que chegar antes.
+function corrida(pedir: (modelo: string, sinal: AbortSignal) => Promise<any>): Promise<{ achado?: any; status: number }> {
+  return new Promise((entregar) => {
+    const cancela = new AbortController();
+    let proximo = 0, vivos = 0, status = 0, acabou = false, relogio: number | undefined;
+    const acabar = (achado?: any) => {
+      acabou = true;
+      clearTimeout(relogio);
+      cancela.abort();
+      entregar({ achado, status });
+    };
+    const lancar = () => {
+      clearTimeout(relogio);
+      const modelo = MODELOS[proximo++];
+      vivos++;
+      if (proximo < MODELOS.length) relogio = setTimeout(lancar, 8_000);
+      pedir(modelo, AbortSignal.any([cancela.signal, AbortSignal.timeout(30_000)])).then(
+        (achado) => { if (!acabou) acabar(achado); },
+        (e) => {
+          if (acabou) return;
+          vivos--;
+          status = e.status ?? status;
+          console.error(modelo, e.message);
+          if (status === 400 || status === 401 || status === 403) acabar();
+          else if (proximo < MODELOS.length) lancar();
+          else if (!vivos) acabar();
+        },
+      );
+    };
+    lancar();
+  });
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -55,44 +88,37 @@ Pesos disponíveis: ${d(dados.pesos)}
 Foco: ${d(dados.foco)}. Objetivo: ${d(dados.objetivo)}. Tempo: ${d(dados.tempo)} minutos.
 Dores ou limitações (evite o que agrave): ${d(dados.obs)}
 Treinos recentes (exercício, maior carga em kg): ${d(dados.hist)}
-Em cada exercício: "desc" é o descanso em segundos; "kg" é a carga total sugerida (0 se for peso do corpo ou se não der para estimar; comece leve); "dica" é uma frase curta de execução.`;
+Regras: só use aparelho que está na lista (sem "Banco" não existe supino nem outro exercício em banco: faça no chão; sem "Barra" não há barra, e assim por diante).
+Monte só exercícios dos músculos do foco e não deixe nenhum deles de fora ("Corpo todo" = um pouco de cada). A quantidade deve caber no tempo.
+Em cada exercício: "usa" é o aparelho usado, como está na lista, ou "Peso do corpo"; "reps" é curto, como "10 a 12" ou "até falhar"; "desc" é o descanso em segundos; "kg" é a carga total sugerida (0 se for peso do corpo ou se não der para estimar; comece leve); "dica" é uma frase curta de execução.`;
 
   const corpo = JSON.stringify({
     contents: [{ parts: [{ text: pedido }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA },
   });
 
-  // duas voltas pelos modelos: o pico do Google costuma passar em segundos. Nada começa depois de 75 s.
-  let status = 0;
-  const inicio = Date.now();
-  for (const [vez, modelo] of [...MODELOS, ...MODELOS].entries()) {
-    if (Date.now() - inicio > 75_000) break;
-    if (vez === MODELOS.length) {
-      if (status !== 503 && status !== 429) break;
-      await new Promise((ok) => setTimeout(ok, 6_000));
-    }
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-        method: "POST",
-        headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
-        body: corpo,
-        signal: AbortSignal.timeout(30_000),
-      });
-      status = r.status;
-      if (!r.ok) {
-        console.error(modelo, status, (await r.text()).slice(0, 500));
-        if (status === 404 || status === 429 || status >= 500) continue;
-        break;
-      }
-      const j = await r.json();
-      const saida = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-      const treino = JSON.parse(saida);
-      if (!Array.isArray(treino?.ex)) throw new Error("formato");
-      return responder({ treino });
-    } catch (e) {
-      console.error(modelo, e);
-    }
+  const pedir = async (modelo: string, sinal: AbortSignal) => {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
+      body: corpo,
+      signal: sinal,
+    });
+    if (!r.ok) throw Object.assign(new Error(`${r.status} ${(await r.text()).slice(0, 500)}`), { status: r.status });
+    const j = await r.json();
+    const saida = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+    const treino = JSON.parse(saida);
+    if (!Array.isArray(treino?.ex)) throw new Error("formato");
+    return treino;
+  };
+
+  // duas voltas: o pico do Google costuma passar em segundos
+  let { achado, status } = await corrida(pedir);
+  if (!achado && (status === 503 || status === 429)) {
+    await new Promise((ok) => setTimeout(ok, 4_000));
+    ({ achado, status } = await corrida(pedir));
   }
+  if (achado) return responder({ treino: achado });
   if (status === 429) return responder({ erro: "limite" }, 429);
   if (status === 400 || status === 401 || status === 403) return responder({ erro: "chave_ruim" }, 502);
   return responder({ erro: "ia" }, 502);
