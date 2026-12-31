@@ -983,7 +983,7 @@ const APARELHOS=['Halteres','Barra','Anilhas','Banco','Barra fixa','Kettlebell',
 const equip=()=>({itens:[],outros:'',pesos:'',objetivo:'Ganhar massa',tempo:'45',obs:'',...S.cfg.cfg?.equip});
 function telaEquip(){
   const q=equip();
-  return `<div class="card"><h2>Meus aparelhos</h2><div class="grid2">${APARELHOS.map(a=>bt('item',(q.itens.includes(a)?'✓ ':'')+a,'sm'+(q.itens.includes(a)?' ac':''),a)).join('')}</div>
+  return `<div class="card"><h2>Meus aparelhos</h2><p class="mut">O montador de treino usa o que estiver marcado aqui. Quebrou ou vendeu? É só desmarcar.</p><div class="grid2">${APARELHOS.map(a=>bt('item',(q.itens.includes(a)?'✓ ':'')+a,'sm'+(q.itens.includes(a)?' ac':''),a)).join('')}</div>
   <div style="margin-top:8px">${campo('q_outros','Outros aparelhos',q.outros,'text')}</div></div>
   <div class="card"><label for="q_pesos">Pesos que tenho</label><textarea id="q_pesos" placeholder="halteres de 4, 8 e 12 kg; barra de 10 kg; 4 anilhas de 5 kg">${esc(q.pesos)}</textarea>
   <div style="margin-top:8px"><label for="q_objetivo">Objetivo</label><select id="q_objetivo">${['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>`<option ${o===q.objetivo?'selected':''}>${o}</option>`).join('')}</select></div>
@@ -3276,12 +3276,17 @@ function telaQuest(){
     nao:p==='nao'&&telaNao(r),
     lesao:['Tem alguma lesão ou dor?',opc('lesao','','Não tenho',!r.lesao.length)+varias('lesao',DOI)+`<div style="margin-top:8px">${campo('q_obs','Quer anotar alguma coisa?',r.obs,'text')}</div>`]
   }[p];
-  const total=Q_PASSOS.length-1;
-  return `<div class="card"><div class="mut">Pergunta ${ui.q.passo+1} de ${total}</div><div class="trilho"><i style="width:${(ui.q.passo+1)/total*100}%"></i></div><h2 style="margin-top:12px">${corpo[0]}</h2>${corpo[1]}</div>
-  ${bt('qPasso',p==='lesao'?'Montar meu plano':'Continuar','ac wide',1)}${ui.q.passo?bt('qPasso','Voltar','wide',-1):bt('modelos','Ver modelos prontos, sem perguntas','wide')+bt('voltar','Cancelar','wide')}`;
+  const ini=ui.q.pula?Q_PASSOS.indexOf('objetivo'):0,total=Q_PASSOS.length-1-ini,num1=ui.q.passo-ini+1,primeira=ui.q.passo===ini;
+  return `${ui.q.pula&&primeira?`<div class="card"><b>Vou usar os seus aparelhos registrados</b><div class="mut">${r.onde==='nada'&&!equip().itens.length?'Sem aparelho':esc(r.itens.join(', '))}</div><div class="mut">Para mudar de vez, use Meus aparelhos.</div>${bt('qOutro','Desta vez vou treinar em outro lugar','wide')}</div>`:''}<div class="card"><div class="mut">Pergunta ${num1} de ${total}</div><div class="trilho"><i style="width:${num1/total*100}%"></i></div><h2 style="margin-top:12px">${corpo[0]}</h2>${corpo[1]}</div>
+  ${bt('qPasso',p==='lesao'?'Montar meu plano':'Continuar','ac wide',1)}${!primeira?bt('qPasso','Voltar','wide',-1):bt('modelos','Ver modelos prontos, sem perguntas','wide')+bt('voltar','Cancelar','wide')}`;
 }
 Object.assign(ACOES,{
-  prontos:()=>{if(S.tab!=='treinar')S.tab='fichas';ui.form='quest';ui.edit=null;ui.q={passo:0,r:respostas()};$('#main').scrollTop=0},
+  prontos:()=>{if(S.tab!=='treinar')S.tab='fichas';ui.form='quest';ui.edit=null;
+    /* com os aparelhos já registrados, começa direto no objetivo; o registro vale mais que a resposta antiga */
+    const r=respostas(),meus=equip().itens,pula=meus.length>0||r.onde==='nada';
+    if(meus.length){r.itens=meus.slice();if(!r.onde||r.onde==='nada')r.onde='casa'}
+    ui.q={passo:pula?Q_PASSOS.indexOf('objetivo'):0,pula,r};$('#main').scrollTop=0},
+  qOutro:()=>{ui.q.pula=false;ui.q.fora=true;ui.q.passo=0;$('#main').scrollTop=0},
   modelos:()=>{ui.form='prontos';$('#main').scrollTop=0},
   qMarca:v=>{
     const i=v.indexOf('|'),campo=v.slice(0,i),val=v.slice(i+1),r=ui.q.r;
@@ -3317,7 +3322,7 @@ Object.assign(ACOES,{
     if(v==='troca')fichas().forEach(f=>put('fichas',f.id,null));
     const nomes=new Set(fichas().map(f=>f.nome));
     pl.dias.forEach(d=>{let n=d.nome,k=2;while(nomes.has(n))n=d.nome+' ('+k+++')';nomes.add(n);const id=uid();put('fichas',id,{id,nome:n,ex:d.ex,...(d.antes?{antes:d.antes}:{}),...(d.depois?{depois:d.depois}:{})})});
-    put('cfg','cfg',{...S.cfg.cfg,meta:r.dias,quest:r,equip:{...equip(),itens:r.onde==='nada'?[]:r.itens,objetivo:r.objetivo,tempo:String(r.tempo),obs:r.obs}});
+    put('cfg','cfg',{...S.cfg.cfg,meta:r.dias,quest:r,equip:{...equip(),itens:ui.q.fora?equip().itens:r.onde==='nada'?[]:r.itens,objetivo:r.objetivo,tempo:String(r.tempo),obs:r.obs}});
     S.tab='treinar';ui.form=null;ui.q=null;local();aviso('Plano salvo');
   }
 });
