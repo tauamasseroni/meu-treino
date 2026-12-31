@@ -2349,39 +2349,40 @@ async function conferirIA(){
     if(antes!==lendoAuto())render();
   }catch(e){}
 }
-/* dois pratos, uma conta só: as fotos viram uma imagem única, lado a lado, e a leitura soma tudo */
-const MAX_FOTOS=4;
-async function juntarFotos(l){
-  if(l.length<2)return l[0]||'';
-  const imgs=await Promise.all(l.map(d=>new Promise((ok,erro)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=erro;i.src=d})));
-  const lado=800,c=document.createElement('canvas');c.width=lado*2;c.height=lado*Math.ceil(l.length/2);
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  imgs.forEach((i,n)=>{const k=Math.min((lado-12)/i.width,(lado-12)/i.height),w=i.width*k,h=i.height*k;x.drawImage(i,(n%2)*lado+(lado-w)/2,Math.floor(n/2)*lado+(lado-h)/2,w,h)});
-  return c.toDataURL('image/jpeg',.72);
+/* dois pratos, uma conta só: todas as fotos vão juntas e a leitura soma tudo */
+const MAX_FOTOS=4,LIMITE_HEIC=5*1024*1024;
+const heic=d=>/^data:image\/hei[cf]/.test(d);
+/* a foto HEIC o navegador não abre, mas o Gemini abre: vai como veio */
+async function prepararFotoPrato(a){
+  try{return await prepararArquivo(a,1100)}
+  catch(err){
+    if(!lendoAuto()||!/hei[cf]/i.test(a.type+a.name))throw err;
+    if(a.size>LIMITE_HEIC)throw new Error('Essa foto passa de 5 MB. Tire um print dela e use o print.');
+    const d=await new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=erro;r.readAsDataURL(a)});
+    return 'data:image/'+(/heif/i.test(a.type+a.name)?'heif':'heic')+';base64,'+d.slice(d.indexOf(',')+1);
+  }
 }
-async function trocarFotos(fotos){
-  const f=ui.prato,img=await juntarFotos(fotos);
-  if(ui.prato!==f)return;
-  Object.assign(f,{fotos,img,resp:'',msg:'',erro:'',itens:null,lendo:false,bebida:'',aberto:null});
-  render();if(img&&lendoAuto())lerFotoPrato();
+function trocarFotos(fotos){
+  const f=ui.prato;
+  Object.assign(f,{fotos,img:fotos[0]||'',resp:'',msg:'',erro:'',itens:null,lendo:false,bebida:'',aberto:null});
+  render();if(fotos.length&&lendoAuto())lerFotoPrato();
 }
 async function lerFotoPrato(){
-  const f=ui.prato,img=f.img;if(!img)return;
+  const f=ui.prato,fotos=f.fotos;if(!fotos?.length)return;
   /* o recálculo leva tudo o que já foi corrigido: as frases, as respostas e a lista como está */
   const anterior=f.itens,respondidas=(anterior||[]).flatMap(x=>(x.q||[]).filter(q=>q.esc!==undefined).map(q=>q.pergunta+' '+q.opcoes[q.esc].texto));
   const notas=[...new Set([...(f.notas||[]),...respondidas,(f.obs||'').trim()].filter(Boolean))].slice(-10);
-  const juntas=f.fotos?.length>1?['A imagem junta '+f.fotos.length+' fotos da mesma refeição, de pratos ou bebidas diferentes: some tudo o que aparece em todas.']:[];
   const atual=(anterior||[]).map(({nome,kcal,p,c,g})=>({nome,kcal,p,c,g}));
   f.lendo=true;f.erro='';f.itens=null;f.aberto=null;render();
   let itens=null,erro='';
   try{
-    const r=await fetch(SB_URL+'/functions/v1/ler-prato',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({imagem:img.split(',')[1],obs:[...juntas,...notas.slice(-9)],atual})});
+    const r=await fetch(SB_URL+'/functions/v1/ler-prato',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({imagens:fotos.map(d=>({mime:d.slice(5,d.indexOf(';')),data:d.slice(d.indexOf(',')+1)})),obs:notas,atual})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!Array.isArray(j.itens))erro=ERROS_PRATO[j.erro]||'Não consegui ler a foto. Tente de novo.';
     else if(!j.itens.length)erro='Não achei comida nessa foto. Tente outra, de cima e com boa luz.';
     else itens=j.itens.map(x=>({nome:x.nome+(x.gramas?' ('+Math.round(x.gramas)+' g)':''),kcal:Math.round(x.kcal),p:x.p,c:x.c,g:x.g,q:x.perguntas||[],bebida:!!x.bebida}));
   }catch(e){erro='Sem conexão. Confira a internet e tente de novo.'}
-  if(ui.prato!==f||f.img!==img)return;  /* trocou a foto ou saiu enquanto lia */
+  if(ui.prato!==f||f.fotos!==fotos)return;  /* trocou a foto ou saiu enquanto lia */
   f.lendo=false;f.erro=erro;f.itens=itens||anterior;
   if(itens){f.notas=notas;f.obs=''}
   if(ui.form==='prato')render();
@@ -2389,7 +2390,7 @@ async function lerFotoPrato(){
 function cartaoPrato(){
   const f=ui.prato,auto=lendoAuto(),manual=!auto||(!!f.erro&&!f.itens);
   const fotos=f.fotos||[],n=fotos.length;
-  const foto=`${n?`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px">${fotos.map((d,i)=>`<div style="position:relative${n>1?';width:calc(50% - 4px)':''}"><img src="${d}" alt="foto ${i+1} da refeição" style="display:block;border-radius:11px;max-width:100%;${n>1?'width:100%;height:110px;object-fit:cover':'max-height:220px'}">${bt('fotoTira','✕','sm',i).replace('class="','style="position:absolute;top:4px;right:4px" aria-label="tirar esta foto" class="')}</div>`).join('')}</div>`:''}
+  const foto=`${n?`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px">${fotos.map((d,i)=>`<div style="position:relative${n>1?';width:calc(50% - 4px)':''}">${heic(d)?`<div class="mut" style="height:110px;min-width:150px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--sec);border-radius:11px">📷 Foto ${i+1} pronta</div>`:`<img src="${d}" alt="foto ${i+1} da refeição" style="display:block;border-radius:11px;max-width:100%;${n>1?'width:100%;height:110px;object-fit:cover':'max-height:220px'}">`}${bt('fotoTira','✕','sm',i).replace('class="','style="position:absolute;top:4px;right:4px" aria-label="tirar esta foto" class="')}</div>`).join('')}</div>`:''}
   ${n<MAX_FOTOS?`${n?'<p class="mut" style="text-align:center">Mais um prato?</p>':''}<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <label class="btn anexo${n?'':' ac'}" style="text-align:center">📷 Câmera<input type="file" accept="image/*" capture="environment" id="pr_cam"></label>
     <label class="btn anexo" style="text-align:center">🖼️ Galeria<input type="file" accept="image/*" multiple id="pr_arq"></label></div>`:''}`;
@@ -2412,14 +2413,14 @@ async function enviarPrato(){
   if(!f.img){avisoPrato('Primeiro tire a foto.');return}
   const copiar=()=>navigator.clipboard?.writeText(PEDIDO_PRATO).catch(()=>{});
   try{
-    const b=Uint8Array.from(atob(f.img.split(',')[1]),x=>x.charCodeAt(0)),arq=new File([b],'prato.jpg',{type:'image/jpeg'});
-    if(navigator.canShare?.({files:[arq]})){
+    const arqs=f.fotos.map((d,i)=>new File([Uint8Array.from(atob(d.split(',')[1]),x=>x.charCodeAt(0))],'prato'+(i+1)+'.jpg',{type:'image/jpeg'})),arq=arqs[0];
+    if(navigator.canShare?.({files:arqs})){
       copiar();  /* alguns apps recebem só a foto: o pedido fica copiado para colar */
-      await navigator.share({files:[arq],text:PEDIDO_PRATO});
+      await navigator.share({files:arqs,text:PEDIDO_PRATO});
       avisoPrato('Se o pedido não aparecer lá, é só colar: ele está copiado.');
     }else{
       await copiar();
-      const l=document.createElement('a');l.href=URL.createObjectURL(arq);l.download=arq.name;l.click();
+      for(const a of arqs){const l=document.createElement('a');l.href=URL.createObjectURL(a);l.download=a.name;l.click()}
       avisoPrato('Baixei a foto e copiei o pedido. Anexe a foto na sua IA e cole o texto.');
     }
   }catch(e){if(e.name!=='AbortError')avisoPrato('Não consegui enviar. Abra sua IA, anexe a foto e cole o pedido.')}
@@ -3175,9 +3176,9 @@ document.addEventListener('change',async e=>{
     if(arqs.length)(async()=>{
       /* uma de cada vez: se uma falhar, as outras entram mesmo assim */
       const novas=[];let erro='';
-      for(const a of arqs){try{novas.push(await prepararArquivo(a,1100))}catch(err){erro=err.message}}
+      for(const a of arqs){try{novas.push(await prepararFotoPrato(a))}catch(err){erro=err.message}}
       if(ui.prato!==f)return;
-      if(novas.length)await trocarFotos([...(f.fotos||[]),...novas]);
+      if(novas.length)trocarFotos([...(f.fotos||[]),...novas]);
       if(erro)aviso(erro);
     })();
     return}
