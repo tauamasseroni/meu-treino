@@ -702,12 +702,20 @@ async function apagarArquivo(id){
   try{await idb('readwrite',o=>o.delete(id));if(sessao)await rest('registros?col=eq.saude&id=like.arq_'+id+'_*',{method:'DELETE'})}catch(e){}
 }
 /* reduz a foto antes de guardar; PDF vai como está */
+/* tenta de dois jeitos e, se não der, diz o que veio, para dar para consertar */
+async function abrirImagem(f){
+  try{return await createImageBitmap(f)}catch(e){}
+  const url=URL.createObjectURL(f);
+  try{const i=new Image();i.src=url;await i.decode();return i}
+  catch(e){throw new Error(/hei[cf]/i.test(f.type+f.name)?'Essa foto está em HEIC, que o navegador não abre. Na câmera, desligue “Imagens de alta eficiência”.':'Não consegui abrir essa imagem ('+(f.type||'sem tipo')+', '+Math.round(f.size/1024)+' KB). Tente pelo botão Câmera.')}
+  finally{URL.revokeObjectURL(url)}
+}
 async function prepararArquivo(f,lado=1280){
   if(f.type==='application/pdf'){
     if(f.size>LIMITE_PDF)throw new Error('O PDF passa de 3 MB. Mande uma foto do laudo.');
     return new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=erro;r.readAsDataURL(f)});
   }
-  const img=await createImageBitmap(f).catch(()=>{throw new Error('Não consegui abrir essa imagem.')});
+  const img=await abrirImagem(f);
   const k=Math.min(1,lado/Math.max(img.width,img.height)),c=document.createElement('canvas');
   c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return c.toDataURL('image/jpeg',.72);
@@ -2382,7 +2390,9 @@ function cartaoPrato(){
   const f=ui.prato,auto=lendoAuto(),manual=!auto||(!!f.erro&&!f.itens);
   const fotos=f.fotos||[],n=fotos.length;
   const foto=`${n?`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px">${fotos.map((d,i)=>`<div style="position:relative${n>1?';width:calc(50% - 4px)':''}"><img src="${d}" alt="foto ${i+1} da refeição" style="display:block;border-radius:11px;max-width:100%;${n>1?'width:100%;height:110px;object-fit:cover':'max-height:220px'}">${bt('fotoTira','✕','sm',i).replace('class="','style="position:absolute;top:4px;right:4px" aria-label="tirar esta foto" class="')}</div>`).join('')}</div>`:''}
-  ${n<MAX_FOTOS?`<label class="btn wide anexo${n?'':' ac'}" style="text-align:center">${n?'+ Outra foto (mais um prato)':'Tirar ou escolher fotos'}<input type="file" accept="image/*" multiple id="pr_arq"></label>`:''}`;
+  ${n<MAX_FOTOS?`${n?'<p class="mut" style="text-align:center">Mais um prato?</p>':''}<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <label class="btn anexo${n?'':' ac'}" style="text-align:center">📷 Câmera<input type="file" accept="image/*" capture="environment" id="pr_cam"></label>
+    <label class="btn anexo" style="text-align:center">🖼️ Galeria<input type="file" accept="image/*" multiple id="pr_arq"></label></div>`:''}`;
   return `<div class="card"><h2>Foto do prato</h2><p class="mut">${auto?'Tire a foto e os alimentos aparecem sozinhos. Comeu em mais de um prato? Junte até 4 fotos. A foto vai para o Google analisar, e no plano grátis ele pode usá-la para melhorar os produtos dele.':'A sua IA (Gemini, ChatGPT ou Claude) olha a foto e você cola a resposta aqui. Não custa nada ao app.'}</p>
   <div class="chips" style="flex-wrap:wrap">${REFEICOES.map(([k,r])=>bt('pratoRef',r,'sm'+(ui.ref===k?' ac':''),k)).join('')}</div>
   ${auto?'':'<p><b>1.</b> Tire a foto</p>'}${foto}
@@ -3160,9 +3170,17 @@ document.addEventListener('change',e=>{
 });
 /* ---------- anexos, IA, sem internet e lembretes ---------- */
 document.addEventListener('change',async e=>{
-  if(e.target.id==='pr_arq'){
-    const arqs=[...e.target.files].slice(0,MAX_FOTOS-(ui.prato.fotos||[]).length),f=ui.prato;e.target.value='';
-    if(arqs.length)Promise.all(arqs.map(a=>prepararArquivo(a,1100))).then(novas=>{if(ui.prato===f)trocarFotos([...(f.fotos||[]),...novas])},err=>aviso(err.message));return}
+  if(e.target.id==='pr_arq'||e.target.id==='pr_cam'){
+    const f=ui.prato,arqs=[...e.target.files].slice(0,MAX_FOTOS-(f.fotos||[]).length);
+    if(arqs.length)(async()=>{
+      /* uma de cada vez: se uma falhar, as outras entram mesmo assim */
+      const novas=[];let erro='';
+      for(const a of arqs){try{novas.push(await prepararArquivo(a,1100))}catch(err){erro=err.message}}
+      if(ui.prato!==f)return;
+      if(novas.length)await trocarFotos([...(f.fotos||[]),...novas]);
+      if(erro)aviso(erro);
+    })();
+    return}
   const t=e.target;
   if(t.id==='ft_antes'){ui.antes=t.value;render()}
   if(t.id==='ft_depois'){ui.depois=t.value;render()}
