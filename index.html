@@ -93,8 +93,20 @@ svg{display:block;width:100%;height:auto}
 #ordem button{width:44px;height:40px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--txt);font-size:14px}
 #ordem button:disabled{opacity:.25}
 #ordem.solta .nome b{color:var(--mut)}
-.card.em-ss,#fordem .item.em-ss,.list.em-ss{border-left:4px solid var(--act);padding-left:8px}
-.selo-ss{color:var(--act);font-size:13px;font-weight:700;margin-bottom:6px}
+.em-ss{--ss:var(--act)}
+.em-ss.ss-par{--ss:#f59e0b}
+.card.em-ss,.list.em-ss{border-left:4px solid var(--ss);padding-left:8px}
+.card.em-ss.ss-ini{margin-top:22px}
+.card.em-ss.ss-fim{margin-bottom:22px}
+.list.em-ss.ss-ini{margin-top:12px}
+.list.em-ss.ss-fim{margin-bottom:12px}
+/* na ficha, cada superset é uma caixa fechada, com um respiro entre elas */
+#fordem .item.em-ss{border:0 solid var(--ss);border-left-width:3px;border-right-width:3px;background:color-mix(in srgb,var(--ss) 8%,transparent);padding:10px 8px}
+#fordem .item.em-ss+.item.em-ss:not(.ss-ini){border-top:1px dashed var(--ss)}
+#fordem .item.em-ss.ss-ini{border-top-width:3px;border-radius:14px 14px 0 0;margin-top:18px}
+#fordem .item.em-ss.ss-fim{border-bottom-width:3px;border-radius:0 0 14px 14px;margin-bottom:18px}
+.selo-ss{color:var(--ss);font-size:13px;font-weight:600;margin-bottom:6px}
+.selo-ss b{font-size:15px}
 #fordem .item{padding:8px 0;border-top:1px solid var(--line);-webkit-touch-callout:none}
 #fordem .item.solto{border:2px solid var(--ac);border-radius:11px;padding:6px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 #fordem .item b,#fordem .pega{user-select:none;-webkit-user-select:none}
@@ -748,9 +760,14 @@ function superset(lista,i){
   let a=i,b=i;
   while(a>0&&lista[a-1].bi)a--;
   while(b<lista.length-1&&lista[b].bi)b++;
-  return b>a?{pos:i-a+1,n:b-a+1,fim:i===b}:null;
+  if(b===a)return null;
+  /* qual é o grupo na ficha: A, B, C… */
+  let g=0;for(let k=1;k<a;k++)if(!lista[k].bi&&lista[k-1].bi)g++;
+  return {g,pos:i-a+1,n:b-a+1,ini:i===a,fim:i===b};
 }
-const seloSuper=g=>g?`<div class="selo-ss">🔗 Superset · ${g.pos} de ${g.n} · ${g.fim?'descanse depois deste':'siga sem descansar'}</div>`:'';
+const claSuper=g=>g?` em-ss${g.ini?' ss-ini':''}${g.fim?' ss-fim':''}${g.g%2?' ss-par':''}`:'';
+const nomeSuper=g=>'Superset '+'ABCDEFGHIJ'[g.g%10];
+const seloSuper=g=>g?`<div class="selo-ss">${g.ini?`<b>🔗 ${nomeSuper(g)}</b> · `:''}${g.pos} de ${g.n} · ${g.fim?'descanse depois deste':'siga sem descansar'}</div>`:'';
 function exDraft(e){
   const u=ultimaVez(e.nome);
   return {nome:e.nome,desc:e.desc,...(e.bi?{bi:true}:{}),alvo:String(e.reps??''),series:[...(e.aq?[{t:'A',kg:'',reps:'12',ok:false}]:[]),...Array.from({length:num(e.series)||3},(_,j)=>{const x=u&&(u[j]||u.at(-1));return {kg:x?fmt(x.kg):e.kg?fmt(e.kg):'',reps:x?x.reps:e.reps,ok:false}})]};
@@ -767,13 +784,13 @@ function cartaoExercicio(){
 }
 function cartaoSimples(e,i){
   const g=superset(S.draft.ex,i);
-  return `<div class="card${g?' em-ss':''}">${seloSuper(g)}<div class="row"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
+  return `<div class="card${claSuper(g)}">${seloSuper(g)}<div class="row"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
   <div class="row" style="margin-top:6px"><span class="grow mut">${valendo(e.series).length} × ${esc(e.alvo||e.series[0]?.reps||'')}${e.series.some(x=>x.t==='A')?' · A = aquecimento, peso leve':''}</span>${comoFazer(e.nome)}</div>
   <div class="bolas">${e.series.map((x,j)=>`<button class="${x.ok?'done':''}" data-a="ok" data-v="${i},${j}" aria-label="série ${x.t==='A'?'de aquecimento':j+1}">${x.ok?'✓':x.t==='A'?'A':valendo(e.series.slice(0,j+1)).length}</button>`).join('')}</div></div>`;
 }
 function cartaoCompleto(e,i){
   const adv=avancado(),u=ultimaVez(e.nome),sb=subida(e),um=adv?maxima(u):0,g=superset(S.draft.ex,i);
-  return `<div class="card${g?' em-ss':''}">${seloSuper(g)}<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
+  return `<div class="card${claSuper(g)}">${seloSuper(g)}<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(e.nome)}</h2>${bt('trocaEx','⇄ Trocar','sm',i)}</div>
   <div class="row" style="margin-bottom:8px;flex-wrap:wrap">${comoFazer(e.nome)}${adv?bt('anilha','🏋️ Anilhas','sm'+(ui.anilha===i?' ac':''),i):''}${i<S.draft.ex.length-1?bt('bi',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo','sm'+(e.bi?' ac':''),i):''}</div>
   ${e.series.some(x=>x.t==='A')?'<div class="mut" style="margin-bottom:8px">A = série de aquecimento: peso leve, sem cansar.</div>':''}
   ${e.n>valendo(e.series).length?`<div class="mut" style="margin-bottom:8px">Trocado: aqui ficou só o que você já tinha feito. O novo exercício vem logo abaixo, completo.</div>`:''}
@@ -828,7 +845,7 @@ V.fichas=()=>{
   return `<div class="inteiro"><div class="acoes">${fs.length?bt('verFicha','📄 Ver e imprimir ficha','ac wide'):''}${bt('prontos','📋 Montar meu treino','wide')}${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +'<div class="dias">'+fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
-    ${f.ex.map((e,i)=>`<div class="list${superset(f.ex,i)?' em-ss':''}"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}${superset(f.ex,i)?' · 🔗 superset':''}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')+'</div>'
+    ${f.ex.map((e,i)=>`<div class="list${claSuper(superset(f.ex,i))}"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}${superset(f.ex,i)?' · 🔗 '+nomeSuper(superset(f.ex,i)):''}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')+'</div>'
     +cartaoFaltas()
     +`<div class="acoes">${fs.length?bt('verPlano',ui.novoPlano?'Fechar plano por dias':'Montar mais dias','wide'):''}${bt('nova','+ Ficha manual','ac wide')}</div></div>`;
 };
@@ -836,7 +853,7 @@ V.fichas=()=>{
 /* a ficha para ver e imprimir, em dois modelos: moderna (um quadro por dia) e a clássica de academia (um quadro por músculo) */
 const BLOCOS=[[['Peitorais',['Peito'],17],['Dorsais',['Costas'],17]],[['Tríceps',['Tríceps'],17],['Bíceps',['Bíceps'],17]],[['Deltoides',['Ombros'],17],['Abdômen',['Abdômen'],17]],[['Mem. inferiores',['Quadríceps','Posterior','Glúteos','Panturrilha'],25],['Outros',['Antebraço','Outros'],9]]];
 function fichaModerna(lista){
-  return `<div class="fimp moderna"><h1>Meu Treino</h1>${lista.map(f=>`<section><h2>${esc(f.nome)}</h2>${f.antes?`<p>${esc(f.antes)}</p>`:''}<table><thead><tr><th>Exercício</th><th class="n">Séries</th><th class="n">Desc.</th><th class="n">Kg</th>${'<th class="so-papel dia">__/__</th>'.repeat(5)}</tr></thead><tbody>${f.ex.map((e,i)=>`<tr><td><b>${i+1}</b><span>${esc(e.nome)}<small>${musculoDe(e)}${e.aq?' · com aquecimento':''}${superset(f.ex,i)?' · superset '+superset(f.ex,i).pos+'/'+superset(f.ex,i).n:''}</small></span></td><td class="n forte">${esc(e.series)}×${esc(e.reps)}</td><td class="n">${e.desc?esc(e.desc)+'s':''}</td><td class="n">${num(e.kg)?fmt(num(e.kg)):''}</td>${'<td class="so-papel"></td>'.repeat(5)}</tr>`).join('')}</tbody></table>${f.depois?`<p>${esc(f.depois)}</p>`:''}</section>`).join('')}</div>`;
+  return `<div class="fimp moderna"><h1>Meu Treino</h1>${lista.map(f=>`<section><h2>${esc(f.nome)}</h2>${f.antes?`<p>${esc(f.antes)}</p>`:''}<table><thead><tr><th>Exercício</th><th class="n">Séries</th><th class="n">Desc.</th><th class="n">Kg</th>${'<th class="so-papel dia">__/__</th>'.repeat(5)}</tr></thead><tbody>${f.ex.map((e,i)=>`<tr><td><b>${i+1}</b><span>${esc(e.nome)}<small>${musculoDe(e)}${e.aq?' · com aquecimento':''}${superset(f.ex,i)?' · '+nomeSuper(superset(f.ex,i))+' '+superset(f.ex,i).pos+'/'+superset(f.ex,i).n:''}</small></span></td><td class="n forte">${esc(e.series)}×${esc(e.reps)}</td><td class="n">${e.desc?esc(e.desc)+'s':''}</td><td class="n">${num(e.kg)?fmt(num(e.kg)):''}</td>${'<td class="so-papel"></td>'.repeat(5)}</tr>`).join('')}</tbody></table>${f.depois?`<p>${esc(f.depois)}</p>`:''}</section>`).join('')}</div>`;
 }
 function fichaClassica(fs,um){
   /* ORD = letra do dia e posição: A1, B3… */
@@ -3988,7 +4005,7 @@ function telaFicha(){
     <h3>Falta algum exercício?</h3>${campo('f_novo','Nome do exercício','','text')}
     <div style="margin-top:8px"><label for="f_mus">Músculo</label><select id="f_mus">${GRUPOS_EX.map(g=>`<option ${g===f.aberto?'selected':''}>${g}</option>`).join('')}</select></div>
     <div style="margin-top:8px">${bt('fNovoEx','Incluir e marcar','wide')}</div></div>
-  <div class="card"><h2>Sua ficha</h2>${f.ex.length>1?'<p class="mut">Para mudar a ordem, arraste pelo ☰ ou use as setas. Faz um exercício atrás do outro sem descansar? Junte com o de baixo; dá para juntar 3 ou mais.</p>':''}<div id="fordem">${f.ex.map((e,i)=>`<div class="item${superset(f.ex,i)?' em-ss':''}" data-k="${i}">${seloSuper(superset(f.ex,i))}<div class="row" style="gap:6px"><span class="pega" aria-hidden="true">☰</span><b class="grow">${i+1}. ${esc(e.nome)}</b>${i?bt('sobe','↑','sm',i):''}${i<f.ex.length-1?bt('desce','↓','sm',i):''}${bt('fMarca','✕','sm','|'+e.nome)}</div>
+  <div class="card"><h2>Sua ficha</h2>${f.ex.length>1?'<p class="mut">Para mudar a ordem, arraste pelo ☰ ou use as setas. Faz um exercício atrás do outro sem descansar? Junte com o de baixo; dá para juntar 3 ou mais.</p>':''}<div id="fordem">${f.ex.map((e,i)=>`<div class="item${claSuper(superset(f.ex,i))}" data-k="${i}">${seloSuper(superset(f.ex,i))}<div class="row" style="gap:6px"><span class="pega" aria-hidden="true">☰</span><b class="grow">${i+1}. ${esc(e.nome)}</b>${i?bt('sobe','↑','sm',i):''}${i<f.ex.length-1?bt('desce','↓','sm',i):''}${bt('fMarca','✕','sm','|'+e.nome)}</div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">${num4(i,'series','Séries',e.series)}${num4(i,'reps','Reps',e.reps,'text')}${num4(i,'kg','Kg',e.kg||'','decimal')}${num4(i,'desc','Desc. (s)',e.desc)}</div>${i<f.ex.length-1?`<div style="margin-top:8px">${bt('fJunta',e.bi?'🔗 Junto com o de baixo ✓':'🔗 Juntar com o de baixo (superset)','sm wide'+(e.bi?' ac':''),i)}</div>`:''}</div>`).join('')+'</div>'+(f.ex.length?'':'<p class="mut">Nada marcado ainda.</p>')}</div>
   <p class="mut" id="f_erro" style="color:var(--err)"></p>
   ${bt('salvarFicha','Salvar ficha','ac wide')}${bt('voltar','Cancelar','wide')}
