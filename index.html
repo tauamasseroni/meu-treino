@@ -624,7 +624,7 @@ function telaMedico(){
 }
 
 /* ---------- telas ---------- */
-let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',musc:[],dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
+let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',musc:[],fora:null,dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
 const V={};
 const EMOJI={'🎤':'mic','📤':'enviar','📋':'lista','▶':'play','🍽️':'comida','💧':'agua','↻':'repete','💾':'salvar','📅':'agenda'};
 const bt=(a,txt,cls='',v='')=>`<button class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${String(txt).replace(/^(🎤|📤|📋|▶|🍽️|💧|↻|💾|📅) */u,(_,e)=>ic(EMOJI[e]))}</button>`;
@@ -926,12 +926,14 @@ function telaEquip(){
 }
 function guardaEquip(mudanca){put('cfg','cfg',{...S.cfg.cfg,equip:{...equip(),...mudanca}})}
 function telaSugerir(){
-  const s=ui.sug,q=equip();
+  const s=ui.sug,q=lugar();
   return `<div class="card"><h2>Sugerir um treino</h2><b>O que treinar</b> <span class="mut">(toque em um ou mais)</span>
   <div class="chips" style="margin-top:6px">${bt('musc','Corpo todo',ui.musc.length?'':'ac','')}${MUSCULOS.map(m=>bt('musc',m,ui.musc.includes(m)?'ac':'',m)).join('')}</div></div>
-  <div class="card"><b>O que você tem</b> <span class="mut">(ele só usa o que estiver marcado, além do peso do corpo)</span>
-  <div class="chips" style="margin-top:6px">${APARELHOS.map(a=>bt('item',(q.itens.includes(a)?'✓ ':'')+a,q.itens.includes(a)?'ac':'',a)).join('')}</div>
-  <label for="q_pesos">Pesos que você tem</label><textarea id="q_pesos" placeholder="ex.: halteres de 4, 8 e 12 kg; 4 anilhas de 5 kg">${esc(q.pesos)}</textarea>
+  <div class="card"><b>Onde vai treinar</b><div class="chips" style="margin-top:6px">${bt('sugLugar','Em casa',ui.fora?'':'ac','')}${bt('sugLugar','Outro lugar (viagem, academia…)',ui.fora?'ac':'','fora')}</div>
+  ${ui.fora?'<p class="mut">Marque o que tem lá. Vale só desta vez e não muda os aparelhos de casa.</p>':''}
+  <b>O que tem ${ui.fora?'lá':'em casa'}</b> <span class="mut">(ele só usa o que estiver marcado, além do peso do corpo)</span>
+  <div class="chips" style="margin-top:6px">${APARELHOS.map(a=>bt('sugItem',(q.itens.includes(a)?'✓ ':'')+a,q.itens.includes(a)?'ac':'',a)).join('')}</div>
+  <label for="${ui.fora?'s':'q'}_pesos">Pesos que tem ${ui.fora?'lá':'em casa'}</label><textarea id="${ui.fora?'s':'q'}_pesos" placeholder="ex.: halteres de 4, 8 e 12 kg; 4 anilhas de 5 kg">${esc(q.pesos)}</textarea>
   <b style="display:block;margin-top:8px">Quanto tempo</b><div class="chips" style="margin-top:6px">${['30','45','60','90'].map(t=>bt('sugTempo',t+' min',String(q.tempo)===t?'ac':'',t)).join('')}</div>
   <label for="q_objetivo">Objetivo</label><select id="q_objetivo">${['Ganhar massa','Força','Emagrecer','Condicionamento'].map(o=>`<option ${o===q.objetivo?'selected':''}>${o}</option>`).join('')}</select>
   <div style="margin-top:8px">${campo('q_obs','Dor ou limitação',q.obs,'text')}</div>
@@ -939,7 +941,7 @@ function telaSugerir(){
   ${!ia&&lendoAuto()?'<p class="mut" style="margin-top:6px">Quem sugere é o Gemini, do Google. Vão para ele o que está acima e suas cargas recentes; no plano grátis ele pode usar isso para melhorar os produtos dele.</p>':''}</div>
   ${s?.aviso?`<p class="card" style="color:var(--err)" role="alert">${esc(s.aviso)}</p>`:''}
   ${s?`<div class="card"><h2>${esc(s.nome)}</h2>${s.ex.map(e=>`<div class="list"><div><b>${esc(e.nome)}</b><div class="mut">${[e.usa,e.kg?fmt(e.kg)+' kg':'',e.dica].filter(Boolean).map(esc).join(' · ')}</div></div><span class="mut">${e.series}×${esc(e.reps)}</span></div>`).join('')}
-    <div class="mut" style="margin-top:6px">${s.simples?'Sugestão da lista básica do app.':s.gemini?'Sugestão do Gemini.':'Sugestão do Claude.'} Ajuste a carga ao que você aguenta com boa execução.</div>${bt('usarSug','Salvar como ficha','ac wide')}</div>`:''}
+    <div class="mut" style="margin-top:6px">${s.simples?'Sugestão da lista básica do app.':s.gemini?'Sugestão do Gemini.':'Sugestão do Claude.'} Ajuste a carga ao que você aguenta com boa execução.</div>${bt('fazerSug','▶ Fazer agora, só esta vez','ac wide')}${bt('usarSug','Salvar como ficha','wide')}</div>`:''}
   ${bt('voltar','Voltar','wide')}`;
 }
 /* lista básica: [foco, nome, aparelhos que servem ('' = só o corpo)] */
@@ -947,14 +949,16 @@ const LISTA=[['P','Supino reto','Barra+Banco,Smith+Banco'],['P','Supino com halt
 ['C','Puxada frontal','Puxador (costas),Polia / crossover'],['C','Barra fixa','Barra fixa'],['C','Remada curvada','Barra,Halteres'],['C','Remada com elástico','Elásticos'],['C','Rosca direta','Barra,Halteres,Elásticos'],['C','Rosca martelo','Halteres,Kettlebell'],['C','Remada unilateral','Halteres,Kettlebell'],['C','Superman no chão',''],
 ['L','Agachamento livre','Barra,Smith'],['L','Agachamento goblet','Halteres,Kettlebell'],['L','Leg press','Leg press'],['L','Cadeira extensora','Cadeira extensora'],['L','Mesa flexora','Mesa flexora'],['L','Stiff','Barra,Halteres,Kettlebell'],['L','Agachamento sem peso',''],['L','Afundo',''],['L','Elevação pélvica',''],['L','Panturrilha em pé',''],
 ['O','Desenvolvimento','Halteres,Barra,Kettlebell,Elásticos'],['O','Elevação lateral','Halteres,Elásticos'],['O','Elevação frontal','Halteres,Elásticos'],['O','Flexão pike',''],['O','Abdominal',''],['O','Prancha',''],['O','Elevação de pernas',''],['O','Abdominal bicicleta','']];
+/* aparelhos da sugestão: os de casa (salvos) ou os de outro lugar, só desta vez */
+const lugar=()=>ui.fora?{...equip(),outros:'',...ui.fora}:equip();
 function sugestaoSimples(foco){
-  const tem=equip().itens,serve=r=>!r||r.split(',').some(o=>o.split('+').every(a=>tem.includes(a)));
+  const tem=lugar().itens,serve=r=>!r||r.split(',').some(o=>o.split('+').every(a=>tem.includes(a)));
   const DE={Peito:'P',Tríceps:'P',Costas:'C',Bíceps:'C',Ombros:'O',Abdômen:'O'},i=ui.musc.length,grupos=i?[...new Set(ui.musc.map(m=>DE[m]||'L'))]:['L','P','C','O'];
   const ex=grupos.flatMap(g=>LISTA.filter(x=>x[0]===g&&serve(x[2])).sort((a,b)=>!!b[2]-!!a[2]||Math.random()-.5).slice(0,i?Math.ceil(6/grupos.length):2));
   return {simples:true,nome:foco,ex:ex.map(x=>({nome:x[1],series:3,reps:x[1]==='Prancha'?'30s':'12',desc:60,kg:0,dica:''}))};
 }
 async function gerar(){
-  const q=equip();ui.pensando=true;ui.sug=null;render();
+  const q=lugar();ui.pensando=true;ui.sug=null;render();
   let s=null,aviso_ia='';
   const limpa=o=>{
     const ex=(Array.isArray(o?.ex)?o.ex:[]).slice(0,12).map(e=>({nome:String(e?.nome||'').slice(0,60),series:Math.min(8,Math.max(1,Math.round(num(e?.series))||3)),reps:String(e?.reps??'12').slice(0,20),usa:String(e?.usa||'').slice(0,40),desc:Math.max(0,Math.round(num(e?.desc))),kg:num(e?.kg),dica:String(e?.dica||'').slice(0,120)})).filter(e=>e.nome);
@@ -2264,7 +2268,14 @@ const A={
   salvarFala,
   equip:()=>ui.form='equip',
   item:v=>{const q=equip();guardaEquip({itens:q.itens.includes(v)?q.itens.filter(x=>x!==v):[...q.itens,v]})},
-  sugerir:()=>{ui.form='sugerir';ui.sug=null},
+  sugerir:()=>{ui.form='sugerir';ui.sug=null;ui.fora=null},
+  sugLugar:v=>{ui.fora=v?ui.fora||{itens:[],pesos:''}:null;ui.sug=null},
+  sugItem:v=>{const l=lugar().itens,itens=l.includes(v)?l.filter(x=>x!==v):[...l,v];if(ui.fora)ui.fora.itens=itens;else guardaEquip({itens})},
+  fazerSug:()=>{
+    if(S.draft){aviso('Termine ou descarte o treino em andamento antes');return false}
+    S.tab='treinar';ui.form=null;ui.troca=null;
+    S.draft={id:uid(),ini:Date.now(),ficha:'',nome:ui.sug.nome,data:hoje(),ex:ui.sug.ex.map(({dica,usa,...e})=>exDraft(e)),antes:'',depois:''};ui.sug=null;local();
+  },
   musc:v=>{ui.musc=v?(ui.musc.includes(v)?ui.musc.filter(x=>x!==v):[...ui.musc,v]):[];ui.foco=ui.musc.join(', ')||'Corpo todo';ui.sug=null},
   sugTempo:v=>guardaEquip({tempo:v}),
   gerar:()=>{if(!ui.pensando)gerar();return false},
@@ -2467,6 +2478,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='fala'){ui.fala=t.value;ui.lido=null}
+  if(t.id==='s_pesos'&&ui.fora)ui.fora.pesos=t.value;
   if(t.id?.startsWith('q_'))guardaEquip({[t.id.slice(2)]:t.value});
   if(t.id?.startsWith('p_'))put('cfg','cfg',{...S.cfg.cfg,perfil:{...perfil(),[t.id.slice(2)]:t.value}});
   if(t.dataset.d){const [i,j,k]=t.dataset.d.split(',');S.draft.ex[i].series[j][k]=t.value;local()}
