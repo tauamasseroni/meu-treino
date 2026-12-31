@@ -216,6 +216,10 @@ body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srg
 /* no computador o peso e as variações dividem a mesma linha, sem buraco ao lado */
 @media (min-width:900px){.painel>.topo{display:flex;gap:14px;align-items:stretch}.topo>*{flex:1;min-width:0}.topo>.numeros{flex:2}}
 @media (min-width:1900px){body:not(.entrada) #app{max-width:1520px}.painel{columns:3}}
+/* telas com lugar certo para cada quadro, sem buracos: no celular continuam um embaixo do outro */
+.painel>.duas,.painel>.tres{column-span:all}
+@media (min-width:900px){.duas,.tres{display:grid;gap:0 14px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duas.cal-lista{grid-template-columns:minmax(0,420px) minmax(0,1fr)}.duas.iguais{align-items:stretch}.duas>*,.tres>*{min-width:0}}
 /* ---------- tema hi-tech ---------- */
 h1,h2,.big,.numeros b,#timer b,.regua b,.list b{font-family:Bahnschrift,"Roboto Condensed",sans-serif-condensed,"Segoe UI",sans-serif}
 body:not(.entrada){background:
@@ -2019,14 +2023,14 @@ V.hist=()=>{
   let g=['S','T','Q','Q','S','S','D'].map(x=>`<i>${x}</i>`).join('')+'<span></span>'.repeat((new Date(a,mm,1).getDay()+6)%7);
   for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
   const lista=todos.filter(e=>(ui.diaSel?e.data===ui.diaSel:e.data.startsWith(pre))&&(simples()||ui.filtro==='tudo'||e.tipo===ui.filtro));
-  return `<div class="card"><div class="row">${bt('mes','‹','sm',-1)}<h2 class="grow" style="margin:0;text-align:center">${m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>${bt('mes','›','sm',1)}</div>
-    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Verde: treinou'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
+  return `<div class="duas cal-lista"><div><div class="card"><div class="row">${bt('mes','‹','sm',-1)}<h2 class="grow" style="margin:0;text-align:center">${m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>${bt('mes','›','sm',1)}</div>
+    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Marcado: treinou'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
     ${bt('modoMarcar',marcar?'Pronto':'✅ Marcar dias que treinei',marcar?'ac wide':'wide')}</div>
-  ${marcar?'':`
+  ${marcar?'':`<div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`}</div>
+  <div>${marcar?'':`
   ${simples()?'':chips('filtro',[['tudo','Tudo'],['treino','Treinos'],['comida','Comida'],['corpo','Corpo']],ui.filtro)}
   <div class="card"><div class="row"><h2 class="grow" style="margin:0">${ui.diaSel?'Dia '+br(ui.diaSel):'No mês'}</h2>${ui.diaSel?bt('selDia','Ver o mês','sm',''):''}</div>
-    ${lista.map(linhaEvento).join('')||'<div class="mut" style="margin-top:8px">Nada registrado.</div>'}</div>
-  <div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`}`;
+    ${lista.map(linhaEvento).join('')||'<div class="mut" style="margin-top:8px">Nada registrado.</div>'}</div>`}</div></div>`;
 };
 
 V.saude=()=>{
@@ -2132,18 +2136,19 @@ function textoRelatorio(r){
     r.diasComida?`Média por dia: ${r.kcal} kcal, ${r.prot} g de proteína`:'',r.peso?`Peso: ${fmt(r.peso[1])} kg (${dif(...r.peso)})`:'',r.gord?`Gordura: ${fmt(r.gord[1])}% (${dif(...r.gord)})`:'',
     ...r.recordes.map(x=>`Recorde: ${x[0]} ${fmt(x[1])} kg`)].filter(Boolean).join('\n');
 }
-V.rel=()=>{
+V.rel=(extra='')=>{
   const r=relatorio(ui.periodo),m=metas(),max=Math.max(1,...Object.values(r.musc));
   const num2=(v,rot,sub='')=>`<div class="card" style="margin:0"><div class="big">${v}</div><div class="mut">${rot}</div><div class="mut" style="color:var(--act)">${sub}</div></div>`;
   return `${chips('periodo',[[7,'7 dias'],[30,'30 dias'],[90,'90 dias']],ui.periodo)}
-  <div class="grid2" style="margin-bottom:10px">${num2(r.treinos,'treinos',r.antes?dif(r.antes,r.treinos)+' que o período anterior':'')}${num2(fmt(Math.round(r.volume)),'kg levantados',r.volAntes?dif(0,Math.round((r.volume/r.volAntes-1)*100))+'%':'')}
+  <div class="${extra?'tres':'duas'}"><div><div class="grid2" style="margin-bottom:10px">${num2(r.treinos,'treinos',r.antes?dif(r.antes,r.treinos)+' que o período anterior':'')}${num2(fmt(Math.round(r.volume)),'kg levantados',r.volAntes?dif(0,Math.round((r.volume/r.volAntes-1)*100))+'%':'')}
   ${num2(r.peso?fmt(r.peso[1])+' kg':'—','peso',r.peso&&r.serie.length>1?dif(...r.peso)+' kg':'')}${num2(r.gord?fmt(r.gord[1])+'%':'—','gordura',r.gord&&r.gord[0]!==r.gord[1]?dif(...r.gord):'')}</div>
   <div class="card"><h2>Alimentação</h2>${r.diasComida?`<div class="mut">Média de ${r.diasComida} ${r.diasComida===1?'dia registrado':'dias registrados'}</div>${barra('Calorias',r.kcal,m.kcal,'kcal')}${barra('Proteína',r.prot,m.p,'g')}${macros({c:r.carb,g:r.gord_c},m)}${barra('Água',r.agua,m.agua,'ml')}`:'<div class="mut">Nenhuma refeição registrada no período.</div>'}</div>
-  <div class="card"><h2>Séries por músculo</h2>${Object.entries(r.musc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row" style="margin-top:6px"><span style="width:148px;flex:none;font-size:13px">${k}</span><div class="grow trilho"><i style="width:${v/max*100}%"></i></div><span class="mut">${fmt(v)}</span></div>`).join('')||'<div class="mut">Sem musculação no período.</div>'}</div>
+  </div>
+  <div><div class="card"><h2>Séries por músculo</h2>${Object.entries(r.musc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row" style="margin-top:6px"><span style="width:148px;flex:none;font-size:13px">${k}</span><div class="grow trilho"><i style="width:${v/max*100}%"></i></div><span class="mut">${fmt(v)}</span></div>`).join('')||'<div class="mut">Sem musculação no período.</div>'}</div>
   <div class="card"><h2>Recordes de carga</h2>${r.recordes.map(x=>`<div class="list"><span>${esc(x[0])}</span><b>${fmt(x[1])} kg <span class="mut">antes ${fmt(x[2])}</span></b></div>`).join('')||'<div class="mut">Nenhum recorde novo no período.</div>'}</div>
   ${r.km||r.min?`<div class="card"><h2>Cardio e esportes</h2><div>${fmt(r.km)} km · ${r.min} min</div></div>`:''}
   ${r.serie.length>1?`<div class="card"><h2>Peso no período</h2>${grafico(r.serie,'kg')}</div>`:''}
-  ${bt('compartilhar','📤 Compartilhar relatório','ac wide')}<textarea id="rel_txt" hidden></textarea>`;
+  ${bt('compartilhar','📤 Compartilhar relatório','ac wide')}<textarea id="rel_txt" hidden></textarea></div>${extra}</div>`;
 };
 
 /* ---------- navegação ---------- */
@@ -2699,11 +2704,11 @@ Object.assign(ui,{perPeso:90,perKcal:14,musculo:'',mapaDias:7});
 V.peso=()=>{
   const todos=pesagens(),l=ui.perPeso?todos.filter(x=>x.id>somaDias(hoje(),-ui.perPeso)):todos;
   const ult=todos.at(-1),dados=l.map(x=>[x.id,x.peso]),h=num(perfil().altura);
-  return `<div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
-  ${ult?`${resumoNum([[fmt(ult.peso)+' kg','agora'],[l.length>1?dif(l[0].peso,l.at(-1).peso)+' kg':'—','no período'],[h?fmt(Math.round(ult.peso/(h/100)**2*10)/10):'—','IMC']])}
-  ${chips('perPeso',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.perPeso)}
-  <div class="card"><h2>Evolução do peso</h2>${desenha(dados,'kg',{titulo:'peso por dia'})}${l.length>1?`<div class="mut">Menor ${fmt(Math.min(...l.map(x=>x.peso)))} kg, maior ${fmt(Math.max(...l.map(x=>x.peso)))} kg</div>`:''}</div>
-  <div class="card"><h2>Pesagens</h2>${todos.map((x,i)=>({x,a:todos[i-1]})).reverse().slice(0,60).map(({x,a})=>`<div class="list"><div class="grow"><b>${fmt(x.peso)} kg</b><div class="mut">${br(x.id)}/${x.id.slice(2,4)}${x.gord?', '+fmt(x.gord)+'% de gordura':''}</div></div><span class="mut">${a?dif(a.peso,x.peso):''}</span>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div>`:'<div class="card mut">Salve seu primeiro peso para ver o gráfico.</div>'}`;
+  return `<div class="topo"><div class="card"><h2>Peso de hoje</h2><div class="row"><input id="peso_h" inputmode="decimal" placeholder="ex.: 82,4" aria-label="peso em quilos" autocomplete="off">${bt('salvarPeso','Salvar','ac')}</div><p class="mut" id="peso_msg"></p></div>
+  ${ult?resumoNum([[fmt(ult.peso)+' kg','agora'],[l.length>1?dif(l[0].peso,l.at(-1).peso)+' kg':'—','no período'],[h?fmt(Math.round(ult.peso/(h/100)**2*10)/10):'—','IMC']]):''}</div>
+  ${ult?`${chips('perPeso',[[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']],ui.perPeso)}
+  <div class="duas"><div class="card"><h2>Evolução do peso</h2>${desenha(dados,'kg',{titulo:'peso por dia'})}${l.length>1?`<div class="mut">Menor ${fmt(Math.min(...l.map(x=>x.peso)))} kg, maior ${fmt(Math.max(...l.map(x=>x.peso)))} kg</div>`:''}</div>
+  <div class="card"><h2>Pesagens</h2>${todos.map((x,i)=>({x,a:todos[i-1]})).reverse().slice(0,60).map(({x,a})=>`<div class="list"><div class="grow"><b>${fmt(x.peso)} kg</b><div class="mut">${br(x.id)}/${x.id.slice(2,4)}${x.gord?', '+fmt(x.gord)+'% de gordura':''}</div></div><span class="mut">${a?dif(a.peso,x.peso):''}</span>${apagar('apagaCorpo',x.id)}</div>`).join('')}</div></div>`:'<div class="card mut">Salve seu primeiro peso para ver o gráfico.</div>'}`;
 };
 
 /* ---------- histórico de calorias ---------- */
@@ -2729,9 +2734,9 @@ function semanas(n=8){
 const relBase=V.rel;
 V.rel=()=>{
   const s=semanas(),rot=d=>'semana de '+br(d),ts=treinos().slice(0,8);
-  return `<div class="card"><h2>Dias de treino por semana</h2>${desenha(s.map(x=>[x.ini,x.dias]),'dias',{barras:true,meta:meta(),rot,titulo:'dias de treino por semana'})}<div class="mut">Linha tracejada: sua meta</div></div>
-  <div class="card"><h2>Carga levantada por semana</h2>${desenha(s.map(x=>[x.ini,x.kg]),'kg',{barras:true,rot,titulo:'carga por semana'})}</div>
-  ${ts.length?`<div class="card"><h2>Últimos treinos</h2>${ts.map(t=>`<div class="list"><div><b>${br(t.data)}, ${esc(t.nome)}</b><div class="mut">${resumo(t)}</div></div></div>`).join('')}</div>`:''}${relBase()}`;
+  return `<div class="duas iguais"><div class="card"><h2>Dias de treino por semana</h2>${desenha(s.map(x=>[x.ini,x.dias]),'dias',{barras:true,meta:meta(),rot,titulo:'dias de treino por semana'})}<div class="mut">Linha tracejada: sua meta</div></div>
+  <div class="card"><h2>Carga levantada por semana</h2>${desenha(s.map(x=>[x.ini,x.kg]),'kg',{barras:true,rot,titulo:'carga por semana'})}</div></div>
+  ${relBase(ts.length?`<div class="card"><h2>Últimos treinos</h2>${ts.map(t=>`<div class="list"><div><b>${br(t.data)}, ${esc(t.nome)}</b><div class="mut">${resumo(t)}</div></div></div>`).join('')}</div>`:'')}`;
 };
 
 /* ---------- músculos por nível: grupo no simples, partes no avançado ---------- */
