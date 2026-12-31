@@ -3756,9 +3756,16 @@ const v3=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],escala=(a,k)=>[a[0]*k,
 const unit=a=>escala(a,1/(Math.hypot(...a)||1));
 /* a posição no instante k (0 a 1): mistura as duas e encosta o boneco no chão, no banco ou na barra */
 let bonecaF=false;
+/* alternado ou unilateral: enquanto um lado faz o movimento, o outro espera. {n: o que alterna, k: [esquerdo, direito]} */
+let umDeCada=null;
+function alterna(nome,m){
+  if(!/alternad|unilateral/i.test(nome)||Math.abs(m.de.p-m.para.p)>20||['u2','f2','t2','s2'].some(n=>m.de[n]||m.para[n]))return null;
+  const muda=n=>String(m.de[n])!==String(m.para[n]);
+  return muda('u')||muda('f')?['u','f']:m.a==='quadril'?['t','s']:null;
+}
 function esqueleto(m,k){
-  const A=m.de,B=m.para,mistura=(x,y)=>unit([0,1,2].map(i=>x[i]+(y[i]-x[i])*k));
-  const dir=(n,lado)=>{const c=lado<0&&(A[n+'2']||B[n+'2'])?n+'2':n,v=mistura(unit(A[c]||A[n]),unit(B[c]||B[n]));return [v[0]*lado,v[1],v[2]]};
+  const A=m.de,B=m.para,mistura=(x,y,q)=>unit([0,1,2].map(i=>x[i]+(y[i]-x[i])*q));
+  const dir=(n,lado)=>{const c=lado<0&&(A[n+'2']||B[n+'2'])?n+'2':n,v=mistura(unit(A[c]||A[n]),unit(B[c]||B[n]),umDeCada?.n.includes(n)?umDeCada.k[lado>0?0:1]:k);return [v[0]*lado,v[1],v[2]]};
   const p=(A.p+(B.p-A.p)*k)*Math.PI/180,incl=(m.lado||0)*k*Math.PI/180;
   const eixo=[Math.sin(incl),Math.cos(p)*Math.cos(incl),Math.sin(p)*Math.cos(incl)],frente=[0,-Math.sin(p),Math.cos(p)],lat=[Math.cos(incl),-Math.sin(incl),0];
   const J={quadril:[0,0,0]};J.peito=v3(J.quadril,eixo,50);J.cabeca=v3(J.peito,eixo,22);
@@ -3926,7 +3933,7 @@ function cenarioM(m,vista,cx){
   if(m.apoio&&vista==='lado')s+=l([P.maoD[0]-34,P.maoD[1]+6],[P.maoD[0]+34,P.maoD[1]+6],10,'var(--bferro)');
   return s;
 }
-const cargaDe=nome=>/el.stico/i.test(nome)?'elastico':/polia|pulley|corda|cross|puxada|pulldown|face pull/i.test(nome)?'polia':/kettlebell/i.test(nome)?'kettlebell':/halter|concentrada|martelo|arnold|zottman|garrafa/i.test(nome)?'halter':/barra(?! fixa)|smith|supino (reto|inclinado|declinado|fechado)$|terra$|stiff$|rosca direta$|rosca 21|encolhimento de ombros|agachamento livre/i.test(nome)&&!/na barra$|barra fixa/i.test(nome)?'barra':'';
+const cargaDe=nome=>/el.stico/i.test(nome)?'elastico':/polia|pulley|corda|cross|puxada|pulldown|face pull/i.test(nome)?'polia':/kettlebell/i.test(nome)?'kettlebell':/halter|concentrada|martelo|arnold|zottman|garrafa|rosca alternada|supino alternado/i.test(nome)?'halter':/barra(?! fixa)|smith|supino (reto|inclinado|declinado|fechado)$|terra$|stiff$|rosca direta$|rosca 21|encolhimento de ombros|agachamento livre/i.test(nome)&&!/na barra$|barra fixa/i.test(nome)?'barra':'';
 /* deitado, o desenho mostra de lado e de cima; em pé ou sentado, de frente, de lado e de costas */
 const vistasDe=m=>{const a=Math.abs(m.de.p),b=Math.abs(m.para.p);
   if(a>=48&&a<150)return ['lado',m.de.p>0?'cimaB':'cima'];
@@ -4073,6 +4080,7 @@ function animar(){
   const quadros=vistas.map(v=>quadroDe(m,v));
   caixa.classList.toggle('deitado',vistas.length===2);
   caixa.innerHTML=vistas.map((v,i)=>`<figure><svg viewBox="${quadros[i].join(' ')}" role="img" aria-label="${esc(nome)}, visto ${rotulo(v)}">${cenarioM(m,v,quadros[i])}${bonecoMusculos(v,pri,aj)}<g data-carga></g></svg><small>${rotulo(v)}</small></figure>`).join('');
+  const reveza=alterna(nome,m);
   const figs=[...caixa.querySelectorAll('svg')].map((el,i)=>({el,v:vistas[i],cx:quadros[i],partes:[...el.querySelectorAll('g[data-m]')],carga:el.querySelector('g[data-carga]')}));
   const usados=figs.flatMap(f=>[...f.el.querySelectorAll('path[data-g]')].map(el=>({el,g:el.dataset.g,L:el.closest('g[data-m]').dataset.m.endsWith('D')?-1:1,pri:el.hasAttribute('data-pri')}))),guia=usados.find(o=>o.pri&&contracao(o.g,m,0,o.L)!==null)||usados.find(o=>o.pri)||usados[0];
   const inchados=figs.flatMap(f=>f.partes.map(g=>preparaContorno(g,f.v==='lado')).filter(Boolean));
@@ -4087,14 +4095,15 @@ function animar(){
     if(!caixa.isConnected)return;
     if(antes&&!ui.animaPausa)t+=agora-antes;antes=agora;
     const fase=(t%3200)/3200,k=(1-Math.cos(fase*Math.PI*2))/2;
-    if(Math.abs(k-visto)>.004){visto=k;for(const f of figs){const q=quadro(m,k,f.v);f.q=q;
+    const vez=Math.floor(t/3200)%2,kDe=L=>reveza?((L<0)===(vez===1)?k:0):k;
+    if(Math.abs(k-visto)>.004){visto=k;for(const f of figs){umDeCada=reveza&&{n:reveza,k:[kDe(1),kDe(-1)]};const q=quadro(m,k,f.v);umDeCada=null;f.q=q;
       for(const g of f.partes){const M=q.M[g.dataset.m];if(M)g.setAttribute('transform','matrix('+M.map(n=>n.toFixed(3)).join(' ')+')')}
       if(m.ombros&&f.v!=='lado')ergueOmbros(f.el,m.ombros*k*ESCALA);
       f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}
       for(const f of figs)if(f.v!=='lado'){const c=f.el.querySelector('g[data-m="tronco"] ellipse'),M=f.q.M.tronco;
         const alto=Math.hypot(M[2],M[3]);c.setAttribute('transform',`translate(100 58) scale(1 ${Math.min(2.2,1/(alto||1)).toFixed(3)}) translate(-100 -58)`)}
-      for(const o of inchados)inchaContorno(o,m,k);
-      for(const o of usados)moldaMusculo(o,contracao(o.g,m,k,o.L));
+      for(const o of inchados)inchaContorno(o,m,o.tronco?k:kDe(o.L));
+      for(const o of usados)moldaMusculo(o,contracao(o.g,m,kDe(o.L),o.L));
       if(guia&&fase_){const c=contracao(guia.g,m,k,guia.L),txt=c===null?'🧱 O músculo fica firme, segurando':cAntes===null||Math.abs(c-cAntes)<.002?fase_.textContent:c>cAntes?'💪 Contraindo: o músculo encurta e faz força':'↔️ Esticando: volte devagar, segurando o peso';
         cAntes=c;if(fase_.textContent!==txt)fase_.textContent=txt}}
     quadroAnim=requestAnimationFrame(passo);
