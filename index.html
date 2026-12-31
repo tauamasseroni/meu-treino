@@ -282,6 +282,10 @@ body:not(.entrada) nav button.on::before{content:'';position:absolute;top:0;left
 .faixa i{position:absolute;left:33.3%;width:33.4%;height:100%;background:color-mix(in srgb,var(--sec) 45%,transparent)}
 .faixa em{position:absolute;top:-4px;width:4px;height:14px;margin-left:-2px;background:var(--act);box-shadow:0 0 10px var(--act);transition:left .8s}
 .fora .faixa em{background:var(--err);box-shadow:0 0 10px var(--err)}.fora .sit{color:var(--err)}.sit{color:var(--act)}
+.grupos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.grupo{display:grid;grid-template-columns:1fr auto;gap:4px 6px;align-items:center;text-align:left;font:inherit;font-size:13px;color:var(--txt);background:color-mix(in srgb,var(--line) 35%,transparent);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.grupo.sel{border-color:var(--act)}.grupo b{font-size:12px;color:var(--mut)}
+.grupo i{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.grupo u{display:block;height:100%;background:var(--act)}
 .holo{max-height:460px;margin:0 auto}
 .holo .fio{fill:none;stroke:color-mix(in srgb,var(--sec) 60%,transparent)}
 .holo .vl{fill:var(--txt);font-size:20px;font-weight:700;font-family:Bahnschrift,"Roboto Condensed",sans-serif-condensed,sans-serif}
@@ -3130,18 +3134,24 @@ function mapaCorpo(){
     ${Object.entries(ex).map(([n,x])=>`<div class="list"><div class="grow">${esc(n)}<div class="mut">${x.principal?'principal':'ajuda, conta metade'}</div></div><span class="mut">${fmt(x.v)} séries</span></div>`).join('')}
     <div class="mut" style="margin-top:6px">${ultimo?'Último treino: '+br(ultimo):'Você ainda não treinou este músculo.'}</div></div>`;
   }
-  const feitos=nomes.filter(n=>tot[n]).sort((a,b)=>tot[b]-tot[a]);
+  /* em vez de um botão para cada músculo: um resumo por grupo, que abre nos músculos dele */
+  const grupos=Object.entries(MUS_GRUPO).map(([k,g])=>{const l=[...new Set(Object.keys(MUS_PARTE).filter(p=>p.startsWith(k)).map(musNome))];
+    return {g,l,pct:l.length?Math.round(l.reduce((a,n)=>a+Math.min(1,(tot[n]||0)/cheio(n)),0)/l.length*100):0}}).filter(x=>x.l.length);
+  const aberto=grupos.find(x=>x.l.length>1&&(m?x.l.includes(m):x.g===ui.grupoMapa));
+  const resumo=`<div class="grupos">${grupos.map(x=>`<button class="grupo${x===aberto||x.l[0]===m&&x.l.length===1?' sel':''}" data-a="${x.l.length>1?'grupoMapa':'musculo'}" data-v="${x.l.length>1?x.g:x.l[0]}"><span>${x.g}</span><b>${x.pct}%</b><i><u style="width:${x.pct}%"></u></i></button>`).join('')}</div>
+    ${aberto?`<div class="chips" style="flex-wrap:wrap;margin:8px 0 0">${aberto.l.map(n=>bt('musculo',n+' · '+fmt(tot[n]||0),'sm'+(n===m?' ac':''),n)).join('')}</div>`:''}`;
   /* no simples: só o desenho com os grupos grandes e uma linha sobre o que foi tocado */
   if(simp)return `<div class="card"><h2>Seu corpo nesta semana</h2><div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
     <p class="mut" style="text-align:center">${m?`<b>${m}</b>: ${tot[m]?fmt(tot[m])+' séries nesta semana':'ainda não treinou nesta semana'}`:'Quanto mais forte a cor, mais você treinou.'}</p></div>`;
   return `<div class="card"><h2>Seu corpo</h2>${chips('mapaDias',[[7,'Esta semana'],[30,'30 dias']],ui.mapaDias)}<div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
-  <div class="escala">nada<i></i>meta cheia</div>${det}${feitos.length?`<div class="chips" style="margin:8px 0 0">${feitos.map(n=>bt('musculo',n+' '+fmt(tot[n]),'sm'+(n===m?' ac':''),n)).join('')}</div>`:''}</div>`;
+  <div class="escala">nada<i></i>meta cheia</div>${det}${resumo}</div>`;
 }
 
 /* ---------- ações e movimento ---------- */
 Object.assign(ACOES,{
   perPeso:v=>{ui.perPeso=+v},perKcal:v=>{ui.perKcal=+v},mapaDias:v=>{ui.mapaDias=+v},
   musculo:v=>{ui.musculo=ui.musculo===v?'':v},
+  grupoMapa:v=>{const aberto=ui.musculo?MUS_GRUPO[Object.keys(MUS_PARTE).find(p=>musNome(p)===ui.musculo)?.slice(0,3)]:ui.grupoMapa;ui.grupoMapa=aberto===v?'':v;ui.musculo=''},
   salvarPeso:()=>{const p=num($('#peso_h').value),d=hoje();if(p<20||p>400){$('#peso_msg').textContent='Digite o peso em quilos, como 82,4.';return false}put('corpo',d,{...S.corpo[d],id:d,peso:p});aviso('Peso salvo')},
   irPara:v=>{ui.marcar=false;S.tab=v;ui.form=null;ui.edit=null;local()}
 });
