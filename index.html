@@ -1785,7 +1785,7 @@ document.addEventListener('input',e=>{
   else if(id==='pr_g'){
     const novo=Math.round(num(e.target.value)),antes=partesPrato(base.nome)[1];if(!(novo>0))return;
     g=novo;
-    if(antes){const k=novo/antes,d=v=>Math.round((v||0)*k*10)/10;Object.assign(x,{kcal:Math.round(base.kcal*k),p:d(base.p),c:d(base.c),g:d(base.g),q:(base.q||[]).map(q=>q.soma?{...q,soma:{kcal:q.soma.kcal*k,p:q.soma.p*k,c:q.soma.c*k,g:q.soma.g*k}}:q)});$('#pr_kcal').value=x.kcal}
+    if(antes){const k=novo/antes,d=v=>Math.round((v||0)*k*10)/10;Object.assign(x,{kcal:Math.round(base.kcal*k),p:d(base.p),c:d(base.c),g:d(base.g),q:(base.q||[]).map(q=>q.soma?{...q,soma:{gramas:q.soma.gramas,kcal:q.soma.kcal*k,p:q.soma.p*k,c:q.soma.c*k,g:q.soma.g*k}}:q)});$('#pr_kcal').value=x.kcal}
   }else x.kcal=Math.max(0,Math.round(num(e.target.value)));
   x.nome=n+(g?' ('+g+' g)':'');
   if(id==='pr_kcal'||(id==='pr_g'&&!partesPrato(base.nome)[1]))f.base={...x};
@@ -2109,8 +2109,9 @@ const ACOES={
   },
   pratoResp:v=>{
     const [i,j,k]=v.split(',').map(Number),f=ui.prato,x=f.itens[i],q=x.q[j],nova=q.opcoes[k],velha=q.soma||{kcal:0,p:0,c:0,g:0};
+    const [nome,peso]=partesPrato(x.nome),gr=peso?Math.max(0,Math.round(peso-(velha.gramas||0)+(nova.gramas||0))):0;
     const troca=c=>Math.max(0,Math.round(((x[c]||0)-velha[c]+(nova[c]||0))*10)/10);
-    f.itens[i]={...x,kcal:Math.round(troca('kcal')),p:troca('p'),c:troca('c'),g:troca('g'),q:x.q.map((o,n)=>n===j?{...o,esc:k,soma:{kcal:nova.kcal,p:nova.p,c:nova.c,g:nova.g}}:o)};
+    f.itens[i]={...x,nome:gr?nome+' ('+gr+' g)':x.nome,kcal:Math.round(troca('kcal')),p:troca('p'),c:troca('c'),g:troca('g'),q:x.q.map((o,n)=>n===j?{...o,esc:k,soma:{gramas:nova.gramas,kcal:nova.kcal,p:nova.p,c:nova.c,g:nova.g}}:o)};
     f.aberto=null;
   },
   pratoAbre:v=>{const f=ui.prato,i=+v;f.itens=lidosPrato().map(x=>({...x}));f.aberto=f.aberto===i?null:i;f.base=f.aberto===null?null:{...f.itens[i]}},

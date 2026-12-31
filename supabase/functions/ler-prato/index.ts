@@ -17,7 +17,8 @@ e as calorias, proteína, carboidrato e gordura dessa quantidade, considerando o
 Não invente alimento que não aparece (só entra o que aparece ou o que quem comeu contar). Se não houver comida na foto nem nada contado, devolva uma lista vazia.
 Quando algo que muda as calorias não dá para ver (açúcar ou adoçante na bebida; óleo, azeite ou manteiga no preparo; leite integral ou desnatado; molho),
 estime o alimento SEM esse adicional e faça uma pergunta curta nesse alimento, como "O café teve açúcar?".
-Cada opção tem um texto curto (até 3 palavras, como "Não", "1 colher", "Azeite") e quanto ela SOMA em kcal, p, c e g à sua estimativa (tudo zero na opção sem adicional).
+Cada opção tem um texto curto (até 3 palavras, como "Não", "1 colher", "Azeite") e quanto ela SOMA em gramas, kcal, p, c e g à sua estimativa (tudo zero na opção sem adicional).
+Se a pergunta for sobre quantidade (pedaços, colheres, unidades), o alimento é estimado com a MENOR opção, e cada opção maior soma o peso e os valores a mais.
 No máximo 3 perguntas no prato todo, com 2 a 4 opções cada; nos outros alimentos, "perguntas" fica vazia.`;
 
 const numero = { type: "NUMBER" }, texto = { type: "STRING" };
@@ -25,7 +26,7 @@ const objeto = (properties: Record<string, unknown>) => ({ type: "OBJECT", prope
 const lista = (items: unknown) => ({ type: "ARRAY", items });
 const ESQUEMA = lista(objeto({
   nome: texto, bebida: { type: "BOOLEAN" }, gramas: numero, kcal: numero, p: numero, c: numero, g: numero,
-  perguntas: lista(objeto({ pergunta: texto, opcoes: lista(objeto({ texto, kcal: numero, p: numero, c: numero, g: numero })) })),
+  perguntas: lista(objeto({ pergunta: texto, opcoes: lista(objeto({ texto, gramas: numero, kcal: numero, p: numero, c: numero, g: numero })) })),
 }));
 // o primeiro é o fixado; os outros entram se ele sair do ar ou estiver sobrecarregado (o último é o mais leve)
 const MODELOS = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"];
@@ -129,7 +130,7 @@ Deno.serve(async (req) => {
         perguntas: (Array.isArray(x?.perguntas) ? x.perguntas : []).slice(0, 3).map((q: any) => ({
           pergunta: String(q?.pergunta ?? "").slice(0, 80),
           opcoes: (Array.isArray(q?.opcoes) ? q.opcoes : []).slice(0, 4).map((o: any) => ({
-            texto: String(o?.texto ?? "").slice(0, 30), kcal: n(o?.kcal), p: n(o?.p), c: n(o?.c), g: n(o?.g),
+            texto: String(o?.texto ?? "").slice(0, 30), gramas: n(o?.gramas), kcal: n(o?.kcal), p: n(o?.p), c: n(o?.c), g: n(o?.g),
           })),
         })).filter((q: any) => q.pergunta && q.opcoes.length > 1),
       })),
