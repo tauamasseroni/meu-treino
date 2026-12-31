@@ -3295,9 +3295,15 @@ function figuraSeg(x,pre,f){
     <div class="mut" style="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center">${[['bom','bom'],['neutro',pre==='sm_'?'quase lá':'baixa'],['ruim',pre==='sm_'?'abaixo':'alta']].map(([k,r])=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${CORES_REG[k]};margin-right:6px"></i>${r}</span>`).join('')}</div>
     <p class="mut" style="margin-top:6px">${f?'Os valores por parte e as porcentagens são estimativas do app, feitas com a leitura da balança e a sua altura e sexo.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
 }
-function corpoRegioes(x,f){
-  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">Para pintar braços, tronco e pernas, pese pela balança, descalço e segurando a barra de mão até o fim.</p>${bt('irPara','Pesar agora','wide','corpo')}</div>`;
+/* o corpo pinta com a medição mais nova que tem os dados por parte; a pessoa pode escolher qualquer outra */
+const temPartes=x=>SEGS.some(s=>x['sm_'+s[0]]||x['sg_'+s[0]]);
+function corpoRegioes(f){
+  const l=medicoes().slice().reverse(),x=l.find(y=>y.id===ui.corpoDia)||l.find(temPartes)||l[0],dia=y=>br(y.id)+'/'+y.id.slice(2,4);
+  if(!x)return '';
+  const escolha=l.length>1?`<div class="card inteiro"><label for="corpo_dia">Corpo pintado com a medição de</label><select id="corpo_dia">${l.map(y=>`<option value="${y.id}" ${y===x?'selected':''}>${dia(y)} · ${fmt(y.peso)} kg${temPartes(y)?'':' · dados insuficientes'}</option>`).join('')}</select>${x!==l[0]&&!ui.corpoDia?`<p class="mut" style="margin-top:6px">A medição mais nova, de ${dia(l[0])}, não tem os dados de cada parte.</p>`:''}</div>`:'';
+  return escolha+(figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Dados insuficientes</h2><p class="mut">A medição de ${dia(x)} não tem os dados de braços, tronco e pernas. Eles entram quando você pesa pela balança, descalço e segurando a barra de mão até o fim.</p>${bt('irPara','Pesar agora','wide','corpo')}</div>`);
 }
+document.addEventListener('change',e=>{if(e.target.id==='corpo_dia'){ui.corpoDia=e.target.value;render()}});
 
 /* comparar duas medições, com as datas que a pessoa escolher */
 function telaComparar(){
@@ -3353,7 +3359,7 @@ V.bio=()=>{
     <div><div class="big">${txt1(x.peso)} kg</div><div class="mut">medição de ${br(x.id)}/${x.id.slice(2,4)}</div>${imc?`<div class="mut">IMC ${txt1(imc)}</div>`:''}</div></div>
   ${ant?`<div class="numeros">${mud('peso',ant.peso,x.peso,' kg')}${mud('músculo',kgDe(ant,'musc'),kgDe(x,'musc'),' kg')}${mud('gordura',ant.gord,x.gord,'%')}</div>`:''}</div>
   ${cartaoMetas()}
-  ${corpoRegioes(x,f)}
+  ${corpoRegioes(f)}
   ${partes.length>1?`<div class="card"><h2>Composição</h2><div class="row">${rosca(partes,txt1(x.peso),'kg')}<div class="grow">${partes.map(([n,v,c])=>`<div class="list"><span class="grow"><i class="ponto-c" style="background:${c}"></i>${n}</span><b>${txt1(v)} kg</b></div>`).join('')}</div></div></div>`:''}
   <div class="card"><h2>Análise geral</h2>${regua('Peso',x.peso,f?.peso,'kg')}${regua('Músculo',kgDe(x,'musc'),f?.musc,'kg')}${regua('Músculo esquelético',kgDe(x,'msk'),f?.msk,'kg')}${regua('Gordura corporal',gkg,f?.gkg,'kg')}${regua('Água',kgDe(x,'agua'),f?.agua,'kg')}${regua('Proteína',kgDe(x,'prot'),f?.prot,'kg')}${regua('Sais minerais',kgDe(x,'osso'),f?.osso,'kg')}</div>
   <div class="card"><h2>Obesidade</h2>${regua('IMC',imc,f?.imc,'')}${regua('Taxa de gordura',x.gord,f?.gord,'%')}</div>
@@ -3363,9 +3369,9 @@ V.bio=()=>{
   ${l.length>1?[['Peso',y=>y.peso,'kg'],['Massa muscular',y=>r1v(kgDe(y,'musc')),'kg'],['Gordura corporal',y=>y.gord,'%']].map(([n,fn,un])=>{const d=l.filter(fn).map(y=>[y.id,fn(y)]).slice(-20);return d.length>1?`<div class="card"><h2>${n}</h2>${desenha(d,un,{titulo:n})}</div>`:''}).join(''):''}
   ${perf}<div class="card">${bt('irPara','📤 Exportar relatórios','wide','exportar')}${novo}${bt('novaBio','Corrigir esta medição','wide',x.id)}<p class="mut" style="margin-top:8px">As faixas são referências gerais. Quem avalia o resultado é um médico ou nutricionista.</p></div>`;
 };
-Object.assign(ui,{bioVer:'',bioDia:''});
+Object.assign(ui,{bioVer:'',bioDia:'',corpoDia:''});
 Object.assign(ACOES,{
-  bioVer:v=>{ui.bioVer=v},
+  bioVer:v=>{ui.bioVer=v;ui.corpoDia=v},
   novaBio:v=>{ui.bioDia=v||hoje();ui.form='bio';ui.edit=null;$('#main').scrollTop=0},
   salvarBio:()=>{
     const d=$('#b_data').value||hoje(),le=k=>num($('#b_'+k)?.value),peso=le('peso'),erro=t=>{$('#b_msg').textContent=t;return false};
@@ -3374,7 +3380,7 @@ Object.assign(ACOES,{
     for(const [k,destino] of [['gkg','gord'],['musc','musc'],['agua','agua'],['prot','prot']]){const v=le(k);if(v>=peso)return erro('Um dos valores em kg é maior que o peso.');if(v)o[destino]=r1v(v/peso*100)}
     for(const k of ['msk','osso','score','visc','tmb','sub','smi','idadec','whr',...SEGS.flatMap(s=>['sm_'+s[0],'sg_'+s[0]])]){const v=le(k);if(v)o[k]=v}
     const h=num(perfil().altura)/100;if(h)o.imc=r1v(peso/(h*h));
-    put('corpo',d,o);ui.bioVer=d;ui.form=null;aviso('Medição salva');
+    put('corpo',d,o);ui.bioVer=d;ui.corpoDia='';ui.form=null;aviso('Medição salva');
   }
 });
 
