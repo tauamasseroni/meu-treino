@@ -3624,7 +3624,7 @@ const MOVS={
   frontal:mov(EM_PE,{u:[.1,-1,.1],f:[.08,-1,.15]},{u:[.1,.05,1],f:[.05,.05,1]}),
   inverso:mov(EM_PE,{p:72,t:[.12,-.92,.35],s:[0,-.95,-.3],u:[.15,-1,0],f:[.05,-1,.1]},{p:72,t:[.12,-.92,.35],s:[0,-.95,-.3],u:[1,0,0],f:[.9,-.25,.2]}),
   facepull:mov(EM_PE,{u:[.15,0,1],f:[-.05,.1,1]},{u:[1,.15,-.1],f:[-.35,.45,.8]}),
-  encolhe:mov(EM_PE,{},{},{ombros:9}),
+  encolhe:mov(EM_PE,{},{},{ombros:13}),
   remadaAlta:mov(EM_PE,{u:[.15,-1,.2],f:[-.2,-1,.2]},{u:[1,.15,.1],f:[-.85,-.5,.1]}),
   rotacaoExt:mov(EM_PE,{u:[.05,-1,0],f:[-.6,0,.8]},{u:[.05,-1,0],f:[.9,0,.4]}),
   circulo:mov(EM_PE,{u:[1,.3,.15],f:[1,.3,.15]},{u:[1,-.25,-.2],f:[1,-.25,-.2]}),
@@ -3663,6 +3663,12 @@ const MOVS={
   wChao:mov(EM_PE,{p:90,t:[.06,0,-1],s:[0,0,-1],u:[.5,0,.87],f:[.2,0,1]},{p:80,t:[.06,0,-1],s:[0,0,-1],u:[.95,.3,-.25],f:[-.35,.25,.9]},{a:'quadril',h:10})
 };
 /* qual movimento é cada exercício, pelo nome. A ordem importa: o primeiro que bater vale */
+Object.assign(MOVS,{
+  rolinho:mov(EM_PE,{p:62,t:[.06,-1,.05],s:[0,0,-1],u:[.1,-1,.1],f:[.08,-1,.1]},{p:80,t:[.06,-.5,-.87],s:[0,-.05,-1],u:[.1,-.45,.89],f:[.08,-.45,.89]},{a:'joelho'}),
+  pranchaPerna:mov(EM_PE,{p:68,t:[.1,-.37,-.93],s:[0,-.37,-.93],t2:[.1,-.37,-.93],s2:[0,-.37,-.93],u:[.18,-1,0],f:[.05,-1,0]},{p:68,t:[.1,.12,-1],s:[0,.12,-1],t2:[.1,-.37,-.93],s2:[0,-.37,-.93],u:[.18,-1,0],f:[.05,-1,0]},{a:'mao'}),
+  pranchaQuadril:mov(EM_PE,{p:86,t:[.08,0,-1],s:[0,-.1,-1],u:[.15,-1,0],f:[0,0,1]},{p:70,t:[.08,-.34,-.94],s:[0,-.34,-.94],u:[.15,-1,0],f:[0,0,1]})
+});
+for(const n of ['prancha','pranchaAlta','parada','pendurado'])MOVS[n].parado=1;
 const QUAL_MOV=[
 ['tricepsChao',/flex.o tr.ceps no ch.o/],['flexaoJoelho',/flex.o de bra.o de joelhos/],['flexaoParede',/flex.o de bra.o na parede/],['flexaoInc',/flex.o.*(inclinada|cadeiras)|bancada ou pia/],['flexaoDec',/flex.o.*(declinada|p.s elevados)/],['flexaoInc',/flex.o diamante inclinada/],['pike',/pike/],['flexao',/flex.o de bra|flex.o diamante|^flex.o$/],
 ['testa',/testa/],['frances',/franc.s|acima da cabe.a/],['tricepsCoice',/tr.ceps.*coice/],['mergulhoBanco',/mergulho no banco|tr.ceps na cadeira/],['mergulho',/mergulho|paralela/],['supinoFechado',/supino fechado/],['tricepsPolia',/tr.ceps/],
@@ -3682,7 +3688,7 @@ const QUAL_MOV=[
 ['ponte',/ponte/],['pelvica',/p.lvica|hip thrust/],['coice',/coice|hidrante/],['abdSentado',/abdutora|abdu..o sentado|concha/],['aducao',/adutora/],['adutorPe',/adu..o/],['abdPe',/abdu..o|caminhada lateral/],
 ['panturrilhaSent',/panturrilha.*sentad/],['tibial',/tibial/],['pular',/pular corda/],['panturrilha',/panturrilha/],
 ['elevaBarra',/pernas na barra|peito na barra/],['elevaPernas',/eleva..o de pernas|infra/],['bicicleta',/bicicleta|tesoura/],['deadbug',/dead bug/],['russo',/russo|toque no calcanhar/],['canivete',/canivete|abdominal completo/],['abdPolia',/abdominal (na polia|na m.quina)/],['lenhador',/lenhador/],['pallof',/pallof/],['escalador',/escalador/],
-['pranchaAlta',/prancha (alta|com eleva)|rolinho/],['prancha',/prancha|v.cuo/],['crunch',/abdom/]];
+['rolinho',/rolinho/],['pranchaPerna',/prancha com eleva/],['pranchaQuadril',/prancha lateral com eleva/],['pranchaAlta',/prancha alta/],['prancha',/prancha|v.cuo/],['crunch',/abdom/]];
 const movDe=nome=>MOVS[QUAL_MOV.find(q=>q[1].test(String(nome).toLowerCase()))?.[0]];
 
 const v3=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],escala=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],ponto=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -3741,7 +3747,7 @@ function matriz(a,b,a2,dir,f,g){
 const aplica=(M,p)=>[M[0]*p[0]+M[2]*p[1]+M[4],M[1]*p[0]+M[3]*p[1]+M[5]];
 /* a pose no instante k, vista de um ângulo: uma matriz para cada parte e os pontos das juntas na tela */
 function pose(m,k,vista){
-  const {J,frente}=esqueleto(m,k),cam=CAMERAS[vista],lado=vista==='lado',R=lado?JUNTAS_L:JUNTAS_F;
+  const {J,frente,eixo}=esqueleto(m,k),cam=CAMERAS[vista],lado=vista==='lado',R=lado?JUNTAS_L:JUNTAS_F;
   const proj=v=>[ponto(v,cam.d),ponto(v,cam.s)];
   const osso=(nome,de,ate)=>{const [a,b,cheio,min]=OSSO[nome],v=proj(v3(ate,de,-1)),t=Math.hypot(...v);return {a,b,dir:t>.01?[v[0]/t,v[1]/t]:[0,a==='quadril'?-1:1],f:Math.max(min,Math.min(1.05,t/cheio))}};
   const M={},P={};
@@ -3757,7 +3763,8 @@ function pose(m,k,vista){
   for(const s of ['E','D']){
     /* de frente, o lado E aparece na direita do desenho; de costas é o contrário */
     const esp=!(lado||((s==='E')===(vista==='frente'||vista==='cima'))),sx=q=>esp?[200-q[0],q[1]]:q;
-    P['ombro'+s]=aplica(M.tronco,sx(R.ombro));P['bac'+s]=aplica(M.tronco,sx(R.bac));
+    P['ombro'+s]=aplica(M.tronco,sx(R.ombro));
+    if(m.ombros){const d=proj(eixo);P['ombro'+s]=[0,1].map(i=>P['ombro'+s][i]+d[i]*m.ombros*k*ESCALA)}P['bac'+s]=aplica(M.tronco,sx(R.bac));
     P['cot'+s]=poe('braco'+s,osso('braco',J['ombro'+s],J['cot'+s]),P['ombro'+s],esp);
     P['mao'+s]=poe('ante'+s,osso('ante',J['cot'+s],J['mao'+s]),P['cot'+s],esp);
     P['joe'+s]=poe('coxa'+s,osso('coxa',J['bac'+s],J['joe'+s]),P['bac'+s],esp);
@@ -3804,6 +3811,7 @@ function cargaEm(m,q,vista,carga,cx){
   const P=q.P,lado=vista==='lado',F='var(--bferro)',l=(a,b,w,c=F)=>`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
     anilha=(p,r)=>r>20?`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${F}" stroke-width="6"/><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="${F}"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${F}"/>`;
   let s='';
+  if(m===MOVS.rolinho&&lado){const h=P.maoD;s+=anilha([h[0],h[1]+6],22)}
   if(carga==='barra'){
     const nasCostas=m===MOVS.agachaBarra||m===MOVS.bomdia,a=nasCostas?P.ombroE:P.maoE,b=nasCostas?P.ombroD:P.maoD,c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
     if(lado)s+=anilha(c,27);
@@ -3917,7 +3925,7 @@ V.musculos=()=>{
       <div id="anim" class="corpos anim"></div>
       <div class="legenda">${pri.length?`<span><i style="background:#ff3b30"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffd60a"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
       <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
-      <p class="mut">Mostra o caminho do movimento. Para postura e pegada, veja o vídeo.</p></div>
+      <p class="mut">${movDe(ui.anima).parado?'Este é parado mesmo: segure a posição.':'Mostra o caminho do movimento.'} Para postura e pegada, veja o vídeo.</p></div>
       ${cartaoBusca()}${sel.length?`<div class="card inteiro">${listaDoMusculo(sel)}</div>`:''}`;
   }
   const figuraLado=()=>{const parte=([p,d])=>{const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
