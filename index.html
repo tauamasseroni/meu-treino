@@ -3225,7 +3225,7 @@ function figuraSeg(x,pre,f){
     <p class="mut" style="margin-top:6px">${f?'A porcentagem usa um padrão estimado pela sua altura e sexo, e pode diferir um pouco da do aparelho.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
 }
 function corpoRegioes(x,f){
-  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">Para pintar braços, tronco e pernas, preencha "Músculo em cada parte" e "Gordura em cada parte" com os números do relatório.</p>${bt('novaBio','Preencher agora','wide',x.id)}</div>`;
+  return figuraSeg(x,'sm_',f)+figuraSeg(x,'sg_',f)||`<div class="card"><h2>Corpo por região</h2><p class="mut">A balança por Bluetooth manda só os números do corpo inteiro. Os de cada braço, perna e tronco quem calcula é o app Relax Fit: copie do relatório dele para pintar o corpo.</p>${bt('novaBio','Preencher agora','wide',x.id)}</div>`;
 }
 
 /* comparar duas medições, com as datas que a pessoa escolher */
@@ -3258,7 +3258,7 @@ function formBio(){
   const x=S.corpo[ui.bioDia]||{},v=(k,r)=>campo('b_'+k,r,x[k]?fmt(x[k]):''),kg=(k,r)=>campo('b_'+k,r,kgDe(x,k)?txt1(kgDe(x,k)):'');
   const seg=pre=>SEGS.map(s=>v(pre+s[0],s[1])).join('');
   return `<div class="card"><h2>Registrar medição</h2><label for="b_data">Dia da medição</label><input id="b_data" type="date" value="${ui.bioDia}">
-  <p class="mut" style="margin-top:6px">Copie do relatório. Só o peso é obrigatório.</p>
+  <p class="mut" style="margin-top:6px">Copie do relatório do Relax Fit. Só o peso é obrigatório. Campo vazio depois da leitura por Bluetooth é número que só o Relax Fit calcula.</p>
   <h3>Composição, em kg</h3><div class="grid2">${v('peso','Peso')}${kg('gkg','Gordura corporal')}${kg('musc','Músculo')}${kg('msk','Músculo esquelético')}${kg('agua','Água corporal')}${kg('prot','Proteína')}${kg('osso','Sal inorgânico')}${v('score','Pontuação (0 a 100)')}</div>
   <h3>Outros indicadores</h3><div class="grid2">${v('visc','Gordura visceral')}${v('tmb','Metabolismo basal (kcal)')}${v('sub','Gordura subcutânea (%)')}${v('smi','SMI (kg/m²)')}${v('idadec','Idade do corpo')}${v('whr','Cintura/quadril (WHR)')}</div>
   <h3>Músculo em cada parte (kg)</h3><div class="grid2">${seg('sm_')}</div>
