@@ -733,7 +733,7 @@ V.fichas=()=>{
   if(ui.form==='sugerir')return telaSugerir();
   if(ui.edit)return telaFicha();
   const fs=fichas();
-  return `${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}</div>`
+  return `${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
     +fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
     ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')
@@ -929,9 +929,11 @@ function guardaEquip(mudanca){put('cfg','cfg',{...S.cfg.cfg,equip:{...equip(),..
 function telaSugerir(){
   const s=ui.sug;
   return `<div class="card"><h2>Sugerir um treino</h2><label for="s_foco">O que treinar</label><select id="s_foco">${FOCOS.map(f=>`<option ${f===ui.foco?'selected':''}>${f}</option>`).join('')}</select>
-  ${bt('gerar',ui.pensando?'Montando… pode levar um minuto':s?'Outra sugestão':'Sugerir com o que tenho','ac wide')}</div>
+  ${bt('gerar',ui.pensando?'Montando… pode levar um minuto':s?'Outra sugestão':'Sugerir com o que tenho','ac wide')}
+  ${!ia&&lendoAuto()?'<p class="mut" style="margin-top:6px">Quem sugere é o Gemini, do Google. Vão para ele seus aparelhos, pesos, limitações e cargas recentes; no plano grátis ele pode usar isso para melhorar os produtos dele.</p>':''}</div>
+  ${s?.aviso?`<p class="card" style="color:var(--err)" role="alert">${esc(s.aviso)}</p>`:''}
   ${s?`<div class="card"><h2>${esc(s.nome)}</h2>${s.ex.map(e=>`<div class="list"><div><b>${esc(e.nome)}</b><div class="mut">${[e.kg?fmt(e.kg)+' kg':'',e.dica].filter(Boolean).map(esc).join(' · ')}</div></div><span class="mut">${e.series}×${esc(e.reps)}</span></div>`).join('')}
-    <div class="mut" style="margin-top:6px">${s.simples?'Sugestão da lista básica do app.':'Sugestão do Claude.'} Ajuste a carga ao que você aguenta com boa execução.</div>${bt('usarSug','Salvar como ficha','ac wide')}</div>`:''}
+    <div class="mut" style="margin-top:6px">${s.simples?'Sugestão da lista básica do app.':s.gemini?'Sugestão do Gemini.':'Sugestão do Claude.'} Ajuste a carga ao que você aguenta com boa execução.</div>${bt('usarSug','Salvar como ficha','ac wide')}</div>`:''}
   ${bt('voltar','Voltar','wide')}`;
 }
 /* lista básica: [foco, nome, aparelhos que servem ('' = só o corpo)] */
@@ -947,22 +949,33 @@ function sugestaoSimples(foco){
 }
 async function gerar(){
   const q=equip();ui.pensando=true;ui.sug=null;render();
-  let s=null;
+  let s=null,aviso_ia='';
+  const limpa=o=>{
+    const ex=(Array.isArray(o?.ex)?o.ex:[]).slice(0,12).map(e=>({nome:String(e?.nome||'').slice(0,60),series:Math.min(8,Math.max(1,Math.round(num(e?.series))||3)),reps:String(e?.reps??'12').slice(0,10),desc:Math.max(0,Math.round(num(e?.desc))),kg:num(e?.kg),dica:String(e?.dica||'').slice(0,120)})).filter(e=>e.nome);
+    return ex.length?{nome:String(o.nome||ui.foco).slice(0,50),ex}:null;
+  };
+  const recentes=()=>treinos().filter(t=>t.ex).slice(0,8).map(t=>({data:t.data,ex:t.ex.map(e=>[e.nome,Math.max(...e.series.map(x=>num(x.kg)))])}));
   if(ia){
-    const hist=treinos().slice(0,8).filter(t=>t.ex).map(t=>({data:t.data,ex:t.ex.map(e=>[e.nome,Math.max(...e.series.map(x=>x.kg))])}));
     try{
       const o=await ia.json(`Monte um treino de musculação em português do Brasil, usando SOMENTE os aparelhos e pesos listados (exercícios com o peso do corpo também valem).
 Aparelhos: ${JSON.stringify([...q.itens,q.outros].filter(Boolean))}
 Pesos disponíveis: ${JSON.stringify(q.pesos||'não informado')}
 Foco: ${ui.foco}. Objetivo: ${q.objetivo}. Tempo: ${q.tempo} minutos. Dores ou limitações (evite o que agrave): ${JSON.stringify(q.obs||'nenhuma')}
-Treinos recentes (exercício, maior carga em kg): ${JSON.stringify(hist)}
+Treinos recentes (exercício, maior carga em kg): ${JSON.stringify(recentes())}
 Formato: {"nome":"Peito e tríceps","ex":[{"nome":"Supino reto","series":3,"reps":"10-12","desc":60,"kg":20,"dica":"frase curta de execução"}]}
 "kg" é a carga total sugerida (0 se for peso do corpo ou se não der para estimar; comece leve). Responda só o JSON.`,{cache:false});
-      const ex=(Array.isArray(o?.ex)?o.ex:[]).slice(0,12).map(e=>({nome:String(e?.nome||'').slice(0,60),series:Math.min(8,Math.max(1,Math.round(num(e?.series))||3)),reps:String(e?.reps??'12').slice(0,10),desc:Math.max(0,Math.round(num(e?.desc))),kg:num(e?.kg),dica:String(e?.dica||'').slice(0,120)})).filter(e=>e.nome);
-      if(ex.length)s={nome:String(o.nome||ui.foco).slice(0,50),ex};
+      s=limpa(o);
     }catch(e){}
-  }
-  ui.sug=s||sugestaoSimples(ui.foco);ui.pensando=false;render();
+  }else if(lendoAuto()){
+    try{
+      const r=await fetch(SB_URL+'/functions/v1/sugerir-treino',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},
+        body:JSON.stringify({aparelhos:[...q.itens,q.outros].filter(Boolean),pesos:q.pesos.slice(0,500),foco:ui.foco,objetivo:q.objetivo,tempo:q.tempo,obs:q.obs.slice(0,300),hist:recentes().slice(0,6)})});
+      const j=await r.json().catch(()=>({}));
+      s=r.ok?limpa(j.treino):null;
+      if(s)s.gemini=true;else aviso_ia=ERROS_SUG[j.erro]||'O Gemini não respondeu. Tente de novo.';
+    }catch(e){aviso_ia='Sem conexão com a IA. Confira a internet e tente de novo.'}
+  }else aviso_ia='Para a sugestão com IA, entre na sua conta.';
+  ui.sug=s||{...sugestaoSimples(ui.foco),aviso:aviso_ia};ui.pensando=false;render();
 }
 
 /* ---------- plano: músculos que faltam ---------- */
@@ -1735,6 +1748,8 @@ function previaPrato(){
   return l.length?listaPrato(l):'<p class="mut" style="color:var(--err)">Não achei os alimentos nesse texto. Copie a resposta inteira da IA, ou peça a ela para responder no formato do pedido.</p>';
 }
 /* leitura automática: a foto vai para a função no Supabase, que pergunta ao Gemini. A chave fica lá, nunca aqui */
+const ERROS_SUG={sem_chave:'A sugestão com IA ainda não foi ligada: falta a chave do Gemini no Supabase. Por enquanto, veja a lista básica abaixo.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
+  limite:'O limite grátis do Gemini acabou por agora. Tente mais tarde.',nao_liberado:'Esta conta não está liberada para a sugestão com IA.',sem_login:'Entre de novo na sua conta para usar a sugestão.'};
 const ERROS_PRATO={sem_chave:'A leitura automática ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
   limite:'Acabou a cota grátis por agora. Espere um pouco e tente de novo.',nao_liberado:'Esta conta não está liberada para a leitura automática.',sem_login:'Entre na sua conta de novo para usar a leitura automática.'};
 const lendoAuto=()=>!!sessao&&nuvemLigada;
