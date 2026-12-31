@@ -108,7 +108,7 @@ svg{display:block;width:100%;height:auto}
 .corpos.tres svg{width:100%;max-height:max(420px,min(78vh,660px))}
 @media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
 .corpos.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
-.anim .longe .pele,.anim .longe .musc:not(.usa){opacity:.45}
+.anim .longe .musc:not(.usa){display:none}.anim .longe .pele{fill:color-mix(in srgb,var(--sec) 5%,var(--card));stroke:color-mix(in srgb,var(--sec) 30%,var(--card))}.anim .longe .usa{opacity:.6}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,58vh,540px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3617,12 +3617,12 @@ const MOVS={
   testa:mov(DEITADO,{u:[.12,1,-.15],f:[0,-.25,-.97]},{u:[.12,1,-.15],f:[0,1,-.1]},BANCO_D),
   tricepsCoice:mov(EM_PE,{p:70,t:[.12,-.88,.45],s:[0,-.93,-.35],u:[.15,.02,-1],f:[0,-1,.05]},{p:70,t:[.12,-.88,.45],s:[0,-.93,-.35],u:[.15,.02,-1],f:[.05,.1,-1]}),
   tricepsChao:mov(EM_PE,{p:82,t:[.1,-.15,-1],s:[0,-.15,-1],u:[.1,-1,0],f:[0,-.05,1]},{p:68,t:[.1,-.37,-.93],s:[0,-.37,-.93],u:[.15,-1,0],f:[0,-1,0]}),
-  crunch:mov(DEITADO,{t:[.15,.7,.7],s:[0,-.7,.7],u:[.8,.3,-.5],f:[-.7,.3,-.5]},{p:-52,t:[.15,.7,.7],s:[0,-.7,.7],u:[.6,.4,.6],f:[-.7,.6,-.1]},{a:'quadril',h:10}),
+  crunch:mov(DEITADO,{t:[.15,.7,.7],s:[0,-.7,.7],u:[.2,.7,.7],f:[-.8,.5,-.3]},{p:-52,t:[.15,.7,.7],s:[0,-.7,.7],u:[.2,.1,1],f:[-.8,.6,-.1]},{a:'quadril',h:10}),
   abdPolia:mov(EM_PE,{p:15,t:[.1,-1,0],s:[0,0,-1],u:[.4,.3,.87],f:[-.5,.85,0]},{p:80,t:[.1,-1,0],s:[0,0,-1],u:[.35,-.8,.48],f:[-.5,-.3,.8]},{a:'joelho'}),
   canivete:mov(DEITADO,{t:[.08,.15,1],s:[0,.15,1],u:[.15,.2,-1],f:[.08,.2,-1]},{p:-45,t:[.08,.8,.6],s:[0,.8,.6],u:[.15,.3,.95],f:[.08,.2,1]},{a:'quadril',h:10}),
   elevaPernas:mov(DEITADO,{t:[.08,.1,1],s:[0,.08,1],u:[.25,-.05,1],f:[0,0,1]},{t:[.08,1,.05],s:[0,1,0],u:[.25,-.05,1],f:[0,0,1]},{a:'quadril',h:10}),
   elevaBarra:mov(EM_PE,{u:[.3,.95,0],f:[.1,1,0]},{u:[.3,.95,0],f:[.1,1,0],t:[.08,.05,1],s:[0,-1,.1]},{a:'mao',h:215,trave:215}),
-  bicicleta:mov(DEITADO,{p:-65,t:[.1,.95,.3],s:[0,0,1],t2:[.1,.25,.97],s2:[0,.1,1],u:[.8,.4,-.4],f:[-.7,.4,-.5]},{p:-65,t:[.1,.25,.97],s:[0,.1,1],t2:[.1,.95,.3],s2:[0,0,1],u:[.8,.4,-.4],f:[-.7,.4,-.5]},{a:'quadril',h:10}),
+  bicicleta:mov(DEITADO,{p:-65,t:[.1,.95,.3],s:[0,0,1],t2:[.1,.25,.97],s2:[0,.1,1],u:[.2,.35,.92],f:[-.8,.6,-.2]},{p:-65,t:[.1,.25,.97],s:[0,.1,1],t2:[.1,.95,.3],s2:[0,0,1],u:[.2,.35,.92],f:[-.8,.6,-.2]},{a:'quadril',h:10}),
   deadbug:mov(DEITADO,{t:[.1,1,0],s:[0,0,1],u:[.15,1,0],f:[.1,1,0]},{t:[.1,1,0],s:[0,0,1],u:[.15,.1,-1],f:[.1,.1,-1],u2:[.15,1,0],f2:[.1,1,0],t2:[.1,.1,1],s2:[0,.1,1]},{a:'quadril',h:10}),
   russo:mov(SENTADO,{p:-35,t:[.12,.55,.83],s:[0,-.6,.8],u:[.7,-.5,.5],f:[-.2,-.1,1],u2:[-.6,-.5,.6],f2:[-.9,-.1,.4]},{p:-35,t:[.12,.55,.83],s:[0,-.6,.8],u:[-.6,-.5,.6],f:[-.9,-.1,.4],u2:[.7,-.5,.5],f2:[-.2,-.1,1]},{a:'quadril',h:10}),
   prancha:mov(EM_PE,{p:80,t:[.08,-.17,-.98],s:[0,-.17,-.98],u:[.15,-1,0],f:[0,0,1]},{p:81,t:[.08,-.16,-.99],s:[0,-.16,-.99],u:[.15,-1,0],f:[0,0,1]}),
@@ -3677,7 +3677,7 @@ function esqueleto(m,k){
     const s=L>0?'E':'D';
     J['ombro'+s]=v3(v3(J.peito,lat,L*(bonecaF?17:20)),eixo,(m.ombros||0)*k-2);J['cot'+s]=v3(J['ombro'+s],dir('u',L),31);J['mao'+s]=v3(J['cot'+s],dir('f',L),29);
     J['bac'+s]=v3(J.quadril,lat,L*(bonecaF?11:10));J['joe'+s]=v3(J['bac'+s],dir('t',L),45);J['torn'+s]=v3(J['joe'+s],dir('s',L),43);
-    const c=dir('s',L);let pe=unit([0,-c[2],c[1]]);if(pe[2]<0&&Math.abs(c[2])<.8)pe=[0,-pe[1],-pe[2]];if(Math.abs(c[2])>=.8)pe=[0,-1,0];
+    const c=dir('s',L);let pe=unit([0,-c[2],c[1]]);if(pe[2]<0&&Math.abs(c[2])<.8)pe=[0,-pe[1],-pe[2]];if(Math.abs(c[2])>=.8)pe=p<-.5?unit([0,.6,Math.sign(c[2])*.8]):[0,-1,0];
     J['pe'+s]=v3(J['torn'+s],pe,14);if((m.pontaPe||0)*k)J['pe'+s][1]+=m.pontaPe*k;
   }
   const meio=(a,b)=>escala(v3(J[a],J[b]),.5);
@@ -3808,16 +3808,19 @@ function cenarioM(m,vista,cx){
   const tudo=[0,.5,1].flatMap(k=>Object.values(quadro(m,k,vista).P));
   const chao=m.a==='mao'&&m.trave>90?cx[1]+cx[3]-6:Math.max(...tudo.map(p=>p[1]))+10;
   s+=l([cx[0],chao],[cx[0]+cx[2],chao],3,'var(--line)');
-  if(m.banco&&vista==='lado'){
+  const apoia=(x,y)=>l([x-38,y],[x+38,y],17,'var(--bbanco)')+l([x,y],[x,chao],11,'var(--bbanco)');
+  if(vista==='lado'&&m===MOVS.pelvica)s+=apoia(P.peito[0]-6,P.peito[1]+46);/* só as costas apoiam no banco */
+  else if(vista==='lado'&&m===MOVS.bancoLombar)s+=apoia(P.quadril[0],P.quadril[1]+40);/* o apoio é no quadril */
+  else if(m.banco&&vista==='lado'){
     const pe=(x,y)=>l([x,y],[x,chao],9,'var(--bbanco)'),sentado=Math.abs(m.de.p)<45;
     const dx=P.peito[0]-P.quadril[0],dy=P.peito[1]-P.quadril[1],t=Math.hypot(dx,dy)||1,u=[dx/t,dy/t];
-    let n=[-u[1],u[0]];if(n[0]*q.frente[0]+n[1]*q.frente[1]>0)n=[-n[0],-n[1]];/* o lado das costas */
+    let n=[-u[1],u[0]];if((n[0]*q.frente[0]+n[1]*q.frente[1]>0)!==(m.de.p>60))n=[-n[0],-n[1]];/* o lado das costas; de bruços o banco fica por baixo */
     const enc=d=>[P.quadril[0]+u[0]*d+n[0]*42,P.quadril[1]+u[1]*d+n[1]*42];
     if(sentado){const y=Math.max(P.quadril[1],P.joeD[1])+38,x1=P.quadril[0]-32,x2=P.quadril[0]+Math.max(40,(P.joeD[0]-P.quadril[0])*.7);s+=l([x1,y],[x2,y],16,'var(--bbanco)')+pe(x1+8,y)+pe(x2-8,y);
-      if(Math.abs(m.de.p)>10)s+=l(enc(5),enc(t*1.15),16,'var(--bbanco)')}
+      if(m.de.p<-10)s+=l(enc(5),enc(t*1.15),16,'var(--bbanco)')}
     else{const a=enc(-20),b=enc(t*1.55);s+=l(a,b,17,'var(--bbanco)')+pe(a[0]+u[0]*30,a[1]+u[1]*30)+pe(b[0]-u[0]*30,b[1]-u[1]*30)}
   }
-  if(m.caixa&&vista==='lado'){const alvo=m.caixa[2]>70?P.maoD:m===MOVS.flexaoDec?P.peD:P.peD,x=alvo[0],y=alvo[1]+12;for(let h=y;h<chao;h+=16)s+=l([x-28,h],[x+28,h],13,'var(--bbanco)')}
+  if(m.caixa&&vista==='lado'){const alvo=m===MOVS.flexaoInc?P.maoD:P.peD,x=alvo[0],y=alvo[1]+12;for(let h=y;h<chao;h+=16)s+=l([x-28,h],[x+28,h],13,'var(--bbanco)')}
   if(m.parede!==undefined&&vista==='lado'){const x=m===MOVS.parede?P.quadril[0]-42:m===MOVS.parada?P.peD[0]-22:P.maoD[0]+14;s+=l([x,cx[1]+6],[x,chao],9,'var(--bbanco)')}
   if(m.trave){const y=(P.maoE[1]+P.maoD[1])/2,x=(P.maoE[0]+P.maoD[0])/2;s+=vista==='lado'?l([x,y],[x+.1,y],17,'var(--bferro)'):l([x-105,y],[x+105,y],9,'var(--bferro)')}
   if(m.apoio&&vista==='lado')s+=l([P.maoD[0]-34,P.maoD[1]+6],[P.maoD[0]+34,P.maoD[1]+6],10,'var(--bferro)');
