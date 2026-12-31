@@ -102,6 +102,8 @@ svg{display:block;width:100%;height:auto}
 .feito-g{font-size:22px;padding:16px;margin-top:6px}
 .guia .bolas{justify-content:center;margin:10px 0}.bolas button.agora{border-color:var(--act)}
 .depois-g{display:block}.depois-g .btn{margin-top:8px}
+.mus-ex{margin-top:12px;text-align:left}.mus-ex .list{gap:8px;align-items:center}.mus-ex .list .btn{margin:0;flex:none}.mus-mais{min-width:40px;font-size:20px}
+.mus-ex .opcoes{flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .iso{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
 .iso b{flex:1;text-align:right;font-size:30px;font-variant-numeric:tabular-nums}
 .iso.on{border:2px solid var(--act)}.iso.on b{color:var(--act);font-size:40px}
@@ -992,6 +994,7 @@ function telaTreino(){
   ${gu?(ui.troca!==null&&ui.troca!==undefined&&ui.troca<d.ex.length?cartaoExercicio():telaGuiada(d)):d.ex.map((e,i)=>ui.troca===i?cartaoExercicio():s1?cartaoSimples(e,i):cartaoCompleto(e,i)).join('')}
   ${ui.troca===d.ex.length?cartaoExercicio():bt('trocaEx','+ Incluir exercício','wide',d.ex.length)}
   ${s1||gu?'':bt('falar','🎤 Falar o que fiz','wide')}
+  ${bt('irPara','💪 Ver exercícios por músculo','wide','musculos')}
   ${d.depois?`<div class="card mut">${esc(d.depois)}</div>`:''}
   ${bt('fim','Terminar treino','ac wide')}
   <div style="text-align:center;margin-top:8px">${apagar('descartar','','Descartar treino')}</div>`;
@@ -2603,7 +2606,7 @@ V.rel=(extra='')=>{
 };
 
 /* ---------- navegação ---------- */
-const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano']],fichas:'treinar',
+const GRUPOS={treinar:[['treinar','Treinar'],['fichas','Meu plano'],['musculos','Músculos']],fichas:'treinar',musculos:'treinar',
   bio:[['bio','Composição'],['corpo','Balança'],['peso','Peso'],['fotos','Fotos']],corpo:'bio',peso:'bio',fotos:'bio',
   saude:[['saude','Exames'],['pressao','Pressão'],['glicose','Glicose'],['remedios','Remédios']],pressao:'saude',glicose:'saude',remedios:'saude',
   hist:[['hist','Calendário'],['rel','Treinos'],['kcal','Comida']],rel:'hist',kcal:'hist',evol:'hist'};
@@ -3450,6 +3453,27 @@ function molda(d,t){
   }).join('');
 }
 const CABELO='M80 38C76 1 124 1 120 38C117 23 108 17 100 17C92 17 83 23 80 38ZM117 17C133 20 137 42 129 60C129 45 127 34 119 29Z';
+/* tocar num músculo do boneco mostra o que trabalha ele, para ver como fazer ou colocar no treino */
+function exerciciosDoMusculo(nomes){
+  const tem=equip().itens.length,vistos=new Set();
+  return todosEx().filter(x=>{const k=x[1].toLowerCase();if(vistos.has(k)||(tem&&!serve(x[2])))return false;vistos.add(k);return true})
+    .map(x=>{const c=musConta({nome:x[1],m:x[0],series:[{}]});return {nome:x[1],w:Math.max(0,...nomes.map(n=>c[n]||0))}})
+    .filter(x=>x.w>0).sort((a,b)=>b.w-a.w||a.nome.localeCompare(b.nome));
+}
+function listaDoMusculo(titulo,nomes){
+  const l=exerciciosDoMusculo(nomes),mostra=ui.todosMus===titulo?l:l.slice(0,6);
+  return `<div class="mus-ex"><b>Exercícios de ${titulo}</b>${equip().itens.length?'<div class="mut">só os que dão para fazer com os seus aparelhos</div>':''}
+  ${mostra.map(x=>`<div class="list"><div class="grow">${esc(x.nome)}<div class="mut">${x.w===1?'principal':'ajuda'}</div></div>${comoFazer(x.nome)}${bt('musEx',ui.poeMus===x.nome?'✕':'+','sm mus-mais',x.nome)}</div>
+    ${ui.poeMus===x.nome?`<div class="row opcoes">${S.draft?bt('musPoe','No treino de agora','sm ac',''):''}${fichas().map(f=>bt('musPoe',esc(f.nome),'sm',f.id)).join('')}${!S.draft&&!fichas().length?'<span class="mut">Monte um treino primeiro, na aba Treino.</span>':''}</div>`:''}`).join('')||'<div class="mut">Nenhum com os seus aparelhos.</div>'}
+  ${l.length>6?bt('musTodos',ui.todosMus===titulo?'Mostrar menos':'Ver todos ('+l.length+')','sm wide',titulo):''}</div>`;
+}
+V.musculos=()=>{
+  const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musAlvo)?ui.musAlvo:'';
+  const parte=([p,d])=>{if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${m===n?' sel':''}" d="${d}" style="fill:${m===n?'var(--act)':'color-mix(in srgb,var(--sec) 20%,var(--card))'}" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
+  const figura=(l,nome)=>`<div><svg viewBox="0 0 200 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/><path class="pele" d="${SILHUETA}"/><path class="pele" d="${SILHUETA}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  return `<div class="card inteiro"><h2>Toque no músculo</h2><div class="corpos">${figura(FRENTE_NIVEL[nivel()]||FRENTE,'frente')}${figura(COSTAS_NIVEL[nivel()]||COSTAS,'costas')}</div>
+    ${m?listaDoMusculo(m,[m]):'<p class="mut" style="text-align:center">Aparecem os exercícios que trabalham o músculo que você tocar.</p>'}</div>`;
+};
 function mapaCorpo(){
   const simp=simples(),semana7=simp||ui.mapaDias===7,desde=semana7?iso(segunda(new Date())):somaDias(hoje(),-29),vezes=semana7?1:4,tot=seriesPor(treinos().filter(t=>t.data>=desde));
   const cheio=n=>musMeta(n)*vezes;
@@ -3484,6 +3508,18 @@ function mapaCorpo(){
 Object.assign(ACOES,{
   perPeso:v=>{ui.perPeso=+v},perKcal:v=>{ui.perKcal=+v},mapaDias:v=>{ui.mapaDias=+v},
   musculo:v=>{ui.musculo=ui.musculo===v?'':v},
+  musAlvo:v=>{ui.musAlvo=ui.musAlvo===v?'':v;ui.poeMus='';ui.todosMus='';setTimeout(()=>$('.mus-ex')?.scrollIntoView({block:'nearest',behavior:'smooth'}))},
+  musEx:v=>{ui.poeMus=ui.poeMus===v?'':v},
+  musTodos:v=>{ui.todosMus=ui.todosMus===v?'':v},
+  musPoe:v=>{
+    const nome=ui.poeMus,x=todosEx().find(z=>z[1]===nome);if(!x)return false;
+    const novo={nome,series:3,reps:porTempo(nome)?'30s':'12',desc:60,kg:0,m:x[0]},f=v?S.fichas[v]:null,onde=f?f.ex:S.draft?.ex;
+    if(!onde)return false;
+    ui.poeMus='';
+    if(onde.some(e=>e.nome.toLowerCase()===nome.toLowerCase()))return aviso('Esse exercício já está aí');
+    if(f)put('fichas',f.id,{...f,ex:[...f.ex,novo]});else{S.draft.ex.push(exDraft(novo));local()}
+    aviso('Colocado em '+(f?f.nome:'treino de agora'));
+  },
   grupoMapa:v=>{const aberto=ui.musculo?MUS_GRUPO[Object.keys(MUS_PARTE).find(p=>musNome(p)===ui.musculo)?.slice(0,3)]:ui.grupoMapa;ui.grupoMapa=aberto===v?'':v;ui.musculo=''},
   salvarPeso:()=>{const p=num($('#peso_h').value),d=hoje();if(p<20||p>400){$('#peso_msg').textContent='Digite o peso em quilos, como 82,4.';return false}put('corpo',d,{...S.corpo[d],id:d,peso:p});aviso('Peso salvo')},
   irPara:v=>{ui.marcar=false;S.tab=v;ui.form=null;ui.edit=null;local()}
