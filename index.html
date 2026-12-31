@@ -83,6 +83,7 @@ svg{display:block;width:100%;height:auto}
 .dose{width:100%;margin-top:8px;padding:12px;border-radius:11px;border:2px solid var(--line);background:none;color:var(--txt);font:600 15px system-ui,sans-serif;text-align:left}
 .dose.done{background:var(--ac);border-color:var(--ac);color:var(--acx)}
 #ordem .item{display:flex;align-items:center;gap:8px;margin-top:8px;padding:5px 6px;border-radius:11px;border:2px solid var(--line);background:var(--card);font:600 15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#ordem .item{cursor:grab;-webkit-touch-callout:none}
 #ordem .item.solto{border-color:var(--ac);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 #ordem .pega{touch-action:none;cursor:grab;padding:8px 10px;font-size:20px;color:var(--mut)}
 #ordem .nome{flex:1;min-width:0}
@@ -3076,13 +3077,21 @@ function cobre(plano,pool,dias,qtd,dose,primeiro){
 }
 /* ordem das prioridades: a escolhida, completada com o que faltar */
 const ordemFoco=r=>[...new Set([...r.foco,...FOCOQ.map(f=>f[0])])];
-/* arrastar pelo ☰ */
+/* arrastar o cartão: com o mouse (ou pelo ☰) pega na hora; com o dedo no resto do cartão, segurar um instante, para a tela ainda rolar */
+let arrastando=false;
+document.addEventListener('touchmove',e=>{if(arrastando)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest?.('#ordem'))e.preventDefault()});
 document.addEventListener('pointerdown',e=>{
-  const item=e.target.closest?.('#ordem .pega')?.parentElement;if(!item)return;
-  e.preventDefault();const lista=item.parentElement,antes=lista.innerText;item.classList.add('solto');
-  const mover=ev=>{const outros=[...lista.children].filter(x=>x!==item),prox=outros.find(x=>{const c=x.getBoundingClientRect();return ev.clientY<c.top+c.height/2});if(item.nextElementSibling!==(prox||null))lista.insertBefore(item,prox||null)};
-  const largar=()=>{document.removeEventListener('pointermove',mover);document.removeEventListener('pointerup',largar);document.removeEventListener('pointercancel',largar);item.classList.remove('solto');
+  const item=e.target.closest?.('#ordem .item');if(!item||e.button||e.target.closest('button'))return;
+  const lista=item.parentElement,antes=lista.innerText,x0=e.clientX,y0=e.clientY;
+  const espera=e.pointerType==='touch'&&!e.target.closest('.pega');let relogio=0;
+  const pegar=()=>{relogio=0;arrastando=true;item.classList.add('solto');navigator.vibrate?.(15)};
+  const mover=ev=>{
+    if(!arrastando){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10)largar();return}
+    const outros=[...lista.children].filter(x=>x!==item),prox=outros.find(x=>{const c=x.getBoundingClientRect();return ev.clientY<c.top+c.height/2});if(item.nextElementSibling!==(prox||null))lista.insertBefore(item,prox||null)};
+  const largar=()=>{clearTimeout(relogio);arrastando=false;document.removeEventListener('pointermove',mover);document.removeEventListener('pointerup',largar);document.removeEventListener('pointercancel',largar);item.classList.remove('solto');
     if(lista.innerText!==antes){ui.q.r.foco=[...lista.children].map(x=>x.dataset.k);render()}};
+  if(espera)relogio=setTimeout(pegar,250);else{e.preventDefault();pegar()}
   document.addEventListener('pointermove',mover);document.addEventListener('pointerup',largar);document.addEventListener('pointercancel',largar);
 });
 const opc=(campo,v,texto,marcado)=>`<button class="dose${marcado?' done':''}" data-a="qMarca" data-v="${esc(campo+'|'+v)}" aria-pressed="${marcado}">${marcado?'✓ ':''}${texto}</button>`;
@@ -3119,7 +3128,7 @@ function telaQuest(){
       +uma('descanso',[['auto','Pode escolher por mim'],[30,'30 segundos'],[45,'45 segundos'],[60,'1 minuto'],[90,'1 minuto e meio'],[120,'2 minutos'],[180,'3 minutos']])],
     extras:['Quer incluir aquecimento e alongamento?','<p class="mut">Pode marcar quantos quiser. A série de aquecimento é leve e não conta na carga total.</p>'
       +opc('extras','','Não, só o treino',!r.extras.length)+varias('extras',[['serie','Série leve antes do primeiro exercício de cada músculo'],['geral','Aquecimento geral antes (5 a 10 min)'],['along','Alongamento no fim (5 min)']])],
-    foco:['Coloque na sua ordem','<p class="mut">Arraste pelo ☰ ou use as setas: o mais importante em cima. Os 3 primeiros ganham exercícios a mais.</p>'+opc('foco','','Tanto faz: corpo equilibrado',!r.foco.length)
+    foco:['Coloque na sua ordem','<p class="mut">Arraste o cartão (no celular, segure um instante) ou use as setas: o mais importante em cima. Os 3 primeiros ganham exercícios a mais.</p>'+opc('foco','','Tanto faz: corpo equilibrado',!r.foco.length)
       +`<div id="ordem" class="${r.foco.length?'':'solta'}">${ordemFoco(r).map((k,i)=>{const t=FOCOQ.find(f=>f[0]===k)[1];return `<div class="item" data-k="${k}"><span class="pega" aria-hidden="true">☰</span><span class="nome"><b>${i+1}º</b> ${t}</span><button data-a="qOrd" data-v="${k}|-1" aria-label="subir ${t}"${i?'':' disabled'}>▲</button><button data-a="qOrd" data-v="${k}|1" aria-label="descer ${t}"${i<FOCOQ.length-1?'':' disabled'}>▼</button></div>`}).join('')}</div>`],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
     divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
