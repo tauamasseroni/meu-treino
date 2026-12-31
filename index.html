@@ -61,7 +61,8 @@ a.btn{display:inline-block;text-decoration:none}
 .cal i{font-style:normal;color:var(--mut);font-size:11px}
 .cal span{padding:7px 0;border-radius:8px}
 .cal span.t{background:var(--ac);color:var(--acx);font-weight:700}
-.cal span.a{box-shadow:inset 0 0 0 2px #199e70;font-weight:700}
+.cal span.a{background:#199e70;color:#fff;font-weight:700}
+.cal span.t.a{background:linear-gradient(135deg,var(--ac) 0 50%,#199e70 50% 100%);color:#fff;text-shadow:0 1px 3px #000c}
 .cal span.h{outline:1px solid var(--mut)}
 .big{font-size:28px;font-weight:700}
 svg{display:block;width:100%;height:auto}
@@ -176,6 +177,8 @@ body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srg
 .semana span{font-size:11px;color:var(--mut)}
 .semana i{display:block;height:34px;border-radius:10px;margin-bottom:4px;background:color-mix(in srgb,var(--line) 70%,transparent)}
 .semana .t i{background:var(--act);box-shadow:0 6px 16px -8px var(--act)}
+.semana .a i{background:#199e70}
+.semana .t.a i{background:linear-gradient(135deg,var(--act) 0 50%,#199e70 50% 100%)}
 .semana .h i{outline:2px solid var(--txt);outline-offset:-2px}
 .toca{cursor:pointer;transition:transform .15s,border-color .2s}.toca:hover{border-color:var(--act)!important}.toca:active{transform:scale(.985)}
 /* corpo */
@@ -1781,7 +1784,7 @@ V.inicio=()=>{
   return `<h2 style="margin:4px 2px 10px">${esc(oi+nome)}</h2>
   <div class="ini${simples()?' simp':''}"><div>${S.cfg.cfg?.nivel?'':cartaoNivel('Como você quer usar?')}
   <div class="card toca" data-a="irPara" data-v="${simples()?'hist':'rel'}"><div class="row">${anel(sem,meta(),sem+'/'+meta())}<div class="grow"><b>Treinos na semana</b><div class="mut">${sq?sq+(sq===1?' semana seguida':' semanas seguidas')+' na meta 🔥':sem>=meta()?'Meta batida!':'Faltam '+(meta()-sem)+' para a meta'}</div></div></div>
-    <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k&&!atividade(t))?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
+    <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k&&!atividade(t))?'t':''} ${ts.some(t=>t.data===k&&atividade(t))?'a':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
   <div class="card">${S.draft?`<b>Treino em andamento: ${esc(S.draft.nome)}</b>${bt('aba','Continuar','ac wide','treinar')}`
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
     :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
@@ -2153,12 +2156,12 @@ V.hist=()=>{
   const feitos=[...treinou].filter(k=>k.startsWith(pre)).length;
   const passados=pre<hoje().slice(0,7)?new Date(a,mm+1,0).getDate():pre===hoje().slice(0,7)?new Date().getDate():0;
   const soAtiv=[...mexeu].filter(k=>k.startsWith(pre)&&!treinou.has(k)).length;
-  const conta=`<p style="text-align:center;margin:10px 0 0"><b>${feitos} ${feitos===1?'dia':'dias'} com treino</b>${soAtiv?` <span class="mut">· ${soAtiv} só com atividade</span>`:''}${passados?` <span class="mut">e ${Math.max(passados-feitos,0)} sem</span>`:''}</p>`;
+  const conta=`<p style="text-align:center;margin:10px 0 0"><b>${feitos} ${feitos===1?'dia':'dias'} com treino</b>${soAtiv?` <span class="mut">· ${soAtiv} só com atividade</span>`:''}${passados?` <span class="mut">e ${Math.max(passados-feitos-soAtiv,0)} sem</span>`:''}</p>`;
   let g=['S','T','Q','Q','S','S','D'].map(x=>`<i>${x}</i>`).join('')+'<span></span>'.repeat((new Date(a,mm,1).getDay()+6)%7);
-  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':mexeu.has(k)?'a':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
+  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':''} ${mexeu.has(k)?'a':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
   const lista=todos.filter(e=>(ui.diaSel?e.data===ui.diaSel:e.data.startsWith(pre))&&(simples()||ui.filtro==='tudo'||e.tipo===ui.filtro));
   return `<div class="duas cal-lista"><div><div class="card"><div class="row">${bt('mes','‹','sm',-1)}<h2 class="grow" style="margin:0;text-align:center">${m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>${bt('mes','›','sm',1)}</div>
-    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Cheio: treino · contorno verde: atividade'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
+    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Cor do tema: treino · verde: atividade · cortado: os dois'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
     ${bt('modoMarcar',marcar?'Pronto':'✅ Marcar dias que treinei',marcar?'ac wide':'wide')}</div>
   ${marcar?'':`<div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`}</div>
   <div>${marcar?'':`
