@@ -66,6 +66,16 @@ a.btn{display:inline-block;text-decoration:none}
 .cal span.h{outline:1px solid var(--mut)}
 .big{font-size:28px;font-weight:700}
 svg{display:block;width:100%;height:auto}
+.crono{position:sticky;top:-4px;z-index:5;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-bottom:10px;backdrop-filter:blur(12px)}
+.crono b{flex:1;font-size:26px;font-variant-numeric:tabular-nums}
+#calc{position:fixed;inset:0;z-index:40;background:rgba(5,8,12,.8);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+#calc .caixa{width:100%;max-width:380px;background:#141a22;border:1px solid var(--line);border-radius:18px;padding:14px;color:#eef3f8}
+#calc .visor{font-size:34px;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#calc .previa{text-align:right;opacity:.65;font-size:18px;margin-bottom:8px}
+#calc .teclas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+#calc .teclas button{height:54px;border-radius:12px;border:1px solid var(--line);background:#1d2530;color:#eef3f8;font-size:24px}
+#calc .teclas button.op{color:var(--act);font-weight:700}
+#calc .btn{color:#eef3f8}#calc .btn.ac{color:var(--acx)}
 #timer{display:none;align-items:center;gap:8px;background:var(--ac);color:var(--acx);padding:8px 12px}
 #timer.on{display:flex}
 #timer b{font-size:26px;font-variant-numeric:tabular-nums;flex:1}
@@ -143,7 +153,7 @@ body.entrada .btn:not(.ac){background:#ffffff26;color:#fff}
 :root{--bg:#fff!important;--card:#fff!important;--txt:#000!important;--mut:#444!important;--line:#999!important;--err:#b00!important;--act:#000!important}
 html,body{height:auto;overflow:visible;background:#fff;color:#000}
 #app{display:block!important;height:auto!important;max-width:none!important}
-header,nav,#timer,#aviso,#ovl,#fundo,.nao-imprime{display:none!important}
+header,nav,#timer,#aviso,#ovl,#calc,#fundo,.nao-imprime{display:none!important}
 main{overflow:visible!important;max-width:none!important;padding:0!important}
 .card{break-inside:avoid}
 }
@@ -804,9 +814,51 @@ function cartaoCompleto(e,i){
     <button class="chk" data-a="ok" data-v="${i},${j}" aria-label="feita">✓</button>${ant||x.t?`<small>${[TIPOS[x.t],ant?`última: ${fmt(ant.kg)} kg × ${esc(ant.reps)}`:''].filter(Boolean).join(' · ')}</small>`:''}</div>`}).join('')})()}
   <div class="row">${bt('mais','+ série','sm',i)}${e.series.length>1?bt('menos','− série','sm',i):''}<span class="mut grow" style="text-align:right">descanso ${e.desc}s</span></div></div>`;
 }
+/* cronômetro do treino: a pessoa liga, pausa e zera; o tempo vai junto quando termina */
+const cronoSeg=c=>c?Math.floor(((c.acc||0)+(c.t0?Date.now()-c.t0:0))/1000):0;
+const relogio=seg=>{const h=Math.floor(seg/3600),m=Math.floor(seg/60)%60,x=String(seg%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const barraCrono=d=>{const c=d.crono,on=!!c?.t0;
+  return `<div class="crono inteiro"><span aria-hidden="true">⏱</span><b id="cr_t">${relogio(cronoSeg(c))}</b>${bt('crono',on?'Pausar':c?'Continuar':'Iniciar','sm'+(on?'':' ac'))}${c&&!on?bt('cronoZera','Zerar','sm'):''}${bt('calc','🧮','sm')}</div>`};
+setInterval(()=>{const e=document.getElementById('cr_t');if(e&&S.draft?.crono?.t0)e.textContent=relogio(cronoSeg(S.draft.crono))},500);
+
+/* calculadora: para somar elástico, anilha quebrada e o que mais precisar */
+let calcTxt='',calcAlvo=null;
+document.addEventListener('focusin',e=>{const d=e.target.dataset?.d?.split(',');if(d&&d[2]==='kg')calcAlvo=[+d[0],+d[1]]});
+/* conta escrita com + − × ÷ e parênteses; devolve null se estiver incompleta */
+function calcula(txt){
+  const t=txt.replace(/,/g,'.').match(/\d*\.?\d+|[-+−×÷()]|\S/g)||[];let i=0;
+  const fator=()=>{const x=t[i++];if(x==='−'||x==='-')return -fator();if(x==='('){const v=soma();if(t[i++]!==')')throw 0;return v}const n=Number(x);if(!isFinite(n))throw 0;return n};
+  const termo=()=>{let v=fator();while(t[i]==='×'||t[i]==='÷')v=t[i++]==='×'?v*fator():v/fator();return v};
+  const soma=()=>{let v=termo();while(t[i]==='+'||t[i]==='−'||t[i]==='-')v=t[i++]==='+'?v+termo():v-termo();return v};
+  try{const v=soma();return i===t.length&&isFinite(v)?Math.round(v*100)/100:null}catch(e){return null}
+}
+const calcNum=v=>String(v).replace('.',',').replace('-','−');
+function mostraCalc(){
+  let o=document.getElementById('calc');
+  if(!o){o=document.createElement('div');o.id='calc';document.body.appendChild(o);o.addEventListener('click',toqueCalc)}
+  const v=calcula(calcTxt),alvo=calcAlvo&&S.draft?.ex[calcAlvo[0]]?.series[calcAlvo[1]]?S.draft.ex[calcAlvo[0]]:null;
+  o.innerHTML=`<div class="caixa" role="dialog" aria-label="Calculadora"><div class="visor">${esc(calcTxt)||'0'}</div><div class="previa">${v!==null&&/[+−×÷]/.test(calcTxt.slice(1))?'= '+calcNum(v):'&nbsp;'}</div>
+  <div class="teclas">${['C','(',')','÷','7','8','9','×','4','5','6','−','1','2','3','+','0',',','⌫','='].map(k=>`<button type="button" data-c="${k}" class="${'÷×−+='.includes(k)?'op':''}">${k}</button>`).join('')}</div>
+  ${alvo&&v!==null&&v>=0?`<button type="button" class="btn ac wide" data-c="usar">Pôr ${calcNum(v)} kg em ${esc(alvo.nome)}, série ${calcAlvo[1]+1}</button>`:''}<button type="button" class="btn wide" data-c="fechar">Fechar</button></div>`;
+}
+function fechaCalc(){document.getElementById('calc')?.remove()}
+function toqueCalc(e){
+  e.stopPropagation();
+  if(e.target.id==='calc')return fechaCalc();
+  const k=e.target.closest('[data-c]')?.dataset.c;if(!k)return;
+  if(k==='fechar')return fechaCalc();
+  if(k==='usar'){S.draft.ex[calcAlvo[0]].series[calcAlvo[1]].kg=calcNum(calcula(calcTxt));local();fechaCalc();render();return}
+  if(k==='C')calcTxt='';
+  else if(k==='⌫')calcTxt=calcTxt.slice(0,-1);
+  else if(k==='='){const v=calcula(calcTxt);if(v!==null)calcTxt=calcNum(v)}
+  else if(calcTxt.length<40)calcTxt+=k;
+  mostraCalc();
+}
+
 function telaTreino(){
   const d=S.draft,s1=simples();
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${esc(d.nome)}</h2><span class="mut">${br(d.data)}</span></div>
+  ${barraCrono(d)}
   ${avancado()?'<div class="mut" style="margin:0 2px 8px">Toque no número da série para marcar aquecimento (A), drop (D) ou falha (F).</div>':''}
   ${d.antes?`<div class="card mut">${esc(d.antes)}</div>`:''}
   ${d.ex.map((e,i)=>ui.troca===i?cartaoExercicio():s1?cartaoSimples(e,i):cartaoCompleto(e,i)).join('')}
@@ -2673,7 +2725,9 @@ const A={
   fim:()=>{
     const d=S.draft,ex=d.ex.map(e=>({nome:e.nome,series:e.series.filter(s=>s.ok).map(s=>({kg:num(s.kg),reps:num(s.reps),...(s.t?{t:s.t}:{})}))})).filter(e=>e.series.length);
     if(!ex.length){ui.apagar='';status('marque ao menos uma série ✓');return false}
-    const passou=d.ini&&d.data===hoje()?Math.max(1,Math.round((Date.now()-d.ini)/60000)):0,dur=passou<360?passou:0;
+    const passou=d.ini&&d.data===hoje()?Math.max(1,Math.round((Date.now()-d.ini)/60000)):0;
+    let dur=passou<360?passou:0,medido=cronoSeg(d.crono);
+    if(medido)dur=Math.max(1,Math.round(medido/60));
     const maior=l=>Math.max(0,...valendo(l).map(x=>num(x.kg))),antes=n=>Math.max(0,...treinos().flatMap(t=>t.ex||[]).filter(x=>x.nome.trim().toLowerCase()===n.trim().toLowerCase()).map(x=>maior(x.series)));
     const todas=ex.flatMap(e=>e.series);
     ui.fim={nome:d.nome,dur,exs:ex.length,series:todas.length,vol:volume(todas),recordes:ex.map(e=>[e.nome,maior(e.series),antes(e.nome)]).filter(x=>x[2]&&x[1]>x[2])};
@@ -2681,6 +2735,9 @@ const A={
     S.draft=null;ui.troca=null;ui.form='resumo';ui.mes=new Date();local();parar();$('#main').scrollTop=0;
   },
   descartar:()=>{S.draft=null;ui.troca=null;local();parar()},
+  crono:()=>{const c=S.draft.crono||{acc:0};if(c.t0){c.acc+=Date.now()-c.t0;delete c.t0}else c.t0=Date.now();S.draft.crono=c;local()},
+  cronoZera:()=>{delete S.draft.crono;local()},
+  calc:()=>{mostraCalc();return false},
   salvarCardio:()=>{
     const t={id:uid(),nome:$('#c_tipo').value,data:$('#c_data').value||hoje(),km:num($('#c_km').value),seg:Math.round(num($('#c_min').value)*60+num($('#c_seg').value)),obs:$('#c_obs').value.trim()};
     if(!t.km&&!t.seg){$('#c_erro').textContent='Informe a distância ou o tempo.';return false}
