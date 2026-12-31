@@ -2519,6 +2519,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='fala'){ui.fala=t.value;ui.lido=null}
+  if(t.id==='ped'){ui.q.r.pedido=t.value.slice(0,200);$('#ped_lido').textContent=entendi(t.value)}
   if(t.id==='s_pesos'&&ui.fora)ui.fora.pesos=t.value;
   if(t.id?.startsWith('q_'))guardaEquip({[t.id.slice(2)]:t.value});
   if(t.id?.startsWith('p_'))put('cfg','cfg',{...S.cfg.cfg,perfil:{...perfil(),[t.id.slice(2)]:t.value}});
@@ -3013,11 +3014,46 @@ const RITMO_DICA={'Ganhar massa':'Para ganhar massa os dois funcionam de forma p
 'Emagrecer':'Para emagrecer, o que mais pesa é a alimentação. Os dois ajudam a manter o músculo: escolha o que você faz com mais vontade.',
 'Condicionamento':'Para condicionamento e fôlego, mais repetições com pouco descanso ajuda mais.'};
 const novato=r=>['nunca','volta','comeco'].includes(r.nivel);
+/* pedido escrito: lido aqui mesmo, sem IA. Entende dias por semana, vezes de perna, o que não treinar e o tempo */
+const NUMPED={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6};
+const SEMQ={panturrilha:['Panturrilha'],abdomen:['Abdômen'],abdominal:['Abdômen'],gluteo:['Glúteos'],biceps:['Bíceps'],triceps:['Tríceps'],braco:['Bíceps','Tríceps'],ombro:['Ombros'],costa:['Costas'],peito:['Peito'],perna:['Quadríceps','Posterior','Glúteos','Panturrilha']};
+function lePedido(texto){
+  let t=String(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const o={dias:0,pernas:null,sem:[],tempo:0},N='(\\d|um|uma|dois|duas|tres|quatro|cinco|seis)',val=x=>NUMPED[x]??+x;
+  t=t.replace(/\b(?:sem|nada de|nao (?:quero |vou |posso )?(?:treinar |fazer )?)\s*(?:o |a |os |as )?(panturrilha|abdomen|abdominal|gluteo|biceps|triceps|braco|ombro|costa|peito|perna)s?\b/g,(_,m)=>{o.sem.push(...SEMQ[m]);if(m==='perna')o.pernas=0;return ' '});
+  for(const re of [new RegExp('\\b'+N+'\\s*(?:x|vez(?:es)?|dias?|treinos?)?\\s*(?:de |para |pra )?(?:pernas?|inferior(?:es)?)\\b'),new RegExp('\\b(?:pernas?|inferior(?:es)?)\\b[^,.;\\d]{0,20}?\\b'+N+'\\s*(?:x|vez|dia)')]){
+    const m=o.pernas===null&&t.match(re);if(m){o.pernas=Math.min(3,val(m[1]));t=t.replace(m[0],' ')}
+  }
+  const d=t.match(new RegExp('\\b'+N+'\\s*(?:x\\b|vezes|dias|treinos)'));if(d&&val(d[1])>=2&&val(d[1])<=6)o.dias=val(d[1]);
+  const min=t.match(/\b(\d{2,3})\s*min/),hora=/\b(1|uma) hora\b/.test(t);
+  if(min||hora){const v=min?+min[1]:60;o.tempo=[30,45,60,75].reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a)}
+  return o;
+}
+function entendi(texto){
+  if(!String(texto||'').trim())return '';
+  const o=lePedido(texto),fora=o.pernas===0?['pernas',...o.sem.filter(m=>!SEMQ.perna.includes(m))]:o.sem.map(m=>m.toLowerCase());
+  const l=[o.dias?o.dias+' treinos por semana':'',o.pernas?'perna '+(o.pernas===1?'1 vez':o.pernas+' vezes')+' por semana':'',fora.length?'sem '+fora.join(', '):'',o.tempo?'cerca de '+o.tempo+' min':''].filter(Boolean);
+  return l.length?'✓ Entendi: '+l.join(' · '):'Ainda não entendi. Consigo seguir: dias por semana, quantas vezes treinar perna, o que deixar de fora e o tempo.';
+}
+/* divisão feita sob medida quando a pessoa diz quantos dias de perna quer */
+function diasSobMedida(total,pernas){
+  const [, ,pe]=DIV.abc.map(x=>x),[pt,cb,,om]=DIV.abcd;
+  const BR=['Braços',['Bíceps','Tríceps','Bíceps','Tríceps','Bíceps','Tríceps','Abdômen','Bíceps','Tríceps']],PC=['Peito e costas',['Peito','Costas','Peito','Costas','Ombros','Peito','Costas','Abdômen','Ombros']];
+  const OM=['Ombros e abdômen',om[1].filter(m=>m!=='Panturrilha')],SUP=DIV.ul[0],PEI=['Peito e tríceps',pt[1]],COS=['Costas e bíceps',cb[1]];
+  const L=Math.max(0,Math.min(pernas,total-1)),n=total-L;
+  const cima=[[],[SUP],[DIV.abc[0],DIV.abc[1]],[PEI,COS,OM],[PEI,COS,OM,BR],[PEI,COS,OM,BR,PC],[PEI,COS,OM,BR,PC,SUP]][n].map(x=>[x[0].replace(/^Dia \w - /,''),x[1]]);
+  const baixo=[['Pernas',pe[1]],['Pernas e glúteos',['Glúteos','Posterior','Quadríceps','Glúteos','Panturrilha','Abdômen','Posterior','Quadríceps','Glúteos']],['Pernas 3',DIV.ul[1][1]]].slice(0,L);
+  const todos=[...cima];baixo.forEach((d,i)=>todos.splice(Math.round((i+1)*total/(L+1))-1,0,d));
+  return todos.map((d,i)=>['Dia '+'ABCDEF'[i]+' - '+d[0].toLowerCase(),d[1]]);
+}
 function montaPlano(r){
+  const ped=lePedido(r.pedido),fica=m=>!ped.sem.includes(m);
   const tipo=r.divisao!=='auto'?r.divisao:r.dias<=2?'todo':r.dias===3?(novato(r)?'todo':'abc'):r.dias===4?'ul':r.dias===5?'abcd':'abc';
   let dias=DIV[tipo];
   if(tipo==='todo')dias=dias.slice(0,r.dias>=3?3:2);
   if(tipo==='ul'&&r.dias<=3)dias=dias.slice(0,2);
+  if(ped.pernas!==null)dias=diasSobMedida(r.dias,ped.pernas);
+  if(ped.sem.length)dias=dias.map(([n,l])=>[n,l.filter(fica)]).filter(d=>d[1].length);
   const qtd=r.tempo<=30?4:r.tempo<=45?6:r.tempo<=60?7:9;
   let [series,reps,desc]={'Força':[4,'4-6',150],'Emagrecer':[3,'15',45],'Condicionamento':[3,'15-20',30]}[r.objetivo]
     ||{nunca:[2,'12-15',60],volta:[3,'12-15',60],comeco:[3,'12',60],avanc:[4,'6-12',75]}[r.nivel]||[4,'8-12',60];
@@ -3027,8 +3063,8 @@ function montaPlano(r){
   if(r.ritmo==='leve'){reps=r.objetivo==='Força'?'10-12':'15-20';desc=45}
   if(r.ritmo==='pesado'){reps=['nunca','volta'].includes(r.nivel)?'8-10':r.objetivo==='Força'?'4-6':'6-8';desc=Math.max(desc,120)}
   if(r.descanso&&r.descanso!=='auto')desc=+r.descanso;
-  const pool=possiveis(r).filter(x=>!evitado(r,x[1])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
-  MUSCULOS.filter(m=>!pool.some(x=>x[0]===m)).forEach(m=>pool.push(...RESERVA.filter(x=>x[0]===m&&!evitado(r,x[1]))));
+  const pool=possiveis(r).filter(x=>!evitado(r,x[1])&&fica(x[0])),prio=[].concat(r.foco).map(k=>FOCOQ.find(f=>f[0]===k)?.[2]).filter(x=>x?.length),usados=new Set(),faltou=new Set();
+  MUSCULOS.filter(m=>fica(m)&&!pool.some(x=>x[0]===m)).forEach(m=>pool.push(...RESERVA.filter(x=>x[0]===m&&!evitado(r,x[1]))));
   const plano=dias.map(([nome,slots])=>{
     /* os 3 primeiros do ranking ganham um exercício a mais (o 1º até dois), sem passar de um terço do dia: o resto do corpo continua */
     const extras=[...prio.slice(0,3),prio[0]].map((ms,i)=>{const l=(ms||[]).filter(m=>slots.includes(m));return i===3?l.at(-1):l[0]}).filter(Boolean).slice(0,Math.max(1,Math.floor(qtd/3)));
@@ -3054,7 +3090,7 @@ function montaPlano(r){
     if(r.extras.includes('geral'))d.antes='Aquecimento: 5 a 10 minutos de esteira, bicicleta, caminhada ou polichinelo, até suar de leve.';
     if(r.extras.includes('along'))d.depois='Alongamento: cerca de 30 segundos para cada músculo treinado, sem forçar até doer.';
   });
-  return {tipo,dias:plano,faltou:semNada};
+  return {tipo:ped.pernas!==null?'pedido':tipo,dias:plano,faltou:semNada.filter(fica)};
 }
 /* passa o plano a limpo: músculo que ficou de fora entra no dia que mais combina, no lugar de um repetido ou a mais */
 const DE_BAIXO=['Quadríceps','Posterior','Glúteos','Panturrilha'];
@@ -3112,7 +3148,7 @@ function telaQuest(){
   const varias=(campo,l)=>l.map(([v,t])=>opc(campo,v,t,r[campo].includes(v))).join('');
   if(p==='plano'){
     const pl=ui.q.plano,tem=fichas().length;
-    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)[1]}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div><div class="mut">Carga certa: aquela em que as últimas 2 repetições saem difíceis, mas sem perder o jeito.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
+    return `<div class="card"><h2>Seu plano: ${DIVNOMES.find(d=>d[0]===pl.tipo)?.[1]||'do seu jeito'}</h2><div class="mut">${r.dias} vezes por semana, cerca de ${r.tempo} min. Faça os dias em ordem e recomece.</div>${r.pedido?`<div class="mut">Seu pedido: ${esc(entendi(r.pedido).replace('✓ Entendi: ',''))}</div>`:''}<div class="mut">Carga certa: aquela em que as últimas 2 repetições saem difíceis, mas sem perder o jeito.</div>${r.foco.length?`<div class="mut">Prioridades: ${r.foco.map((k,i)=>i+1+'º '+FOCOQ.find(f=>f[0]===k)[1]).join(', ')}</div>`:''}
     ${r.lesao.length||r.obs?'<p class="dica">Deixei de fora exercícios que costumam incomodar onde você marcou. Isso não substitui médico ou fisioterapeuta: se doer, pare.</p>':''}
     ${pl.faltou.length?`<p class="dica">Com o que você marcou, ficou sem exercício para: ${pl.faltou.join(', ')}.</p>`:''}</div>
     ${pl.dias.map(d=>`<div class="card"><h2>${d.nome}</h2>${d.antes?`<p class="mut">${d.antes}</p>`:''}${d.ex.map(e=>`<div class="list"><div class="grow"><b>${e.nome}</b>${novato(r)?`<div class="mut">${DICA[e.nome]||''}</div>`:''}</div><span class="mut">${e.aq?'aquec. + ':''}${e.series}×${e.reps} · ${e.desc}s</span>${novato(r)?comoFazer(e.nome).replace('▶ Como fazer','▶ Ver'):''}</div>`).join('')}${d.depois?`<p class="mut">${d.depois}</p>`:''}</div>`).join('')}
@@ -3131,7 +3167,7 @@ function telaQuest(){
     foco:['Coloque na sua ordem','<p class="mut">Arraste o cartão (no celular, segure um instante) ou use as setas: o mais importante em cima. Os 3 primeiros ganham exercícios a mais.</p>'+opc('foco','','Tanto faz: corpo equilibrado',!r.foco.length)
       +`<div id="ordem" class="${r.foco.length?'':'solta'}">${ordemFoco(r).map((k,i)=>{const t=FOCOQ.find(f=>f[0]===k)[1];return `<div class="item" data-k="${k}"><span class="pega" aria-hidden="true">☰</span><span class="nome"><b>${i+1}º</b> ${t}</span><button data-a="qOrd" data-v="${k}|-1" aria-label="subir ${t}"${i?'':' disabled'}>▲</button><button data-a="qOrd" data-v="${k}|1" aria-label="descer ${t}"${i<FOCOQ.length-1?'':' disabled'}>▼</button></div>`}).join('')}</div>`],
     dias:['Quantas vezes por semana?',uma('dias',[2,3,4,5,6].map(n=>[n,n+' vezes']))],
-    divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)],
+    divisao:['Como prefere dividir o treino?',uma('divisao',DIVNOMES)+`<div style="margin-top:10px"><label for="ped">Quer pedir do seu jeito? (opcional)</label><textarea id="ped" placeholder="ex.: são 5 treinos por semana, só quero perna uma vez">${esc(r.pedido||'')}</textarea><p class="mut" id="ped_lido" role="status">${esc(entendi(r.pedido))}</p></div>`],
     tempo:['Quanto tempo por treino?',uma('tempo',[[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[75,'Mais de 1 hora']])],
     nivel:['Há quanto tempo você treina?',uma('nivel',[['nunca','Nunca treinei'],['volta','Parei e estou voltando'],['comeco','Treino há menos de 6 meses'],['tempo','De 6 meses a 2 anos'],['avanc','Mais de 2 anos']])],
     nao:p==='nao'&&telaNao(r),
@@ -3147,6 +3183,7 @@ Object.assign(ACOES,{
   qMarca:v=>{
     const i=v.indexOf('|'),campo=v.slice(0,i),val=v.slice(i+1),r=ui.q.r;
     if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
+    if($('#ped'))r.pedido=$('#ped').value.trim().slice(0,200);
     if(campo==='evita'&&!val){r.evita=[];r.nao=[]}
     else if((campo==='lesao'||campo==='foco'||campo==='extras')&&!val)r[campo]=[];
     else if(Array.isArray(r[campo]))r[campo]=r[campo].includes(val)?r[campo].filter(x=>x!==val):[...r[campo],val];
@@ -3162,10 +3199,12 @@ Object.assign(ACOES,{
   qPasso:v=>{
     const r=ui.q.r;
     if($('#q_obs'))r.obs=$('#q_obs').value.trim().slice(0,120);
+    if($('#ped'))r.pedido=$('#ped').value.trim().slice(0,200);
     if(+v>0&&Q_PASSOS[ui.q.passo]==='onde'&&!r.onde){aviso('Escolha onde vai treinar');return false}
     let n=ui.q.passo+ +v;
     if(Q_PASSOS[n]==='aparelhos'&&r.onde==='nada')n+=+v;
     ui.q.passo=n;
+    const ped=lePedido(r.pedido);if(Q_PASSOS[n]==='plano'){if(ped.dias)r.dias=ped.dias;if(ped.tempo)r.tempo=ped.tempo}
     if(Q_PASSOS[n]==='plano')ui.q.plano=montaPlano(r);
     $('#main').scrollTop=0;
   },
