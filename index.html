@@ -781,21 +781,24 @@ function fichaClassica(fs,um){
   const marcas=new Map();
   fs.forEach((f,d)=>{if(um&&f.id!==um)return;f.ex.forEach((e,i)=>{const k=e.nome.trim().toLowerCase(),m=marcas.get(k);
     if(m)m.ord.push('ABCDEFGHIJ'[d]+(i+1));else marcas.set(k,{nome:e.nome,m:musculoDe(e),ord:['ABCDEFGHIJ'[d]+(i+1)],s:e.series,r:e.reps,kg:num(e.kg)})})});
-  const itens=equip().itens,catalogo=todosEx().filter(x=>serveCom(x[2],itens));
+  /* lista completa como a de papel (mesmo o que a pessoa não faz), ou só o que ela faz */
+  const so=ui.fichaLista!=='todos',catalogo=so?[]:todosEx();
   const bloco=([titulo,ms,n])=>{
     const meus=[...marcas.values()].filter(x=>ms.includes(x.m)||(titulo==='Outros'&&!GRUPOS_EX.includes(x.m)));
     const ja=new Set(meus.map(x=>x.nome.trim().toLowerCase())),resto=[];
     catalogo.forEach(x=>{const k=x[1].trim().toLowerCase();if(ms.includes(x[0])&&!ja.has(k)&&!marcas.has(k)){ja.add(k);resto.push({nome:x[1]})}});
     const l=[...meus,...resto.slice(0,Math.max(0,n-meus.length))];
-    while(l.length<Math.round(n*.85))l.push({nome:''});
+    if(so&&!l.length)return '';
+    while(l.length<(so?meus.length+2:Math.min(n,10)))l.push({nome:''});
     return `<table><thead><tr><th colspan="5" class="grupo">${titulo}</th></tr><tr><th>Ord.</th><th>Exercícios</th><th>Série</th><th>Rep.</th><th>Carg.</th></tr></thead><tbody>${l.map(x=>`<tr${x.ord?' class="meu"':''}><td>${x.ord?x.ord.join(' '):''}</td><td>${esc(x.nome)}</td><td>${x.ord?esc(x.s):''}</td><td>${x.ord?esc(x.r):''}</td><td>${x.kg?fmt(x.kg):''}</td></tr>`).join('')}</tbody></table>`;
   };
   const dias=fs.map((f,d)=>[f,d]).filter(([f])=>!um||f.id===um).map(([f,d])=>'<b>'+'ABCDEFGHIJ'[d]+'</b> '+esc(f.nome)).join(' &nbsp; ');
-  return `<div class="fimp classica"><h1>Exercícios localizados</h1><p class="campos">Nome: <i></i> Início: <i></i> Troca: <i></i></p><p>${dias}</p><div class="quadros">${BLOCOS.map(c=>`<div>${c.map(bloco).join('')}</div>`).join('')}</div></div>`;
+  return `<div class="fimp classica"><h1>Exercícios localizados</h1><p class="campos">Nome: <i></i> Início: <i></i> Troca: <i></i></p><p>${dias}</p><div class="quadros">${BLOCOS.map(c=>c.map(bloco).join('')).filter(Boolean).map(c=>`<div>${c}</div>`).join('')}</div></div>`;
 }
 function telaVerFicha(fs){
   const um=fs.some(f=>f.id===ui.fichaDia)?ui.fichaDia:'',classica=ui.fichaModelo==='classica';
   return `<div class="nao-imprime">${chips('fichaModelo',[['moderna','Moderna'],['classica','Academia']],classica?'classica':'moderna')}
+    ${classica?chips('fichaLista',[['meus','Só os meus'],['todos','Lista completa']],ui.fichaLista==='todos'?'todos':'meus'):''}
     ${fs.length>1?chips('fichaDia',[['','Todos os dias'],...fs.map(f=>[f.id,esc(f.nome)])],um):''}
     <div style="margin:8px 0">${bt('imprimir','🖨️ Imprimir ou salvar em PDF','ac wide')}${bt('voltar','Voltar','wide')}</div></div>
     ${classica?fichaClassica(fs,um):fichaModerna(um?fs.filter(f=>f.id===um):fs)}`;
@@ -2501,6 +2504,7 @@ const A={
   verFicha:()=>{ui.form='verficha';ui.fichaDia='';$('#main').scrollTop=0},
   fichaDia:v=>{ui.fichaDia=v},
   fichaModelo:v=>{ui.fichaModelo=v},
+  fichaLista:v=>{ui.fichaLista=v},
   mandarMedico:()=>{
     const t=textoMedico(ui.meses??6),copiar=()=>navigator.clipboard.writeText(t).then(()=>$('#md_msg').textContent='Copiado! É só colar na mensagem.');
     navigator.share?navigator.share({text:t}).catch(()=>{}):copiar();return false;
