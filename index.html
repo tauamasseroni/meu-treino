@@ -626,7 +626,7 @@ function telaMedico(){
 }
 
 /* ---------- telas ---------- */
-let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',musc:[],fora:null,dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
+let ui={form:null,edit:null,mes:new Date(),graf:'',apagar:'',fala:'',lido:null,erro:'',pensando:false,sug:null,foco:'Corpo todo',analise:null,analisando:false,musc:[],fora:null,dias:3,novoPlano:false,bal:{status:'',res:null,gramas:0,log:[]},email:'',erroLogin:'',entrando:false};
 const V={};
 const EMOJI={'🎤':'mic','📤':'enviar','📋':'lista','▶':'play','🍽️':'comida','💧':'agua','↻':'repete','💾':'salvar','📅':'agenda'};
 const bt=(a,txt,cls='',v='')=>`<button class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${String(txt).replace(/^(🎤|📤|📋|▶|🍽️|💧|↻|💾|📅) */u,(_,e)=>ic(EMOJI[e]))}</button>`;
@@ -2009,14 +2009,39 @@ V.remedios=()=>{
   <p class="mut" style="margin:0 2px">O app mostra os remédios do dia, mas não toca alarme com ele fechado.</p>`;
 };
 
+/* análise das duas fotos escolhidas; as fotos só saem do aparelho quando a pessoa toca no botão */
+const ERROS_FOTOS={ia:'O Gemini está sobrecarregado agora. Espere um minuto e tente de novo.',sem_chave:'A análise ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave do Gemini.',limite:'O limite grátis do Gemini acabou por agora. Tente mais tarde.',nao_liberado:'Esta conta não está liberada para a análise.',sem_login:'Entre de novo na sua conta para analisar.'};
+const fotoMenor=dados=>new Promise((ok,erro)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};i.onerror=erro;i.src=dados});
+async function analisarFotos(){
+  const c=comparacao();if(!c||c.iguais||ui.analisando)return;
+  const chave=c.antes.id+c.depois.id,medida=f=>{const x=pesagens().filter(y=>y.id<=f.data).at(-1);return {data:f.data,posicao:f.pose,...(x?{peso_kg:x.peso,gordura_pct:x.gord||undefined}:{})}};
+  ui.analisando=true;ui.analise=null;render();
+  let res;
+  try{
+    const [a,d]=await Promise.all([c.antes,c.depois].map(async f=>{const x=await pegarArquivo(f.arq);if(!x)throw new Error('foto');return fotoMenor(x)}));
+    const r=await fetch(SB_URL+'/functions/v1/comparar-fotos',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({antes:a,depois:d,info:{antes:medida(c.antes),depois:medida(c.depois)}})});
+    const j=await r.json().catch(()=>({}));
+    res=r.ok&&j.analise?{...j.analise,chave}:{chave,erro:ERROS_FOTOS[j.erro]||'O Gemini não respondeu. Tente de novo.'};
+  }catch(e){res={chave,erro:e.message==='foto'?'Não consegui abrir uma das fotos neste aparelho.':'Sem conexão com a IA. Confira a internet e tente de novo.'}}
+  ui.analise=res;ui.analisando=false;render();
+}
+function cartaoAnalise(c){
+  const a=ui.analise;if(!a||a.chave!==c.antes.id+c.depois.id)return '';
+  if(a.erro)return `<p class="card" style="color:var(--err)" role="alert">${esc(a.erro)}</p>`;
+  return `<div class="card"><h2>✨ Análise</h2><p>${esc(a.resumo)}</p>${(a.mudancas||[]).slice(0,5).map(m=>`<div class="list"><div><b>${esc(m.regiao)}</b><div class="mut">${esc(m.texto)}</div></div></div>`).join('')}
+  ${a.proximos?.length?`<h3>Próximos passos</h3>${a.proximos.slice(0,3).map(t=>`<div class="list"><span>${esc(t)}</span></div>`).join('')}`:''}
+  ${a.dica_foto?`<p class="mut">📸 ${esc(a.dica_foto)}</p>`:''}<p class="mut">É uma leitura visual da IA, que pode errar. Não é avaliação médica.</p></div>`;
+}
 V.fotos=()=>{
   const c=comparacao();
   return `<div class="card"><h2>📸 Nova foto</h2><div class="grid2"><div><label for="ft_data">Dia</label><input id="ft_data" type="date" value="${hoje()}"></div><div><label for="ft_pose">Posição</label><select id="ft_pose">${POSES.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
   <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher foto<input type="file" accept="image/*" id="ft_arq"></label><p class="mut" id="ft_msg"></p></div>
   ${c?`<div class="card"><h2>Antes e depois</h2><div class="grid2">${escolhaFoto('ft_antes','Antes',c.l,c.antes.id)}${escolhaFoto('ft_depois','Depois',c.l,c.depois.id)}</div>
   <div class="grid2" style="margin-top:8px"><img class="foto" data-arq="${c.antes.arq}" alt="antes"><img class="foto" data-arq="${c.depois.arq}" alt="depois"></div>
-  ${bt('enviarIA',c.iguais?'📤 Enviar esta foto para minha IA':'📤 Enviar as duas para minha IA','ac wide')}
+  ${c.iguais?'<p class="mut" style="margin-top:6px">Com duas fotos de dias diferentes aparece o botão de análise por IA.</p>':lendoAuto()?bt('analisarFotos',ui.analisando?'Analisando…':'✨ Analisar com IA','ac wide')+'<p class="mut" style="margin:6px 0">Ao tocar, as duas fotos vão para o Gemini, do Google. No plano grátis ele pode usá-las para melhorar os produtos dele.</p>':''}
+  ${bt('enviarIA',c.iguais?'📤 Enviar esta foto para minha IA':'📤 Enviar as duas para minha IA','wide')}
   <p class="mut" id="ia_msg" style="margin-top:6px">Abre o compartilhar do celular: escolha o Claude, o Gemini ou outra IA. A foto e o pedido vão para o app escolhido, e a resposta aparece lá.</p></div>
+  ${cartaoAnalise(c)}
   <div class="card"><h2>Minhas fotos</h2>${c.l.slice().reverse().map(f=>`<div class="list"><img data-arq="${f.arq}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--line)"><div class="grow">${rotFoto(f)}</div>${apagar('apagaFoto',f.id)}</div>`).join('')}</div>`:''}`;
 };
 
@@ -2414,6 +2439,7 @@ const A={
   tiraLaudo:v=>{const {arq,...x}=S.saude[v];apagarArquivo(arq);put('saude',v,x);ui.form=null},
   apagaFoto:v=>{apagarArquivo(S.saude[v].arq);put('saude',v,null)},
   enviarIA:()=>{enviarParaIA();return false},
+  analisarFotos:()=>{analisarFotos();return false},
   lembrete:v=>{
     const l=lembretes();
     if(!l[v]&&window.Notification?.permission==='default')Notification.requestPermission();
