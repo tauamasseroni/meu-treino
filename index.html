@@ -690,9 +690,13 @@ async function subirArquivo(a){
     body:JSON.stringify([{user_id:sessao.uid,col:'saude',id:'arq_'+a.id+'_'+i,dados:{p:a.dados.slice(i*PEDACO,(i+1)*PEDACO),n},apagado:false,atualizado:new Date().toISOString()}])});
   await idb('readwrite',o=>o.put({...a,enviado:true}));
 }
+let enviandoArq=false,maisArq=false;
 async function enviarArquivos(){
   if(!sessao||!navigator.onLine)return;
-  try{for(const a of await idb('readonly',o=>o.getAll()))if(!a.enviado)await subirArquivo(a)}catch(e){}
+  if(enviandoArq){maisArq=true;return}
+  enviandoArq=true;
+  try{do{maisArq=false;for(const a of await idb('readonly',o=>o.getAll()))if(!a.enviado)await subirArquivo(a)}while(maisArq)}catch(e){}
+  enviandoArq=false;
 }
 async function salvarArquivo(dados){
   const a={id:uid(),dados,enviado:false};
@@ -743,6 +747,50 @@ async function carregarImagens(){
 
 /* ---------- fotos de evolução ---------- */
 const POSES=['Frente','Lado','Costas'];
+/* o dia em que a foto foi tirada: primeiro o que a câmera gravou nela, depois o nome do arquivo.
+   Sem os dois, fica a data do arquivo, marcada para conferir */
+async function diaDaFoto(f){
+  const vale=(a,m,d)=>{const x=a+'-'+m+'-'+d;return +a>=2000&&+m>=1&&+m<=12&&+d>=1&&+d<=31&&x<=hoje()?x:''};
+  try{
+    const t=new TextDecoder('latin1').decode(await f.slice(0,262144).arrayBuffer());
+    const l=[...t.matchAll(/(20\d\d):(\d\d):(\d\d) \d\d:\d\d:\d\d/g)].map(x=>vale(x[1],x[2],x[3])).filter(Boolean).sort();
+    if(l.length)return {data:l[0],certo:true};
+  }catch(e){}
+  const n=String(f.name).match(/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)/),x=n&&vale(n[1],n[2],n[3]);
+  if(x)return {data:x,certo:true};
+  return {data:f.lastModified?iso(new Date(f.lastModified)):hoje(),certo:false};
+}
+/* várias fotos escolhidas juntas esperam aqui até você conferir o dia e a posição */
+async function montarLote(arqs){
+  const novas=[];let falhas=0;
+  for(const [i,f] of arqs.entries()){
+    const m=$('#ft_msg');if(m)m.textContent=`Abrindo ${i+1} de ${arqs.length}…`;
+    try{novas.push({...await diaDaFoto(f),img:await prepararArquivo(f,1100),pose:$('#ft_pose')?.value||'Frente'})}catch(e){falhas++}
+  }
+  ui.lote=[...(ui.lote||[]),...novas].sort((a,b)=>a.data.localeCompare(b.data));
+  render();
+  if(falhas)aviso(falhas+(falhas>1?' fotos não abriram':' foto não abriu')+'. As outras estão aí.');
+}
+async function guardarLote(){
+  const l=ui.lote;if(!l?.length||ui.guardando)return;
+  ui.guardando=true;render();
+  let n=0;
+  try{
+    while(l.length){
+      const x=l[0],arq=await salvarArquivo(x.img),id=uid();
+      put('saude',id,{id,tipo:'foto',data:x.data,pose:x.pose,arq});l.shift();n++;
+    }
+    aviso(n+(n>1?' fotos guardadas':' foto guardada'));
+  }catch(e){aviso('Guardei '+n+'. O resto não coube ou falhou: tente de novo.')}
+  ui.guardando=false;ui.antes=ui.depois='';if(!l.length)ui.lote=null;render();
+}
+function cartaoLote(){
+  const l=ui.lote,duvida=l.filter(x=>!x.certo).length;
+  return `<div class="card"><h2>Conferir ${l.length} ${l.length>1?'fotos':'foto'}</h2>
+  <p class="mut">Confira o dia e a posição de cada uma.${duvida?' As marcadas com ⚠️ não traziam a data.':''}</p>
+  ${l.map((x,i)=>`<div class="list" style="gap:10px;align-items:center"><img src="${x.img}" alt="" style="width:64px;height:86px;object-fit:cover;border-radius:8px;flex:none"><div class="grow"><input id="lt_d_${i}" type="date" value="${x.data}" aria-label="Dia da foto">${x.certo?'':' ⚠️'}<select id="lt_p_${i}" aria-label="Posição">${POSES.map(o=>`<option ${o===x.pose?'selected':''}>${o}</option>`).join('')}</select></div>${bt('loteTira','✕','sm',String(i))}</div>`).join('')}
+  ${bt('loteGuarda',ui.guardando?'Guardando…':`Guardar ${l.length} ${l.length>1?'fotos':'foto'}`,'ac wide')}${bt('loteCancela','Cancelar','wide')}</div>`;
+}
 const fotos=()=>doTipo('foto').sort((a,b)=>(a.data+a.id).localeCompare(b.data+b.id));
 const rotFoto=f=>dataCheia(f.data)+' · '+f.pose;
 function comparacao(){
@@ -2631,7 +2679,8 @@ function cartaoAnalise(c){
 V.fotos=()=>{
   const c=comparacao();
   return `<div class="card"><h2>📸 Nova foto</h2><div class="grid2"><div><label for="ft_data">Dia</label><input id="ft_data" type="date" value="${hoje()}"></div><div><label for="ft_pose">Posição</label><select id="ft_pose">${POSES.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
-  <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher foto<input type="file" accept="image/*" id="ft_arq"></label><p class="mut" id="ft_msg"></p></div>
+  <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher fotos<input type="file" accept="image/*" id="ft_arq" multiple></label><p class="mut" id="ft_msg">Pode escolher várias: o app pega o dia de cada uma.</p></div>
+  ${ui.lote?.length?cartaoLote():''}
   ${c?`<div class="card"><h2>Antes e depois</h2><div class="grid2">${escolhaFoto('ft_antes','Antes',c.l,c.antes.id)}${escolhaFoto('ft_depois','Depois',c.l,c.depois.id)}</div>
   <div class="grid2" style="margin-top:8px"><img class="foto" data-arq="${c.antes.arq}" alt="antes"><img class="foto" data-arq="${c.depois.arq}" alt="depois"></div>
   ${!lendoAuto()?'':c.iguais?'<p class="mut" style="margin-top:6px">Com duas fotos de dias diferentes aparece o botão de análise por IA.</p>':bt('analisarFotos',ui.analisando?'Analisando…':'✨ Analisar com IA','ac wide')+'<p class="mut" style="margin:6px 0">Ao tocar, as duas fotos vão para o Gemini, do Google. No plano grátis ele pode usá-las para melhorar os produtos dele.</p>'}
@@ -3105,6 +3154,9 @@ const A={
     pegarArquivo(S.saude[v].arq).then(d=>{ui.arquivo=d||'';ui.erroArq=d?'':'O arquivo não está neste aparelho.';render()},()=>{ui.erroArq='Sem conexão para baixar o laudo.';render()});
   },
   tiraLaudo:v=>{const {arq,...x}=S.saude[v];apagarArquivo(arq);put('saude',v,x);ui.form=null},
+  loteTira:v=>{ui.lote.splice(+v,1);if(!ui.lote.length)ui.lote=null},
+  loteCancela:()=>{ui.lote=null},
+  loteGuarda:()=>{guardarLote();return false},
   apagaFoto:v=>{apagarArquivo(S.saude[v].arq);put('saude',v,null)},
   enviarIA:()=>{enviarParaIA();return false},
   analisarFotos:()=>{analisarFotos();return false},
@@ -3209,10 +3261,15 @@ document.addEventListener('change',async e=>{
   if(t.id==='ft_antes'){ui.antes=t.value;render()}
   if(t.id==='ft_depois'){ui.depois=t.value;render()}
   if(t.id==='lb_hora'&&t.value)put('cfg','cfg',{...S.cfg.cfg,lembretes:{...lembretes(),hora:t.value}});
+  const lt=t.id?.match(/^lt_([dp])_(\d+)$/);
+  if(lt){const x=ui.lote?.[+lt[2]];if(x&&t.value){if(lt[1]==='d'){x.data=t.value;x.certo=true}else x.pose=t.value}return}
   if(t.type!=='file'||!t.files[0])return;
   try{
     if(t.id==='ft_arq'){
-      const data=$('#ft_data').value||hoje(),pose=$('#ft_pose').value;
+      if(t.files.length>1||ui.lote?.length){await montarLote([...t.files]);return}
+      /* uma só: se você não mexeu no dia, vale o que a foto diz */
+      let data=$('#ft_data').value||hoje();const pose=$('#ft_pose').value;
+      if(data===hoje()){const d=await diaDaFoto(t.files[0]);if(d.certo)data=d.data}
       $('#ft_msg').textContent='Guardando…';
       const arq=await salvarArquivo(await prepararArquivo(t.files[0],1100)),id=uid();
       put('saude',id,{id,tipo:'foto',data,pose,arq});ui.antes=ui.depois='';aviso('Foto guardada');render();
