@@ -844,15 +844,25 @@ function isoTexto(){
   const c=ui.iso,agora=Date.now();
   return agora<c.ini?{rotulo:'Prepare-se',tempo:String(Math.ceil((c.ini-agora)/1000))}:{rotulo:'Aguente!',tempo:relogio(Math.max(0,Math.ceil((c.ini+c.alvo*1000-agora)/1000)))};
 }
-let telaAcesa=null;
+/* com treino em andamento a tela não apaga sozinha; o celular solta a trava ao sair do app, então pede de novo */
+let tela=null,telaPedida=0;
+function telaLigada(){
+  const quer=treinoSeg(S.draft)!==null&&!document.hidden;
+  if(!quer){tela?.release().catch(()=>{});tela=null;return}
+  if((tela&&!tela.released)||Date.now()-telaPedida<3000)return;
+  telaPedida=Date.now();
+  navigator.wakeLock?.request('screen').then(w=>tela=w).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{telaPedida=0;telaLigada()});
 function isoFim(seg){
-  const c=ui.iso;ui.iso=null;telaAcesa?.release().catch(()=>{});telaAcesa=null;
+  const c=ui.iso;ui.iso=null;
   const e=S.draft?.ex[c.i],s=e?.series[c.j];
   if(!s||e.nome!==c.nome||seg<1)return;
   s.reps=String(seg);s.ok=true;local();
   if(!(e.bi&&S.draft.ex[c.i+1]?.series.some(x=>!x.ok)))descanso(e.desc);
 }
 setInterval(()=>{
+  telaLigada();
   const e=document.getElementById('cr_t'),t=treinoSeg(S.draft);if(e&&t!==null)e.textContent=relogio(t);
   const c=ui.iso;if(!c)return;
   if(S.draft?.ex[c.i]?.nome!==c.nome){ui.iso=null;return}
@@ -2777,7 +2787,6 @@ const A={
     const [i,j]=v.split(',').map(Number),e=S.draft.ex[i];
     try{audio=audio||new AudioContext();audio.resume()}catch(x){}
     ui.iso={i,j,nome:e.nome,alvo:alvoSeg(e.series[j]),ini:Date.now()+5000};
-    navigator.wakeLock?.request('screen').then(w=>telaAcesa=w).catch(()=>{});
   },
   isoPara:()=>isoFim(Math.min(ui.iso.alvo,Math.floor((Date.now()-ui.iso.ini)/1000))),
   porTempo:v=>{
