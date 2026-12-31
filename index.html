@@ -217,8 +217,13 @@ body:not(.entrada) nav button.on .ic{filter:drop-shadow(0 0 7px color-mix(in srg
 @media (min-width:900px){.painel>.topo{display:flex;gap:14px;align-items:stretch}.topo>*{flex:1;min-width:0}.topo>.numeros{flex:2}}
 @media (min-width:1900px){body:not(.entrada) #app{max-width:1520px}.painel{columns:3}}
 /* telas com lugar certo para cada quadro, sem buracos: no celular continuam um embaixo do outro */
-.painel>.duas,.painel>.tres{column-span:all}
+.painel>.duas,.painel>.tres,.painel>.ini{column-span:all}
+@media (max-width:899px){.ini{display:flex;flex-direction:column}.ini>div{display:contents}.ini .fim{order:1}}
+@media (min-width:1400px){.ini:not(.simp){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}.ini:not(.simp)>:nth-child(3){grid-column:3;grid-row:1}}
 @media (min-width:900px){.duas,.tres{display:grid;gap:0 14px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duas,.tres{margin:0}
+.ini{display:grid;gap:0 14px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+.ini>:nth-child(3){grid-column:2;grid-row:1/3}.ini.simp{grid-template-rows:auto}.ini.simp>:nth-child(2){grid-column:2}
 .duas.cal-lista{grid-template-columns:minmax(0,420px) minmax(0,1fr)}.duas.iguais{align-items:stretch}.duas>*,.tres>*{min-width:0}}
 /* ---------- tema hi-tech ---------- */
 h1,h2,.big,.numeros b,#timer b,.regua b,.list b{font-family:Bahnschrift,"Roboto Condensed",sans-serif-condensed,"Segoe UI",sans-serif}
@@ -1665,19 +1670,20 @@ V.inicio=()=>{
   const falta=fs.length?MUSCULOS.filter(x=>!analise()[x]):[];
   if(falta.length)dicas.push('Seu plano não tem exercício para: '+falta.slice(0,3).join(', ')+'.');
   return `<h2 style="margin:4px 2px 10px">${esc(oi+nome)}</h2>
-  ${S.cfg.cfg?.nivel?'':cartaoNivel('Como você quer usar?')}
+  <div class="ini${simples()?' simp':''}"><div>${S.cfg.cfg?.nivel?'':cartaoNivel('Como você quer usar?')}
   <div class="card toca" data-a="irPara" data-v="${simples()?'hist':'rel'}"><div class="row">${anel(sem,meta(),sem+'/'+meta())}<div class="grow"><b>Treinos na semana</b><div class="mut">${sq?sq+(sq===1?' semana seguida':' semanas seguidas')+' na meta 🔥':sem>=meta()?'Meta batida!':'Faltam '+(meta()-sem)+' para a meta'}</div></div></div>
     <div class="semana">${['seg','ter','qua','qui','sex','sáb','dom'].map((n,i)=>{const k=somaDias(iso(segunda(new Date())),i);return `<span class="${ts.some(t=>t.data===k)?'t':''} ${k===d?'h':''}"><i></i>${n}</span>`}).join('')}</div></div>
   <div class="card">${S.draft?`<b>Treino em andamento: ${esc(S.draft.nome)}</b>${bt('aba','Continuar','ac wide','treinar')}`
     :prox?`<div class="mut">Próximo treino</div><h2 style="margin:0">${esc(prox.nome)}</h2>${bt('iniciar','▶ Começar agora','ac wide',prox.id)}`
     :`<div class="mut">Você ainda não tem um plano.</div>${bt('prontos','📋 Montar meu treino','ac wide')}${bt('aba','Montar o meu','wide','fichas')}`}</div>
-  ${simples()?'':`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
+  ${simples()?`<div class="fim">${cartaoInstalar()}</div>`:dicas.map(x=>`<div class="card mut fim">💡 ${esc(x)}</div>`).join('')+`<div class="fim">${cartaoInstalar()}</div>`}</div>
+  <div>${simples()?mapaCorpo():`${nivelComida()==='simples'?`<div class="card row toca" data-a="irPara" data-v="comida"><div class="grow"><b>Comida de hoje</b><div class="mut">${REFEICOES.filter(([k])=>marcas(d)[k]).length} de ${REFEICOES.length} refeições marcadas</div></div>${bt('irPara','Marcar','sm','comida')}</div>`:`<div class="card"><div class="row"><h2 class="grow" style="margin:0">Hoje</h2>${bt('aba','Ver','sm','comida')}</div>
     ${barra('Calorias',tot.kcal,m.kcal,'kcal')}${barra('Proteína',tot.p,m.p,'g')}${macros(tot,m)}${barra('Água',agua(d),m.agua,'ml')}
     <div class="grid2" style="margin-top:10px">${bt('novaComida','🍽️ Refeição','',refAgora())}${bt('agua','💧 +250 ml','',250)}</div></div>`}
   <div class="card row toca" data-a="irPara" data-v="peso"><div class="grow"><div class="mut">Último peso</div>${peso?`<span class="big">${fmt(peso.peso)} kg</span> <span class="mut">${ant?(peso.peso>ant.peso?'▲ ':'▼ ')+fmt(Math.abs(peso.peso-ant.peso)):''}${peso.gord?' · '+fmt(peso.gord)+'% gordura':''}</span>`:'<div class="mut">Nenhuma pesagem ainda.</div>'}</div>${bt('irPara','Histórico','sm','peso')}</div>
   ${medicoes().length?`<div class="card toca row" data-a="irPara" data-v="bio"><div class="grow"><b>Composição corporal</b><div class="mut">${medicoes().at(-1).score?medicoes().at(-1).score+' de 100 pontos, ':''}${medicoes().at(-1).gord?fmt(medicoes().at(-1).gord)+'% de gordura':'ver relatório'}</div></div>${bt('irPara','Abrir','sm','bio')}</div>`:''}
-  ${cartaoDoses()}${mapaCorpo()}
-  ${dicas.map(x=>`<div class="card mut">💡 ${esc(x)}</div>`).join('')}`}${simples()?mapaCorpo():''}${cartaoInstalar()}`;
+  ${cartaoDoses()}`}</div>
+  ${simples()?'':`<div>${mapaCorpo()}</div>`}</div>`;
 };
 
 /* ---------- comida ---------- */
