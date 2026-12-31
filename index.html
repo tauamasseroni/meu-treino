@@ -987,7 +987,7 @@ Formato: {"nome":"Peito e tríceps","ex":[{"usa":"Halteres","nome":"Supino reto"
       s=r.ok?limpa(j.treino):null;
       if(s)s.gemini=true;else aviso_ia=ERROS_SUG[j.erro]||'O Gemini não respondeu. Tente de novo.';
     }catch(e){aviso_ia='Sem conexão com a IA. Confira a internet e tente de novo.'}
-  }else aviso_ia='Para a sugestão com IA, entre na sua conta.';
+  }else if(!sessao)aviso_ia='Para a sugestão com IA, entre na sua conta.';
   ui.sug=s||{...sugestaoSimples(ui.foco),aviso:aviso_ia};ui.pensando=false;render();
 }
 
@@ -1803,7 +1803,18 @@ const ERROS_SUG={ia:'O Gemini está sobrecarregado agora. Espere um minuto e ten
   limite:'O limite grátis do Gemini acabou por agora. Tente mais tarde.',nao_liberado:'Esta conta não está liberada para a sugestão com IA.',sem_login:'Entre de novo na sua conta para usar a sugestão.'};
 const ERROS_PRATO={ia:'O Gemini está sobrecarregado agora. Espere um minuto e tente de novo.',sem_chave:'A leitura automática ainda não foi ligada: falta a chave do Gemini no Supabase.',chave_ruim:'O Google não aceitou a chave. Confira o segredo GEMINI_API_KEY no Supabase.',
   limite:'Acabou a cota grátis por agora. Espere um pouco e tente de novo.',nao_liberado:'Esta conta não está liberada para a leitura automática.',sem_login:'Entre na sua conta de novo para usar a leitura automática.'};
-const lendoAuto=()=>!!sessao&&nuvemLigada;
+/* a IA do app é só para contas liberadas no servidor; para as outras os botões dela não aparecem */
+const lendoAuto=()=>!!sessao&&nuvemLigada&&localStorage.getItem('meutreino_semia')!==sessao.uid;
+/* pergunta sem foto nem pedido: o servidor responde 403 a quem não é liberado, sem gastar a cota do Gemini */
+async function conferirIA(){
+  if(!sessao||!nuvemLigada)return;
+  try{
+    const r=await fetch(SB_URL+'/functions/v1/ler-prato',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:'{}'});
+    const antes=lendoAuto();
+    if(r.status===403)localStorage.setItem('meutreino_semia',sessao.uid);else if(r.status===400)localStorage.removeItem('meutreino_semia');
+    if(antes!==lendoAuto())render();
+  }catch(e){}
+}
 async function lerFotoPrato(){
   const f=ui.prato,img=f.img;if(!img)return;
   /* o recálculo leva tudo o que já foi corrigido: as frases, as respostas e a lista como está */
@@ -2038,7 +2049,7 @@ V.fotos=()=>{
   <label class="btn ac wide anexo" style="text-align:center">Tirar ou escolher foto<input type="file" accept="image/*" id="ft_arq"></label><p class="mut" id="ft_msg"></p></div>
   ${c?`<div class="card"><h2>Antes e depois</h2><div class="grid2">${escolhaFoto('ft_antes','Antes',c.l,c.antes.id)}${escolhaFoto('ft_depois','Depois',c.l,c.depois.id)}</div>
   <div class="grid2" style="margin-top:8px"><img class="foto" data-arq="${c.antes.arq}" alt="antes"><img class="foto" data-arq="${c.depois.arq}" alt="depois"></div>
-  ${c.iguais?'<p class="mut" style="margin-top:6px">Com duas fotos de dias diferentes aparece o botão de análise por IA.</p>':lendoAuto()?bt('analisarFotos',ui.analisando?'Analisando…':'✨ Analisar com IA','ac wide')+'<p class="mut" style="margin:6px 0">Ao tocar, as duas fotos vão para o Gemini, do Google. No plano grátis ele pode usá-las para melhorar os produtos dele.</p>':''}
+  ${!lendoAuto()?'':c.iguais?'<p class="mut" style="margin-top:6px">Com duas fotos de dias diferentes aparece o botão de análise por IA.</p>':bt('analisarFotos',ui.analisando?'Analisando…':'✨ Analisar com IA','ac wide')+'<p class="mut" style="margin:6px 0">Ao tocar, as duas fotos vão para o Gemini, do Google. No plano grátis ele pode usá-las para melhorar os produtos dele.</p>'}
   ${bt('enviarIA',c.iguais?'📤 Enviar esta foto para minha IA':'📤 Enviar as duas para minha IA','wide')}
   <p class="mut" id="ia_msg" style="margin-top:6px">Abre o compartilhar do celular: escolha o Claude, o Gemini ou outra IA. A foto e o pedido vão para o app escolhido, e a resposta aparece lá.</p></div>
   ${cartaoAnalise(c)}
@@ -3338,7 +3349,7 @@ S.tab=S.draft?'treinar':'inicio';
 render();
 conectar();
 ligarExtras();
-if(sessao){status('☁️ '+sessao.email.split('@')[0]);puxar().then(enviar)}
+if(sessao){status('☁️ '+sessao.email.split('@')[0]);puxar().then(enviar);conferirIA()}
 </script>
 </body>
 </html>
