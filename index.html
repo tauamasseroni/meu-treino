@@ -93,6 +93,9 @@ svg{display:block;width:100%;height:auto}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .btn:active,nav button:active{transform:scale(.96)}
 .cal span{position:relative;cursor:pointer}
+.cal.marcando span{padding:13px 0;background:color-mix(in srgb,var(--line) 70%,transparent)}
+.cal.marcando span.t{background:var(--ac)}
+.cal.marcando span.fut{opacity:.35}
 .cal u{position:absolute;bottom:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:currentColor}
 #aviso{position:fixed;left:12px;right:12px;bottom:72px;max-width:496px;margin:0 auto;background:var(--txt);color:var(--bg);border-radius:12px;padding:10px 12px;display:none;justify-content:space-between;align-items:center;gap:10px;z-index:8;font-weight:600}
 #aviso.on{display:flex}
@@ -362,7 +365,7 @@ async function conectar(){
 const atualizar=()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()};
 
 const fichas=()=>Object.values(S.fichas).sort((a,b)=>a.nome.localeCompare(b.nome));
-const treinos=()=>Object.values(S.treinos).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id));
+const treinos=()=>{const l=Object.values(S.treinos),real=new Set(l.filter(t=>!t.marcado).map(t=>t.data));return l.filter(t=>!t.marcado||!real.has(t.data)).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))};
 const meta=()=>S.cfg.cfg?.meta||4;
 function ultimaVez(nome){
   const n=nome.trim().toLowerCase();
@@ -751,6 +754,7 @@ function sequencia(){
 }
 const pace=t=>{if(!t.km||!t.seg)return '';const p=Math.round(t.seg/t.km);return Math.floor(p/60)+':'+String(p%60).padStart(2,'0')+' /km'};
 function resumo(t){
+  if(t.marcado)return 'marcado no calendário';
   if(t.ex){const s=t.ex.flatMap(e=>e.series);return `${t.ex.length} exerc. · ${s.length} séries · ${fmt(volume(s))} kg no total${t.dur?' · '+t.dur+' min':''}`}
   return [t.km?fmt(t.km)+' km':'',t.seg?Math.floor(t.seg/60)+' min':'',pace(t),t.obs].filter(Boolean).map(esc).join(' · ');
 }
@@ -1858,7 +1862,7 @@ V.comida=()=>{
 /* ---------- histórico ---------- */
 function eventos(){
   const ev=[];
-  treinos().forEach(t=>ev.push({data:t.data,tipo:'treino',icone:t.ex?'🏋️':'🏃',titulo:t.nome,det:resumo(t),chave:'treinos/'+t.id,t}));
+  treinos().forEach(t=>ev.push({data:t.data,tipo:'treino',icone:t.marcado?'✅':t.ex?'🏋️':'🏃',titulo:t.nome,det:resumo(t),chave:'treinos/'+t.id,t}));
   Object.values(S.corpo).forEach(c=>ev.push({data:c.id,tipo:'corpo',icone:'⚖️',titulo:c.peso?fmt(c.peso)+' kg':'Medidas',det:MED.filter(m=>m[0]!=='peso'&&c[m[0]]).slice(0,4).map(m=>m[1].split(' (')[0]+' '+fmt(c[m[0]])).join(' · '),chave:'corpo/'+c.id}));
   [...new Set(comidas().map(x=>x.data))].forEach(d=>{const l=doDia(d),t=totais(l);if(l.length||agua(d))ev.push({data:d,tipo:'comida',icone:'🍽️',titulo:Math.round(t.kcal)+' kcal',det:`${Math.round(t.p)} g de proteína · ${l.length} itens · água ${agua(d)} ml`,dia:d})});
   return ev.sort((a,b)=>b.data.localeCompare(a.data));
@@ -1871,16 +1875,21 @@ function linhaEvento(e){
 V.hist=()=>{
   const m=ui.mes,a=m.getFullYear(),mm=m.getMonth(),todos=eventos().filter(e=>!simples()||e.tipo==='treino');
   const treinou=new Set(treinos().map(t=>t.data)),comeu=new Set(comidas().filter(x=>x.nome).map(x=>x.data));
+  const pre=iso(new Date(a,mm,1)).slice(0,7),marcar=ui.marcar;
+  const feitos=[...treinou].filter(k=>k.startsWith(pre)).length;
+  const passados=pre<hoje().slice(0,7)?new Date(a,mm+1,0).getDate():pre===hoje().slice(0,7)?new Date().getDate():0;
+  const conta=`<p style="text-align:center;margin:10px 0 0"><b>${feitos} ${feitos===1?'dia':'dias'} com treino</b>${passados?` <span class="mut">e ${Math.max(passados-feitos,0)} sem</span>`:''}</p>`;
   let g=['S','T','Q','Q','S','S','D'].map(x=>`<i>${x}</i>`).join('')+'<span></span>'.repeat((new Date(a,mm,1).getDay()+6)%7);
-  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="selDia" data-v="${k}" class="${treinou.has(k)?'t':''} ${k===ui.diaSel?'h':''}">${d}${comeu.has(k)?'<u></u>':''}</span>`}
-  const pre=iso(new Date(a,mm,1)).slice(0,7);
+  for(let d=1;d<=new Date(a,mm+1,0).getDate();d++){const k=iso(new Date(a,mm,d));g+=`<span data-a="${marcar?'marcaDia':'selDia'}" data-v="${k}" class="${treinou.has(k)?'t':''} ${k===(marcar?hoje():ui.diaSel)?'h':''} ${marcar&&k>hoje()?'fut':''}">${d}${!marcar&&comeu.has(k)?'<u></u>':''}</span>`}
   const lista=todos.filter(e=>(ui.diaSel?e.data===ui.diaSel:e.data.startsWith(pre))&&(simples()||ui.filtro==='tudo'||e.tipo===ui.filtro));
   return `<div class="card"><div class="row">${bt('mes','‹','sm',-1)}<h2 class="grow" style="margin:0;text-align:center">${m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h2>${bt('mes','›','sm',1)}</div>
-    <div class="cal" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">Verde: treinou${simples()?'':' · ponto: registrou comida'} · toque num dia</div></div>
+    <div class="cal ${marcar?'marcando':''}" style="margin-top:8px">${g}</div><div class="mut" style="margin-top:6px">${marcar?'Toque nos dias em que você treinou. Toque de novo para desmarcar.':'Verde: treinou'+(simples()?'':' · ponto: registrou comida')+' · toque num dia'}</div>${conta}
+    ${bt('modoMarcar',marcar?'Pronto':'✅ Marcar dias que treinei',marcar?'ac wide':'wide')}</div>
+  ${marcar?'':`
   ${simples()?'':chips('filtro',[['tudo','Tudo'],['treino','Treinos'],['comida','Comida'],['corpo','Corpo']],ui.filtro)}
   <div class="card"><div class="row"><h2 class="grow" style="margin:0">${ui.diaSel?'Dia '+br(ui.diaSel):'No mês'}</h2>${ui.diaSel?bt('selDia','Ver o mês','sm',''):''}</div>
     ${lista.map(linhaEvento).join('')||'<div class="mut" style="margin-top:8px">Nada registrado.</div>'}</div>
-  <div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`;
+  <div class="card row"><div class="grow"><b>Meta: ${meta()} treinos por semana</b></div>${bt('meta','−','sm',-1)}${bt('meta','+','sm',1)}</div>`}`;
 };
 
 V.saude=()=>{
@@ -2046,6 +2055,14 @@ const ACOES={
   del:v=>{const [col,id]=v.split('/'),antes=S[col][id];if(!antes)return;put(col,id,null);aviso('Apagado',()=>put(col,id,antes))},
   desfazer:()=>{desfazer?.();desfazer=null;$('#aviso').classList.remove('on')},
   selDia:v=>{ui.diaSel=ui.diaSel===v?'':v},
+  modoMarcar:()=>{ui.marcar=!ui.marcar;ui.diaSel=''},
+  marcaDia:v=>{
+    if(v>hoje()){aviso('Esse dia ainda não chegou');return false}
+    const doDia=treinos().filter(t=>t.data===v),m=doDia.filter(t=>t.marcado);
+    if(m.length)m.forEach(t=>put('treinos',t.id,null));
+    else if(doDia.length){aviso('Esse dia já tem um treino registrado');return false}
+    else{const id=uid();put('treinos',id,{id,nome:'Treino',data:v,marcado:true})}
+  },
   filtro:v=>ui.filtro=v,
   abrir:v=>{ui.aberto=ui.aberto===v?'':v},
   verDia:v=>{S.tab='comida';ui.data=v},
@@ -2157,7 +2174,7 @@ function apito(){
 
 /* ---------- ações ---------- */
 const A={
-  aba:v=>{if(v==='corpo'&&grupoDe(S.tab)!=='corpo')v='bio';calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
+  aba:v=>{ui.marcar=false;if(v==='corpo'&&grupoDe(S.tab)!=='corpo')v='bio';calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
   voltar:()=>{calarComida();ui.form=null;ui.edit=null;if(ouvindo)ditado.stop().catch(()=>{})},
   falar:()=>{ui.form='fala';ui.lido=null;ui.erro=''},
   mic:()=>{if(ouvindo)ditado.stop().catch(()=>{});else ditado.start().catch(e=>{ui.erro=e?.code==='not_granted'?'Microfone não liberado. Use o microfone do teclado.':'Não consegui ligar o microfone. Use o do teclado.';render()});return false},
@@ -2694,7 +2711,7 @@ Object.assign(ACOES,{
   perPeso:v=>{ui.perPeso=+v},perKcal:v=>{ui.perKcal=+v},mapaDias:v=>{ui.mapaDias=+v},
   musculo:v=>{ui.musculo=ui.musculo===v?'':v},
   salvarPeso:()=>{const p=num($('#peso_h').value),d=hoje();if(p<20||p>400){$('#peso_msg').textContent='Digite o peso em quilos, como 82,4.';return false}put('corpo',d,{...S.corpo[d],id:d,peso:p});aviso('Peso salvo')},
-  irPara:v=>{S.tab=v;ui.form=null;ui.edit=null;local()}
+  irPara:v=>{ui.marcar=false;S.tab=v;ui.form=null;ui.edit=null;local()}
 });
 const renderBase=render;
 let telaAnterior='';
