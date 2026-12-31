@@ -147,7 +147,10 @@ body:not(.entrada) #timer{grid-column:2;grid-row:3;border-radius:12px;margin-bot
 #aviso{bottom:20px}
 button{cursor:pointer}
 .painel>.fala-comida{column-span:all}
-.painel>.inteiro{column-span:all}.inteiro>.btn+.chips{margin-top:10px}
+.painel>.inteiro{column-span:all}
+.acoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:10px}.acoes>.btn{margin:0}
+.dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:0 14px;align-items:start}
+@media (min-width:900px){.dias>.card>.row{flex-wrap:wrap;justify-content:flex-end}.dias>.card>.row>h2{flex:1 1 100%}}.inteiro>.btn+.chips{margin-top:10px}
 @media (min-width:900px){.refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:stretch}}
 @media (min-width:1400px){.refs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 }
@@ -804,13 +807,12 @@ V.fichas=()=>{
   if(ui.edit)return telaFicha();
   const fs=fichas();
   if(ui.form==='verficha'&&fs.length)return telaVerFicha(fs);
-  return `${fs.length?bt('verFicha','📄 Ver e imprimir ficha','ac wide'):''}${bt('prontos','📋 Montar meu treino','wide')}<div style="margin:8px 0 10px">${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
+  return `<div class="inteiro"><div class="acoes">${fs.length?bt('verFicha','📄 Ver e imprimir ficha','ac wide'):''}${bt('prontos','📋 Montar meu treino','wide')}${bt('equip','🧰 Meus aparelhos','wide')}${bt('sugerir','✨ Sugerir um treino com IA','wide')}</div>`
     +(!fs.length||ui.novoPlano?cartaoNovoPlano():'')
-    +fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
-    ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')
+    +'<div class="dias">'+fs.map(f=>`<div class="card"><div class="row"><h2 class="grow" style="margin:0">${esc(f.nome)}</h2>${bt('editar','Editar','sm',f.id)}${apagar('apagaFicha',f.id)}</div>
+    ${f.ex.map(e=>`<div class="list"><div>${esc(e.nome)}<div class="mut">${musculoDe(e)}</div></div><span class="mut">${esc(e.series)}×${esc(e.reps)}</span></div>`).join('')||'<div class="mut">Sem exercícios. Toque em Editar.</div>'}</div>`).join('')+'</div>'
     +cartaoFaltas()
-    +(fs.length?bt('verPlano',ui.novoPlano?'Fechar plano por dias':'Montar mais dias','wide'):'')
-    +bt('nova','+ Ficha manual','ac wide');
+    +`<div class="acoes">${fs.length?bt('verPlano',ui.novoPlano?'Fechar plano por dias':'Montar mais dias','wide'):''}${bt('nova','+ Ficha manual','ac wide')}</div></div>`;
 };
 
 /* a ficha para ver e imprimir, em dois modelos: moderna (um quadro por dia) e a clássica de academia (um quadro por músculo) */
