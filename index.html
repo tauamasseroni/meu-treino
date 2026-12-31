@@ -105,14 +105,15 @@ svg{display:block;width:100%;height:auto}
 .mus-ex{margin-top:12px;text-align:left}.mus-ex .list{gap:8px;align-items:center}.mus-ex .list .btn{margin:0;flex:none}.mus-mais{min-width:40px;font-size:20px}
 .mus-ex .opcoes{flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .corpos.tres{grid-template-columns:200fr 230fr 200fr;gap:4px}
-.corpos.tres svg{width:100%;max-height:max(420px,min(78vh,660px))}
-@media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
+.corpos.tres svg{width:100%;max-height:clamp(300px,calc(100vh - 430px),520px)}
+@media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres svg{max-height:400px}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
 .corpos.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
 .anim .longe .musc:not(.usa){display:none}.anim .longe .pele{fill:color-mix(in srgb,var(--sec) 5%,var(--card));stroke:color-mix(in srgb,var(--sec) 30%,var(--card))}.anim .longe .usa{opacity:.6}
+.card.busca-mus{padding:8px 10px}
 #mus_achados:empty{display:none}
 #mus_achados{margin-top:8px}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
-.corpos.anim svg{width:100%;height:clamp(240px,58vh,540px);max-height:none}
+.corpos.anim svg{width:100%;height:clamp(240px,calc(100vh - 390px),440px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
 @media (max-width:600px){.corpos.anim{grid-template-columns:repeat(2,minmax(0,1fr))}.corpos.anim figure:nth-child(3){grid-column:1/-1}.corpos.anim svg{height:clamp(200px,36vh,330px)}.corpos.anim.deitado figure{grid-column:1/-1}}
 .legenda{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin:8px 0}.legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
@@ -3538,7 +3539,7 @@ function achadosMus(){
   const vistos=new Set(),l=todosEx().filter(x=>{const k=x[1].toLowerCase(),t=semAcento(x[1]+' '+x[0]+' '+x[2]);if(vistos.has(k)||!termos.every(w=>t.includes(w)))return false;vistos.add(k);return true});
   return l.slice(0,12).map(x=>linhaEx(x[1],esc(x[0]))).join('')+(l.length>12?'<p class="mut">Há mais: escreva mais um pouco.</p>':l.length?'':'<p class="mut">Nenhum exercício com esse nome.</p>');
 }
-const cartaoBusca=()=>`<div class="card inteiro"><label for="mus_busca">Buscar exercício</label><input id="mus_busca" type="search" autocomplete="off" placeholder="supino, rosca, agachamento…" value="${esc(ui.buscaMus||'')}"><div id="mus_achados" class="mus-ex">${achadosMus()}</div></div>`;
+const cartaoBusca=()=>`<div class="card inteiro busca-mus"><input id="mus_busca" type="search" autocomplete="off" aria-label="Buscar exercício" placeholder="🔎 Buscar exercício: supino, rosca…" value="${esc(ui.buscaMus||'')}"><div id="mus_achados" class="mus-ex">${achadosMus()}</div></div>`;
 document.addEventListener('input',e=>{if(e.target.id!=='mus_busca')return;ui.buscaMus=e.target.value;ui.poeMus='';$('#mus_achados').innerHTML=achadosMus()});
 /* com um músculo ou vários: os que pegam em mais deles vêm primeiro */
 function listaDoMusculo(nomes){
