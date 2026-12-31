@@ -104,10 +104,14 @@ svg{display:block;width:100%;height:auto}
 .depois-g{display:block}.depois-g .btn{margin-top:8px}
 .mus-ex{margin-top:12px;text-align:left}.mus-ex .list{gap:8px;align-items:center}.mus-ex .list .btn{margin:0;flex:none}.mus-mais{min-width:40px;font-size:20px}
 .mus-ex .opcoes{flex-wrap:wrap;gap:6px;margin:4px 0 8px}
-.corpos.tres{grid-template-columns:1fr 1fr 1fr;gap:4px}
-.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bpele:color-mix(in srgb,var(--txt) 34%,var(--card));--broupa:color-mix(in srgb,var(--txt) 16%,var(--card));--bfio:color-mix(in srgb,var(--txt) 62%,var(--card));--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
-.anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim svg{width:100%;height:clamp(200px,42vh,360px)}
-.anim.deitado{grid-template-columns:repeat(2,minmax(0,1fr))}.anim.deitado figure:first-child{grid-column:1/-1}.anim.deitado svg{height:clamp(150px,26vh,260px)}.anim small{color:var(--mut)}
+.corpos.tres{grid-template-columns:200fr 230fr 200fr;gap:4px}
+.corpos.tres svg{width:100%;max-height:max(420px,min(78vh,660px))}
+@media (max-width:600px){.corpos.tres{grid-template-columns:1fr 1fr}.corpos.tres .de-lado{order:1;grid-column:1/-1}.corpos.tres .de-lado svg{max-height:360px}}
+.corpos.anim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--bferro:#9aa7b8;--bbanco:color-mix(in srgb,var(--txt) 24%,var(--card))}
+.anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
+.corpos.anim svg{width:100%;height:clamp(240px,58vh,540px);max-height:none}
+.corpos.anim.deitado{grid-template-columns:3fr 2fr}
+@media (max-width:600px){.corpos.anim{grid-template-columns:repeat(2,minmax(0,1fr))}.corpos.anim figure:nth-child(3){grid-column:1/-1}.corpos.anim svg{height:clamp(200px,36vh,330px)}.corpos.anim.deitado figure{grid-column:1/-1}}
 .legenda{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin:8px 0}.legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 #quadro_anim .opcoes{justify-content:center;gap:8px;flex-wrap:wrap}
 .mus-grupo{margin:12px 0 2px;font-weight:700;color:#ff8a00}.mus-sel{justify-content:center;margin:0 0 8px}
@@ -3497,7 +3501,7 @@ function larguraEm(t,y){
   return l.at(-1);
 }
 /* o quanto o desenho é alargado em relação ao original */
-const LARGO=1.12;
+const LARGO=1;
 function molda(d,t){
   t=t||{estado:'medio',f:false};
   let x=0,y=0;
@@ -3684,92 +3688,150 @@ function esqueleto(m,k){
   if(m.sobe>0){for(const s of ['E','D']){J['pe'+s]=[J['torn'+s][0],m.h-4,J['torn'+s][2]+12]}}
   return {J,eixo,frente,lat};
 }
-/* os músculos como manchas em cima do esqueleto: [peça, de, até (0 a 1), para que lado olha, grossura] */
-const MANCHAS={
-  'pei.s':['T',.82,.96,'F',7,.5],'pei.m':['T',.7,.82,'F',7,.5],'pei.i':['T',.6,.7,'F',6,.5],
-  'abd.r':['T',.1,.55,'F',8,0],'abd.o':['T',.1,.5,'F',6,.7],
-  'cos.t':['T',.8,1,'C',9,0],'cos.r':['T',.62,.82,'C',9,.35],'cos.d':['T',.32,.7,'C',9,.6],'cos.l':['T',.08,.3,'C',8,.2],
-  'omb.a':['B',0,.22,'F',8],'omb.l':['B',0,.25,'L',8],'omb.p':['B',0,.22,'C',8],
-  'bic.l':['B',.3,.82,'F',6],'bic.c':['B',.3,.82,'F',6],'bic.b':['B',.68,.95,'F',5],
-  'tri.l':['B',.22,.85,'C',6],'tri.t':['B',.25,.7,'C',5],'tri.m':['B',.65,.92,'C',5],
-  'ant.f':['A',.05,.7,'F',5],'ant.e':['A',.05,.7,'C',5],
-  'glu.x':['G',0,.3,'C',11],'glu.d':['G',0,.2,'L',9],
-  'qua.r':['C',.2,.9,'F',9],'qua.l':['C',.25,.85,'L',7],'qua.m':['C',.6,.92,'F',8],
-  'pos.s':['C',.3,.9,'C',8],'pos.b':['C',.3,.9,'C',8],'pan.g':['P',.05,.55,'C',8],'pan.s':['P',.4,.75,'C',7]};
-const CAMERAS={frente:{d:[1,0,0],s:[0,-1,0],c:[0,0,1]},costas:{d:[-1,0,0],s:[0,-1,0],c:[0,0,-1]},lado:{d:[0,0,1],s:[0,-1,0],c:[-1,0,0]},cima:{d:[1,0,0],s:[0,0,1],c:[0,1,0]},cimaB:{d:[-1,0,0],s:[0,0,-1],c:[0,1,0]}};
-const casco=pts=>{pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const gira=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),meia=l=>l.reduce((h,p)=>{while(h.length>1&&gira(h.at(-2),h.at(-1),p)<=0)h.pop();h.push(p);return h},[]);
-  return meia(pts).slice(0,-1).concat(meia(pts.slice().reverse()).slice(0,-1))};
-function desenhaBoneco(m,k,vista,musc,carga){
-  const {J,eixo,frente,lat}=esqueleto(m,k),cam=CAMERAS[vista],o=[];
-  const xy=p=>[+ponto(p,cam.d).toFixed(1),+ponto(p,cam.s).toFixed(1)],fundo=p=>ponto(p,cam.c);
-  const linha=(a,b,w,cor,z,extra='')=>{const [x1,y1]=xy(a),[x2,y2]=xy(b);o.push([z??(fundo(a)+fundo(b))/2,`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${cor}" stroke-width="${w}" stroke-linecap="round" fill="none"${extra}/>`])};
-  const PELE='var(--bpele)',ROUPA='var(--broupa)',FIO='var(--bfio)';
-  const membro=(a,b,w,cor=PELE)=>{linha(a,b,w+2,FIO,(fundo(a)+fundo(b))/2-.3);linha(a,b,w,cor)};
-  /* tronco: uma caixa arredondada entre os ombros e o quadril */
-  const caixa=[];for(const [c,l,f] of [[J.peito,bonecaF?16:19,9],[J.quadril,bonecaF?15:13,9]])for(const L of [-1,1])for(const F of [-1,1])caixa.push(v3(v3(c,lat,L*l),frente,F*f));
-  const meioT=v3(J.quadril,eixo,25),zT=fundo(meioT);
-  o.push([zT,`<polygon points="${casco(caixa.map(xy)).join(' ')}" fill="${PELE}" stroke="${FIO}" stroke-width="6" stroke-linejoin="round"/><polygon points="${casco(caixa.map(xy)).join(' ')}" fill="${PELE}" stroke="${PELE}" stroke-width="4" stroke-linejoin="round"/>`]);
-  membro(J.peito,v3(J.peito,eixo,14),8);
-  const [cx,cy]=xy(J.cabeca),zc=fundo(J.cabeca),[nx,ny]=xy(v3(J.cabeca,frente,9));
-  o.push([zc,`<circle cx="${cx}" cy="${cy}" r="11" fill="${PELE}" stroke="${FIO}" stroke-width="1"/>`+(fundo(frente)>-.3?`<circle cx="${nx}" cy="${ny}" r="2.4" fill="${FIO}"/>`:'')]);
-  if(bonecaF){const cabelo=v3(v3(J.cabeca,frente,-11),eixo,2),ponta=v3(v3(J.cabeca,frente,-15),eixo,-16);
-    linha(cabelo,ponta,8,FIO,fundo(cabelo)+(fundo(frente)<0?.4:-.4));const [hx,hy]=xy(cabelo);o.push([fundo(cabelo)+(fundo(frente)<0?.5:-.5),`<circle cx="${hx}" cy="${hy}" r="6" fill="${FIO}"/>`])}
+/* quem faz o movimento é o próprio boneco dos músculos: o desenho é separado em partes (tronco, braço, antebraço,
+   coxa, canela e pé) e cada parte gira em volta da junta, seguindo o esqueleto */
+const CAMERAS={frente:{d:[1,0,0],s:[0,-1,0]},costas:{d:[-1,0,0],s:[0,-1,0]},lado:{d:[0,0,1],s:[0,-1,0]},cima:{d:[1,0,0],s:[0,0,1]},cimaB:{d:[-1,0,0],s:[0,0,-1]}};
+const PARTE_F={tronco:'M100 58H112C112 68 114 72 121 74C137 78 150 80 156 88C150 100 144 110 141 126C138 142 133 160 130 178C128 190 135 204 137 218C130 232 112 238 100 228Z',
+  braco:'M138 88C146 78 158 82 162 93C169 105 166 122 168 134C171 146 174 156 176 166C176 176 162 178 157 169C152 155 148 141 144 128C138 116 134 98 138 88Z',
+  ante:'M157 165C161 156 174 156 177 166C180 172 180 176 180 182C183 196 188 210 190 222C194 232 196 245 190 249C184 252 180 240 176 232C171 219 164 204 160 190C156 180 154 172 157 165Z',
+  coxa:'M103 212C108 198 132 200 137 218C140 240 138 268 133 292C131 302 130 308 130 314C126 322 108 322 105 312C104 290 101 250 101 228Z',
+  canela:'M105 304C110 294 128 294 131 306C131 312 130 314 132 320C136 338 134 356 128 376C126 388 124 394 127 401C133 408 134 415 124 415H112C108 408 112 398 111 390C110 370 106 350 107 332C108 322 104 312 105 304Z'};
+const PARTE_L={tronco:'M93 58C92 68 86 72 82 80C75 92 76 104 80 118C85 134 91 148 91 164C90 178 81 188 77 200C73 214 76 226 82 232C92 240 112 236 121 228C123 218 119 210 117 198C118 180 119 166 118 150C123 132 130 122 129 108C128 94 120 84 114 74C110 68 108 62 108 56Z',
+  troncoF:'M93 58C92 68 86 72 83 80C77 92 79 104 83 118C88 134 96 148 95 164C93 178 77 186 72 200C67 216 72 229 82 233C92 241 112 237 121 229C122 218 116 210 114 198C114 180 112 166 113 152C119 142 136 136 139 123C137 106 122 88 113 74C110 68 108 62 108 56Z',
+  braco:'M88 91C87 80 98 73 109 77C120 78 131 80 142 83C150 86 150 97 142 100C132 103 120 106 108 106C97 107 89 100 88 91Z',
+  ante:'M138 91C138 84 146 81 153 81C162 83 170 86 175 87C183 84 194 86 194 92C194 98 185 100 176 97C165 99 153 103 145 101C139 99 138 96 138 91Z',
+  coxa:'M82 214C86 198 116 196 121 216C123 240 116 280 112 300C111 308 111 310 111 316C106 324 92 322 90 312C90 306 91 300 91 298C86 272 84 252 82 232C80 226 80 220 82 214Z',
+  canela:'M90 306C94 294 108 296 111 306C111 310 110 312 108 316C111 332 107 356 107 372C107 388 107 396 108 401C104 408 94 408 93 400C93 386 89 372 85 350C80 330 84 314 90 306Z',
+  pe:'M93 397C96 392 106 392 109 401L127 407C133 408 133 416 128 416H98C92 416 88 414 88 409Z'};
+/* as juntas em cada desenho */
+const JUNTAS_F={quadril:[100,214],peito:[100,95],ombro:[150,95],cot:[167,168],mao:[186,236],bac:[119,214],joe:[119,308],torn:[119,400],pe:[122,414]};
+const JUNTAS_L={quadril:[100,212],peito:[100,95],ombro:[99,92],cot:[168,92],mao:[240,92],bac:[100,212],joe:[101,308],torn:[100,401],pe:[130,411]};
+const OSSO={tronco:['quadril','peito',50,.4],braco:['ombro','cot',31,.3],ante:['cot','mao',29,.3],coxa:['bac','joe',45,.3],canela:['joe','torn',43,.4],pe:['torn','pe',14,.45]};
+const ESCALA=2.15;
+const deQue=id=>{const g=id.slice(0,3);return g==='ant'?'ante':(g==='bic'||g==='tri'||g==='omb')?'braco':(g==='qua'||g==='pos')?'coxa':g==='pan'?'canela':'tronco'};
+/* leva o osso do desenho (a→b) até o lugar novo: gira, encurta quando aponta para a gente e mantém a largura */
+function matriz(a,b,a2,dir,f){
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[-u[1],u[0]],m=[-dir[1],dir[0]];
+  const A=f*dir[0]*u[0]+m[0]*n[0],B=f*dir[1]*u[0]+m[1]*n[0],C=f*dir[0]*u[1]+m[0]*n[1],D=f*dir[1]*u[1]+m[1]*n[1];
+  return [A,B,C,D,a2[0]-A*a[0]-C*a[1],a2[1]-B*a[0]-D*a[1]];
+}
+const aplica=(M,p)=>[M[0]*p[0]+M[2]*p[1]+M[4],M[1]*p[0]+M[3]*p[1]+M[5]];
+/* a pose no instante k, vista de um ângulo: uma matriz para cada parte e os pontos das juntas na tela */
+function pose(m,k,vista){
+  const {J,frente}=esqueleto(m,k),cam=CAMERAS[vista],lado=vista==='lado',R=lado?JUNTAS_L:JUNTAS_F;
+  const proj=v=>[ponto(v,cam.d),ponto(v,cam.s)];
+  const osso=(nome,de,ate)=>{const [a,b,cheio,min]=OSSO[nome],v=proj(v3(ate,de,-1)),t=Math.hypot(...v);return {a,b,dir:t>.01?[v[0]/t,v[1]/t]:[0,a==='quadril'?-1:1],f:Math.max(min,Math.min(1.05,t/cheio))}};
+  const M={},P={};
+  const poe=(chave,o,inicio,espelha)=>{
+    const esp=q=>espelha?[200-q[0],q[1]]:q,a=esp(R[o.a]),b=esp(R[o.b]),L=Math.hypot(b[0]-a[0],b[1]-a[1])*o.f;
+    let T=matriz(a,b,inicio,o.dir,o.f);
+    if(espelha)T=[-T[0],-T[1],T[2],T[3],200*T[0]+T[4],200*T[1]+T[5]];
+    M[chave]=T;return [inicio[0]+o.dir[0]*L,inicio[1]+o.dir[1]*L];
+  };
+  const raiz=proj(J.quadril).map(v=>v*ESCALA);
+  P.quadril=raiz;P.peito=poe('tronco',osso('tronco',J.quadril,J.peito),raiz);
+  P.cabeca=aplica(M.tronco,[100,34]);
   for(const s of ['E','D']){
-    membro(J['ombro'+s],J['cot'+s],10);membro(J['cot'+s],J['mao'+s],8.5);
-    membro(J['bac'+s],J['joe'+s],15,PELE);membro(J['joe'+s],J['torn'+s],11);membro(J['torn'+s],J['pe'+s],7,ROUPA);
-    linha(J['bac'+s],v3(J['bac'+s],unit(v3(J['joe'+s],J['bac'+s],-1)),16),16,ROUPA,(fundo(J['bac'+s])+fundo(J['joe'+s]))/2+.2);
+    /* de frente, o lado E aparece na direita do desenho; de costas é o contrário */
+    const esp=!(lado||((s==='E')===(vista==='frente'||vista==='cima'))),sx=q=>esp?[200-q[0],q[1]]:q;
+    P['ombro'+s]=aplica(M.tronco,sx(R.ombro));P['bac'+s]=aplica(M.tronco,sx(R.bac));
+    P['cot'+s]=poe('braco'+s,osso('braco',J['ombro'+s],J['cot'+s]),P['ombro'+s],esp);
+    P['mao'+s]=poe('ante'+s,osso('ante',J['cot'+s],J['mao'+s]),P['cot'+s],esp);
+    P['joe'+s]=poe('coxa'+s,osso('coxa',J['bac'+s],J['joe'+s]),P['bac'+s],esp);
+    P['torn'+s]=poe('canela'+s,osso('canela',J['joe'+s],J['torn'+s]),P['joe'+s],esp);
+    if(lado)P['pe'+s]=poe('pe'+s,osso('pe',J['torn'+s],J['pe'+s]),P['torn'+s],false);
+    else P['pe'+s]=aplica(M['canela'+s],sx(R.pe));
   }
-  /* músculos que trabalham */
-  for(const [id,w] of Object.entries(musc)){
-    const q=MANCHAS[id];if(!q)continue;
-    const [peca,de,ate,face,gr,abre]=q,cor=w===1?'#ff8a00':'#ffc978';
-    for(const L of [1,-1]){
-      const s=L>0?'E':'D';let a,b,n,raio,base;
-      if(peca==='T'){a=J.quadril;b=J.peito;n=face==='F'?frente:escala(frente,-1);raio=9;base=escala(lat,L*(abre?abre*13:3.5))}
-      else{
-        const par={B:['ombro','cot',5],A:['cot','mao',4],C:['bac','joe',7],P:['joe','torn',5.5],G:['bac','joe',9]}[peca];a=J[par[0]+s];b=J[par[1]+s];raio=par[2];
-        const ax=unit(v3(b,a,-1));let fr=peca==='B'||peca==='A'?frente:[0,0,1];
-        fr=v3(fr,ax,-ponto(fr,ax));if(Math.hypot(...fr)<.3){fr=v3([0,1,0],ax,-ax[1])}fr=unit(fr);
-        n=face==='F'?fr:face==='C'?escala(fr,-1):escala(lat,L);base=[0,0,0];
-      }
-      const ve=ponto(n,cam.c);if(ve<-.35)continue;
-      const ini=v3(v3(v3(a,v3(b,a,-1),de),n,raio*.55),base),fim=v3(v3(v3(a,v3(b,a,-1),ate),n,raio*.55),base);
-      const zref=peca==='T'?zT:(fundo(a)+fundo(b))/2;
-      linha(ini,fim,gr+1.5,cor,zref+(peca==='T'?(ve>0?.5:-.5):.25),w===1?'':' opacity=".95"');
+  /* o que fica parado: pés, mãos, quadril, ombros ou joelhos */
+  const meio=(a,b)=>[(P[a][0]+P[b][0])/2,(P[a][1]+P[b][1])/2];
+  const fixo=m.a==='mao'?meio('maoE','maoD'):m.a==='quadril'?P.quadril:m.a==='ombro'?P.peito:m.a==='joelho'?meio('joeE','joeD'):m.a==='pe2'?P.tornD:meio('tornE','tornD');
+  return {M,P,fixo,frente:proj(frente)};
+}
+/* a mesma pose, já encostada no lugar certo: a parte parada fica onde estava no começo */
+function quadro(m,k,vista){
+  const q=pose(m,k,vista),z=pose(m,0,vista),d=[z.fixo[0]-q.fixo[0],z.fixo[1]-q.fixo[1]-(m.sobe?Math.abs(m.sobe)*k*ESCALA:0)];
+  for(const n in q.P)q.P[n]=[q.P[n][0]+d[0],q.P[n][1]+d[1]];
+  for(const n in q.M){q.M[n][4]+=d[0];q.M[n][5]+=d[1]}
+  return q;
+}
+/* o boneco montado uma vez; na animação só mudam as posições */
+function bonecoMusculos(vista,pri,aj){
+  const lado=vista==='lado',costas=vista==='costas'||vista==='cimaB',tipo=tipoFigura(),fem=!!tipo?.f;
+  const porBaixo=tipo&&(tipo.estado==='acima'||tipo.estado==='leve')?{...tipo,estado:'medio'}:tipo;
+  const lista=lado?[...LADO_TRONCO,...LADO_BRACOS]:(costas?COSTAS_NIVEL[nivel()]||COSTAS:FRENTE_NIVEL[nivel()]||FRENTE);
+  const forma=(d,t)=>lado?d:molda(d,t);
+  const musculos=parte=>lista.filter(([p])=>p&&deQue(p)===parte).map(([p,d])=>{const n=musNome(p),c=pri.includes(n)?'#ff8a00':aj.includes(n)?'#ffc978':'';
+    return `<path class="musc" d="${forma(d,porBaixo)}" style="${c?`fill:${c};stroke:#fff`:'fill:color-mix(in srgb,var(--sec) 20%,var(--card))'}"/>`}).join('');
+  const P=lado?PARTE_L:PARTE_F;
+  const contorno=parte=>`<path class="pele" d="${forma(lado&&parte==='tronco'&&fem?P.troncoF:P[parte],tipo)}"/>`;
+  const osso=(parte,s,longe)=>{
+    const braco=lado&&(parte==='braco'||parte==='ante'),dentro=contorno(parte)+musculos(parte);
+    return `<g data-m="${parte+s}"${longe?' opacity=".5"':''}>${braco?`<g transform="translate(-45 0) scale(1.5 1)">${dentro}</g>`:dentro}</g>`;
+  };
+  const cabeca=lado?`<ellipse class="pele" cx="102" cy="34" rx="19" ry="26"/><path class="pele" d="M119 30L125 42L118 45Z"/>${fem?`<path class="pele" d="${LADO_CABELO}"/>`:''}`
+    :`<ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${fem?`<path class="pele" d="${CABELO}"/>`:''}`;
+  const metade=contorno('tronco')+musculos('tronco');
+  const tronco=`<g data-m="tronco">${cabeca}${metade}${lado?'':`<g transform="matrix(-1 0 0 1 200 0)">${metade}</g>`}</g>`;
+  const pernas=(s,longe)=>osso('coxa',s,longe)+osso('canela',s,longe)+(lado?osso('pe',s,longe):''),bracos=(s,longe)=>osso('braco',s,longe)+osso('ante',s,longe);
+  /* de lado, o braço e a perna de lá ficam atrás e mais apagados */
+  return lado?pernas('E',true)+bracos('E',true)+tronco+pernas('D')+bracos('D'):pernas('E')+pernas('D')+tronco+bracos('E')+bracos('D');
+}
+/* o que se segura, na ponta das mãos */
+function cargaEm(m,q,vista,carga,cx){
+  const P=q.P,lado=vista==='lado',F='var(--bferro)',l=(a,b,w,c=F)=>`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
+    anilha=(p,r)=>r>20?`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${F}" stroke-width="6"/><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="${F}"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${F}"/>`;
+  let s='';
+  if(carga==='barra'){
+    const nasCostas=m===MOVS.agachaBarra||m===MOVS.bomdia,a=nasCostas?P.ombroE:P.maoE,b=nasCostas?P.ombroD:P.maoD,c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    if(lado)s+=anilha(c,27);
+    else{const e=a[0]<b[0]?[a,b]:[b,a],x1=e[0][0]-38,x2=e[1][0]+38;s+=l([x1,c[1]],[x2,c[1]],6)+l([x1,c[1]-22],[x1,c[1]+22],12)+l([x2,c[1]-22],[x2,c[1]+22],12)}
+  }
+  for(const n of ['E','D']){
+    const h=P['mao'+n];
+    if(carga==='halter')s+=lado?anilha(h,13):l([h[0]-13,h[1]],[h[0]+13,h[1]],7)+anilha([h[0]-13,h[1]],9)+anilha([h[0]+13,h[1]],9);
+    if(carga==='kettlebell')s+=anilha([h[0],h[1]+14],14);
+    if(carga==='elastico'||carga==='polia'){
+      const alto=[MOVS.tricepsPolia,MOVS.puxada,MOVS.pulldownReto,MOVS.abdPolia,MOVS.crossover].includes(m),deLonge=[MOVS.remadaSent,MOVS.chestMaq,MOVS.facepull,MOVS.pallof].includes(m);
+      const x=deLonge&&lado?(m===MOVS.chestMaq?cx[0]+10:cx[0]+cx[2]-10):lado?cx[0]+cx[2]*.75:m===MOVS.crossover?(h[0]<100?cx[0]+10:cx[0]+cx[2]-10):h[0];
+      const y=deLonge?cx[1]+cx[3]*.3:alto?cx[1]+8:cx[1]+cx[3]-10;
+      s+=l([x,y],h,carga==='polia'?2.5:5,carga==='polia'?F:'#e84a8a');
     }
   }
-  /* o que se segura */
-  const FERRO='var(--bferro)',disco=(p,r)=>{const [x,y]=xy(p);o.push([fundo(p)+4,r>8?`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${FERRO}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="2.5" fill="${FERRO}"/>`:`<circle cx="${x}" cy="${y}" r="${r}" fill="${FERRO}"/>`])};
-  if(carga==='barra'){const c=m===MOVS.agachaBarra||m===MOVS.bomdia?v3(v3(J.peito,frente,-12),eixo,4):escala(v3(J.maoE,J.maoD),.5),a=v3(c,[1,0,0],42),b=v3(c,[1,0,0],-42);linha(a,b,3,FERRO,fundo(c)+3.5);disco(a,vista==='lado'?13:5);disco(b,vista==='lado'?13:5);if(vista!=='lado'){linha(v3(a,[0,1,0],12),v3(a,[0,1,0],-12),6,FERRO,fundo(a)+5);linha(v3(b,[0,1,0],12),v3(b,[0,1,0],-12),6,FERRO,fundo(b)+5)}}
-  for(const s of ['E','D']){
-    if(carga==='halter'){const c=J['mao'+s];linha(v3(c,[0,0,1],-7),v3(c,[0,0,1],7),4,FERRO,fundo(c)+4);disco(v3(c,[0,0,1],-7),5);disco(v3(c,[0,0,1],7),5)}
-    if(carga==='kettlebell')disco(v3(J['mao'+s],[0,-1,0],6),7);
-    if(carga==='elastico'||carga==='polia'){const alto=[MOVS.tricepsPolia,MOVS.puxada,MOVS.pulldownReto,MOVS.abdPolia,MOVS.crossover,MOVS.facepull].includes(m),de=m===MOVS.facepull?[0,150,80]:alto?[m===MOVS.crossover?(s==='E'?70:-70):0,215,m===MOVS.puxada?20:45]:[s==='E'?12:-12,4,m===MOVS.remadaSent||m===MOVS.chestMaq?(m===MOVS.chestMaq?-60:95):8];
-      linha(de,J['mao'+s],carga==='polia'?1.6:3,carga==='polia'?FERRO:'#e84a8a',fundo(J['mao'+s])+1)}
-  }
-  o.sort((a,b)=>a[0]-b[0]);
-  return o.map(x=>x[1]).join('');
+  return s;
 }
-/* chão, banco, parede e barra, atrás do boneco */
-function cenario(m,vista){
-  const l=(a,b,w,cor)=>{const c=CAMERAS[vista],x=p=>ponto(p,c.d),y=p=>ponto(p,c.s);return `<path d="M${x(a)} ${y(a)}L${x(b)} ${y(b)}" stroke="${cor}" stroke-width="${w}" stroke-linecap="round"/>`};
-  let s=vista.startsWith('cima')?'':l([-120,0,vista==='lado'?-120:0],[120,0,vista==='lado'?120:0],2,'var(--line)');
-  for(const [z1,z2,y] of m.banco||[])s+=l([0,y-9,z1],[0,y-9,z2],9,'var(--bbanco)')+(vista==='lado'?l([0,0,z1+6],[0,y-12,z1+6],4,'var(--bbanco)')+l([0,0,z2-6],[0,y-12,z2-6],4,'var(--bbanco)'):!vista.startsWith('cima')?l([-10,0,0],[-10,y-12,0],4,'var(--bbanco)')+l([10,0,0],[10,y-12,0],4,'var(--bbanco)'):'');
-  if(m.caixa&&vista==='lado'){const [z1,z2,y]=m.caixa;for(let h=4;h<y-6;h+=8)s+=l([0,h,z1],[0,h,z2],8,'var(--bbanco)')}
-  if(m.parede!==undefined&&vista==='lado')s+=l([0,0,m.parede],[0,210,m.parede],4,'var(--bbanco)');
-  if(m.trave){const J=esqueleto(m,0).J,y=(J.maoE[1]+J.maoD[1])/2,z=(J.maoE[2]+J.maoD[2])/2;s+=vista==='lado'?l([0,y,z],[0,y,z+.1],7,'var(--bferro)'):l([-55,y,z],[55,y,z],4,'var(--bferro)')}
-  if(m.apoio&&vista==='lado')s+=l([0,m.apoio-4,-20],[0,m.apoio-4,20],4,'var(--bferro)');
+/* banco, chão, parede e barra, atrás do boneco. O banco é desenhado encostado no corpo, na inclinação dele */
+function cenarioM(m,vista,cx){
+  const q=quadro(m,0,vista),P=q.P,l=(a,b,w,c)=>`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  if(vista.startsWith('cima'))return m.banco?l([P.quadril[0],P.quadril[1]+30],[P.cabeca[0],P.cabeca[1]-10],66,'var(--bbanco)'):'';
+  let s='';
+  const tudo=[0,.5,1].flatMap(k=>Object.values(quadro(m,k,vista).P));
+  const chao=m.a==='mao'&&m.trave>90?cx[1]+cx[3]-6:Math.max(...tudo.map(p=>p[1]))+10;
+  s+=l([cx[0],chao],[cx[0]+cx[2],chao],3,'var(--line)');
+  if(m.banco&&vista==='lado'){
+    const pe=(x,y)=>l([x,y],[x,chao],9,'var(--bbanco)'),sentado=Math.abs(m.de.p)<45;
+    const dx=P.peito[0]-P.quadril[0],dy=P.peito[1]-P.quadril[1],t=Math.hypot(dx,dy)||1,u=[dx/t,dy/t];
+    let n=[-u[1],u[0]];if(n[0]*q.frente[0]+n[1]*q.frente[1]>0)n=[-n[0],-n[1]];/* o lado das costas */
+    const enc=d=>[P.quadril[0]+u[0]*d+n[0]*34,P.quadril[1]+u[1]*d+n[1]*34];
+    if(sentado){const y=Math.max(P.quadril[1],P.joeD[1])+32,x1=P.quadril[0]-32,x2=P.quadril[0]+Math.max(40,(P.joeD[0]-P.quadril[0])*.7);s+=l([x1,y],[x2,y],16,'var(--bbanco)')+pe(x1+8,y)+pe(x2-8,y);
+      if(Math.abs(m.de.p)>10)s+=l(enc(5),enc(t*1.15),16,'var(--bbanco)')}
+    else{const a=enc(-20),b=enc(t*1.55);s+=l(a,b,17,'var(--bbanco)')+pe(a[0]+u[0]*30,a[1]+u[1]*30)+pe(b[0]-u[0]*30,b[1]-u[1]*30)}
+  }
+  if(m.caixa&&vista==='lado'){const alvo=m.caixa[2]>70?P.maoD:m===MOVS.flexaoDec?P.peD:P.peD,x=alvo[0],y=alvo[1]+12;for(let h=y;h<chao;h+=16)s+=l([x-28,h],[x+28,h],13,'var(--bbanco)')}
+  if(m.parede!==undefined&&vista==='lado'){const x=m===MOVS.parede?P.quadril[0]-42:m===MOVS.parada?P.peD[0]-22:P.maoD[0]+14;s+=l([x,cx[1]+6],[x,chao],9,'var(--bbanco)')}
+  if(m.trave){const y=(P.maoE[1]+P.maoD[1])/2,x=(P.maoE[0]+P.maoD[0])/2;s+=vista==='lado'?l([x,y],[x+.1,y],17,'var(--bferro)'):l([x-105,y],[x+105,y],9,'var(--bferro)')}
+  if(m.apoio&&vista==='lado')s+=l([P.maoD[0]-34,P.maoD[1]+6],[P.maoD[0]+34,P.maoD[1]+6],10,'var(--bferro)');
   return s;
 }
 const cargaDe=nome=>/el.stico/i.test(nome)?'elastico':/polia|pulley|corda|cross|puxada|pulldown|face pull/i.test(nome)?'polia':/kettlebell/i.test(nome)?'kettlebell':/halter|concentrada|martelo|arnold|zottman|garrafa/i.test(nome)?'halter':/barra(?! fixa)|smith|supino reto$|terra$|stiff$|rosca direta$|rosca 21|encolhimento de ombros|agachamento livre/i.test(nome)&&!/na barra$|barra fixa/i.test(nome)?'barra':'';
-const vistasDe=m=>Math.abs(m.de.p)>60&&Math.abs(m.de.p)<150?['lado',m.de.p>0?'cimaB':'cima','frente']:['frente','lado','costas'];
+/* deitado, o desenho mostra de lado e de cima; em pé ou sentado, de frente, de lado e de costas */
+const vistasDe=m=>Math.abs(m.de.p)>60&&Math.abs(m.de.p)<150?['lado',m.de.p>0?'cimaB':'cima']:['frente','lado','costas'];
 /* o enquadramento é calculado uma vez, com as duas posições, para o boneco não ficar pulando de tamanho */
 function quadroDe(m,vista){
-  const c=CAMERAS[vista];let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
-  for(const k of [0,.5,1])for(const p of Object.values(esqueleto(m,k).J)){const x=ponto(p,c.d),y=ponto(p,c.s);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
-  if(!vista.startsWith('cima'))y2=Math.max(y2,0);
-  const w=Math.max(x2-x1+36,90),h=Math.max(y2-y1+36,110),mx=(x1+x2)/2,my=(y1+y2)/2;
-  return [mx-w/2,my-h/2,w,h].map(v=>Math.round(v)).join(' ');
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  for(const k of [0,.5,1])for(const [n,p] of Object.entries(quadro(m,k,vista).P)){const r=n==='cabeca'?34:24;x1=Math.min(x1,p[0]-r);x2=Math.max(x2,p[0]+r);y1=Math.min(y1,p[1]-r);y2=Math.max(y2,p[1]+r)}
+  if(m.trave>90)y2+=30;
+  const w=Math.max(x2-x1,190),h=Math.max(y2-y1,190),mx=(x1+x2)/2,my=(y1+y2)/2;
+  return [mx-w/2,my-h/2,w,h].map(v=>Math.round(v));
 }
 let quadroAnim=0;
 function animar(){
@@ -3777,15 +3839,20 @@ function animar(){
   const caixa=document.getElementById('anim');if(!caixa)return;
   const nome=ui.anima,m=movDe(nome);if(!m)return;
   bonecaF=!!tipoFigura()?.f;
-  const x=todosEx().find(z=>z[1]===nome),musc=musPartes({nome,m:x?.[0]}),carga=cargaDe(nome),vistas=vistasDe(m);
-  caixa.classList.toggle('deitado',vistas[1].startsWith('cima'));
-  caixa.innerHTML=vistas.map(v=>`<figure><svg viewBox="${quadroDe(m,v)}" role="img" aria-label="${esc(nome)}, visto de ${v.replace('B','')}">${cenario(m,v)}<g data-vista="${v}"></g></svg><small>${v==='lado'?'de lado':v.startsWith('cima')?'de cima':'de '+v}</small></figure>`).join('');
-  const grupos=[...caixa.querySelectorAll('g[data-vista]')];let t=0,antes=0,visto=-1;
+  const x=todosEx().find(z=>z[1]===nome),mp=musPartes({nome,m:x?.[0]}),lista=w=>[...new Set(Object.keys(mp).filter(k=>mp[k]===w).map(musNome))];
+  const pri=lista(1),aj=lista(.5),carga=cargaDe(nome),vistas=vistasDe(m),rotulo=v=>v==='lado'?'de lado':v.startsWith('cima')?'de cima':'de '+v;
+  const quadros=vistas.map(v=>quadroDe(m,v));
+  caixa.classList.toggle('deitado',vistas.length===2);
+  caixa.innerHTML=vistas.map((v,i)=>`<figure><svg viewBox="${quadros[i].join(' ')}" role="img" aria-label="${esc(nome)}, visto ${rotulo(v)}">${cenarioM(m,v,quadros[i])}${bonecoMusculos(v,pri,aj)}<g data-carga></g></svg><small>${rotulo(v)}</small></figure>`).join('');
+  const figs=[...caixa.querySelectorAll('svg')].map((el,i)=>({v:vistas[i],cx:quadros[i],partes:[...el.querySelectorAll('g[data-m]')],carga:el.querySelector('g[data-carga]')}));
+  let t=0,antes=0,visto=-1;
   const passo=agora=>{
     if(!caixa.isConnected)return;
     if(antes&&!ui.animaPausa)t+=agora-antes;antes=agora;
     const fase=(t%3200)/3200,k=(1-Math.cos(fase*Math.PI*2))/2;
-    if(Math.abs(k-visto)>.004){visto=k;grupos.forEach(g=>g.innerHTML=desenhaBoneco(m,k,g.dataset.vista,musc,carga))}
+    if(Math.abs(k-visto)>.004){visto=k;for(const f of figs){const q=quadro(m,k,f.v);
+      for(const g of f.partes){const M=q.M[g.dataset.m];if(M)g.setAttribute('transform','matrix('+M.map(n=>n.toFixed(3)).join(' ')+')')}
+      f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}}
     quadroAnim=requestAnimationFrame(passo);
   };
   passo(performance.now());
@@ -3814,21 +3881,21 @@ V.musculos=()=>{
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],mix=!!ui.misturar,sel=(ui.musSel||[]).filter(n=>nomes.includes(n)),m=sel.join(' + ');
   const tipo=tipoFigura(),porBaixo=tipo&&(tipo.estado==='acima'||tipo.estado==='leve')?{...tipo,estado:'medio'}:tipo;
   const parte=([p,d0])=>{const d=molda(d0,porBaixo);if(!p)return `<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
-  const figura=(l,nome)=>`<div><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="21" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
+  const figura=(l,nome)=>`<div><svg viewBox="${tipo?.estado==='acima'?'-14 0 228 420':'0 0 200 420'}" role="img" aria-label="músculos, ${nome}"><ellipse class="pele" cx="100" cy="34" rx="20" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g></svg><small>${nome}</small></div>`;
   const chave=sel.length===1&&Object.keys(MUS_PARTE).find(p=>musNome(p)===sel[0])?.slice(0,3),tem=l=>l.some(([p])=>p&&sel.includes(musNome(p)));
   const lados=m?[tem(FRENTE_NIVEL[nivel()]||FRENTE)&&'de frente',tem(COSTAS_NIVEL[nivel()]||COSTAS)&&'de costas'].filter(Boolean).join(' e '):'';
   if(ui.anima&&movDe(ui.anima)){
     const x=todosEx().find(z=>z[1]===ui.anima),mp=musPartes({nome:ui.anima,m:x?.[0]}),lista=w=>[...new Set(Object.keys(mp).filter(k=>mp[k]===w).map(musNome))],pri=lista(1),aj=lista(.5).filter(n=>!pri.includes(n));
     setTimeout(animar);
     return `<div class="card inteiro" id="quadro_anim"><h2>${esc(ui.anima)}</h2>
-      <div id="anim" class="anim"></div>
+      <div id="anim" class="corpos anim"></div>
       <div class="legenda">${pri.length?`<span><i style="background:#ff8a00"></i>principal: ${pri.join(', ')}</span>`:''}${aj.length?`<span><i style="background:#ffc978"></i>ajuda: ${aj.join(', ')}</span>`:''}</div>
       <div class="row opcoes">${bt('animaPausa',ui.animaPausa?'▶ Continuar':'⏸ Pausar','sm')}${comoFazer(ui.anima).replace('▶ Como fazer','🎬 Ver vídeo')}${bt('animaFecha','✕ Fechar','sm')}</div>
-      <p class="mut">O boneco mostra o caminho do movimento. Para postura e pegada, veja o vídeo.</p></div>
+      <p class="mut">Mostra o caminho do movimento. Para postura e pegada, veja o vídeo.</p></div>
       <div class="card inteiro">${sel.length?listaDoMusculo(sel):''}</div>`;
   }
   const figuraLado=()=>{const parte=([p,d])=>{const n=musNome(p);return `<path class="musc${sel.includes(n)?' alvo':''}" d="${d}" style="fill:color-mix(in srgb,var(--sec) 20%,var(--card))" data-a="musAlvo" data-v="${n}"><title>${n}</title></path>`};
-    return `<div><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, de lado"><g transform="translate(-42 0) scale(1.22 1)"><ellipse class="pele" cx="102" cy="34" rx="18" ry="26"/><path class="pele" d="M118 30L124 42L117 45Z"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></svg><small>de lado</small></div>`};
+    return `<div class="de-lado"><svg viewBox="30 0 230 420" role="img" aria-label="músculos, de lado"><g class="lado" transform="translate(-26 0) scale(1.1 1)"><ellipse class="pele" cx="102" cy="34" rx="18" ry="26"/><path class="pele" d="M118 30L124 42L117 45Z"/>${tipo?.f?`<path class="pele" d="${LADO_CABELO}"/>`:''}<path class="pele" d="${tipo?.f?LADO_CORPO_F:LADO_CORPO}"/>${LADO_TRONCO.map(parte).join('')}<g transform="translate(-45 0) scale(1.5 1)"><path class="pele" d="${LADO_BRACO}"/>${LADO_BRACOS.map(parte).join('')}</g></g></svg><small>de lado</small></div>`};
   return `<div class="card inteiro"><h2>Toque no músculo</h2>
     <div class="modos">${bt('musModo','Um músculo',mix?'':'on','')}${bt('musModo','🔀 Misturar',mix?'on':'','1')}</div>
     <div class="mus-nome${m?' on':''}" aria-live="polite">${m?`<b>${m}</b><span>${[ONDE_FICA[chave],lados&&'veja no boneco '+lados].filter(Boolean).join(' · ')}</span>`:`<span>${mix?'Toque em dois ou mais músculos.':'Toque numa parte do boneco para ver o nome.'}</span>`}</div>
@@ -3843,7 +3910,7 @@ function mapaCorpo(){
   const tipo=tipoFigura();
   const liso=!!S.cfg.cfg?.corpoLiso,gordo=tipo?.estado==='acima',magroPorBaixo=gordo||tipo?.estado==='leve'?{...tipo,estado:'medio'}:tipo;
   const parte=([p,d0])=>{const d=molda(d0,magroPorBaixo);if(!p)return gordo||liso?'':`<path class="neutro" d="${d}"/>`;const n=musNome(p);return `<path class="musc${ui.musculo===n?' sel':''}" d="${d}" style="fill:${(gordo||liso)&&!tot[n]&&ui.musculo!==n?(liso?'transparent;stroke:transparent':'transparent'):cor(n)}" data-a="musculo" data-v="${n}"><title>${n}: ${fmt(tot[n]||0)} séries</title></path>`};
-  const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="-20 0 240 420" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
+  const figura=(l,nome)=>`<div class="${gordo?'liso':''}"><svg viewBox="${gordo?'-14 0 228 420':'0 0 200 420'}" role="img" aria-label="músculos, ${nome}"><g><ellipse class="pele" cx="100" cy="34" rx="${gordo?23:20}" ry="26"/>${tipo?.f?`<path class="pele" d="${CABELO}"/>`:''}<path class="pele" d="${molda(SILHUETA,tipo)}"/><path class="pele" d="${molda(SILHUETA,tipo)}" transform="matrix(-1 0 0 1 200 0)"/><g>${l.map(parte).join('')}</g><g transform="matrix(-1 0 0 1 200 0)">${l.map(parte).join('')}</g>${gordo&&nome==='frente'?'<path class="dobra" d="M62 196C72 214 90 220 100 218C110 220 128 214 138 196"/>':''}</g></svg><small>${nome}</small></div>`;
   const nomes=[...new Set(Object.keys(MUS_PARTE).map(musNome))],m=nomes.includes(ui.musculo)?ui.musculo:'';
   let det='<p class="mut" style="text-align:center">Toque em um músculo para ver os detalhes.</p>';
   if(m){
@@ -3953,7 +4020,7 @@ function bonecoRegioes(cores,costas){
   const lado=suf=>{const id='rg'+(++nRec);
     return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}>${[['braco','b'+suf],['tr','tr'],['perna','p'+suf]].map(([r,k])=>`<clipPath id="${id}${r}"><polygon points="${RECORTE[r]}"/></clipPath><path d="${molda(SILHUETA,tipo)}" fill="${cores[k]}" clip-path="url(#${id}${r})"/>`).join('')}
     ${(costas?COSTAS:FRENTE).map(([,d])=>`<path d="${molda(d,tipo)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`).join('')}</g>`};
-  return `<ellipse cx="100" cy="34" rx="21" ry="26" fill="${CORES_REG.sem}"/>${tipo?.f?`<path d="${CABELO}" fill="${CORES_REG.sem}"/>`:''}${lado('e')}${lado('d')}`;
+  return `<ellipse cx="100" cy="34" rx="20" ry="26" fill="${CORES_REG.sem}"/>${tipo?.f?`<path d="${CABELO}" fill="${CORES_REG.sem}"/>`:''}${lado('e')}${lado('d')}`;
 }
 function figuraSeg(x,pre,f){
   if(!SEGS.some(s=>x[pre+s[0]]))return '';
