@@ -2808,20 +2808,25 @@ function cartaoGasto(dd){
   const fim=`<div style="margin-top:8px">${bt('gasto','Desligar este gráfico','wide')}</div></div>`,b=basal(),peso=pesagens().at(-1)?.peso||num(medicoes().at(-1)?.peso);
   if(!b||!peso)return `<div class="card"><h2>Gasto x ingerido</h2><p class="mut">Para estimar o gasto, preciso do seu peso (aba Peso) e de altura, idade e sexo (em Saúde, Composição).</p>${bt('irPara','Registrar peso','ac wide','peso')}${bt('irPara','Preencher meus dados','wide','bio')}${fim}`;
   const rotina=Math.round(b.v*1.2),ts=treinos();
-  const l=dd.slice(-30).map(x=>({d:x.d,come:x.n?Math.round(x.kcal):0,treino:Math.round(ts.filter(t=>t.data===x.d).reduce((a,t)=>a+gastoTreino(t,peso),0))}));
-  l.forEach(x=>x.gasto=rotina+x.treino);
+  /* atividade é o que entrou por "Registrar atividade" (tem distância ou tempo); o resto é treino */
+  const soma=(d,ativ)=>Math.round(ts.filter(t=>t.data===d&&('km' in t)===ativ).reduce((a,t)=>a+gastoTreino(t,peso),0));
+  const l=dd.slice(-30).map(x=>({d:x.d,come:x.n?Math.round(x.kcal):0,corpo:b.v,rotina:rotina-b.v,forca:soma(x.d,false),ativ:soma(x.d,true)}));
+  l.forEach(x=>{x.treino=x.forca+x.ativ;x.gasto=rotina+x.treino});
   const completos=l.filter(x=>x.come&&x.d<hoje()),saldo=completos.length?Math.round(completos.reduce((a,x)=>a+x.come-x.gasto,0)/completos.length):null;
   const max=Math.max(...l.map(x=>Math.max(x.come,x.gasto))),W=320,H=140,passo=W/l.length,lb=Math.max(1.5,passo*.36);
-  const barra1=(x,v,cor,txt)=>v?`<rect x="${x.toFixed(1)}" y="${(H-v/max*H).toFixed(1)}" width="${lb.toFixed(1)}" height="${(v/max*H).toFixed(1)}" rx="1.5" fill="${cor}"><title>${txt}</title></rect>`:'';
-  const legenda=(cor,t)=>`<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${cor};margin-right:5px"></i>${t}</span>`;
+  const PARTES=[['corpo','#7a8699','Corpo parado'],['rotina','#9085e9','Rotina'],['forca','#d95926','Treino'],['ativ','#199e70','Atividade']],COMEU='#3987e5';
+  const barra=(x,y,v,cor,txt)=>v?`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${lb.toFixed(1)}" height="${Math.max(.8,v/max*H-.8).toFixed(1)}" fill="${cor}"><title>${txt}</title></rect>`:'';
+  const pilha=(x,d)=>{let topo=H;return PARTES.map(([k,cor,n])=>{topo-=d[k]/max*H;return barra(x,topo,d[k],cor,br(d.d)+': '+n.toLowerCase()+' '+d[k]+' kcal')}).join('')};
+  const ponto=cor=>`<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${cor};margin-right:5px"></i>`;
+  const legenda=(cor,t)=>`<span style="white-space:nowrap">${ponto(cor)}${t}</span>`;
   const h=l.at(-1),falta=h.gasto-h.come;
   const agora=`<div class="dica"><b>Hoje</b><div>${h.come?`comeu ${fmt(h.come)} kcal, gasta cerca de ${fmt(h.gasto)} no dia inteiro${h.treino?' (treino '+fmt(h.treino)+')':''}`:`gasta cerca de ${fmt(h.gasto)} kcal no dia inteiro${h.treino?' (treino '+fmt(h.treino)+')':''}. Lance o que comeu para ver a conta`}</div>${h.come?`<div class="big">${falta>=0?'faltam '+fmt(falta):'passou '+fmt(-falta)} kcal</div><div class="mut">${falta>=0?'para empatar com o que gasta':'do que você gasta'}</div>`:''}<div class="grid2" style="margin-top:8px">${bt('gastoAtividade','Registrar atividade')}${bt('irPara','Lançar comida','','comida')}</div></div>`;
   return `<div class="card"><h2>Gasto x ingerido</h2>${agora}
-  ${saldo===null?'<div class="mut">Registre a comida de um dia inteiro para ver o saldo.</div>':`<div><span class="big">${saldo>0?'+':''}${fmt(saldo)} kcal</span> <span class="mut">por dia, ${saldo>0?'comeu a mais do que gastou':'gastou a mais do que comeu'}</span></div>`}
-  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="comido e gasto por dia" style="width:100%;height:auto;margin-top:10px;display:block">${l.map((x,i)=>{const x0=i*passo+(passo-lb*2-1)/2;return barra1(x0,x.come,'var(--act)',br(x.d)+': comeu '+x.come+' kcal')+barra1(x0+lb+1,x.gasto,'var(--sec)',br(x.d)+': gastou '+x.gasto+' kcal')}).join('')}</svg>
+  ${saldo===null?'<div class="mut">Registre a comida de um dia inteiro para ver o saldo.</div>':`<div><span class="big">${saldo>0?'+':''}${fmt(saldo)} kcal</span> <span class="mut">por dia, ${saldo>0?'comeu a mais do que gastou':'gastou a mais do que comeu'} (${completos.length===1?'só 1 dia com comida':completos.length+' dias com comida'})</span></div>`}
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="comido e gasto por dia" style="width:100%;height:auto;margin-top:10px;display:block">${l.map((x,i)=>{const x0=i*passo+(passo-lb*2-1)/2;return barra(x0,H-x.come/max*H,x.come,COMEU,br(x.d)+': comeu '+x.come+' kcal')+pilha(x0+lb+1,x)}).join('')}</svg>
   <div class="row mut" style="justify-content:space-between"><span>${br(l[0].d)}</span><span>${br(l.at(-1).d)}</span></div>
-  <div class="mut" style="display:flex;gap:14px;margin-top:4px">${legenda('var(--act)','Comeu')}${legenda('var(--sec)','Gastou')}</div>
-  ${l.slice(-7).reverse().map(x=>`<div class="list"><div class="grow"><b>${br(x.d)}</b><div class="mut">gastou ${fmt(x.gasto)}${x.treino?' (treino '+fmt(x.treino)+')':''}, ${x.come?'comeu '+fmt(x.come):'sem comida registrada'}</div></div><span class="mut">${x.come?(x.come>x.gasto?'+':'')+fmt(x.come-x.gasto):''}</span></div>`).join('')}
+  <div class="mut" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">${legenda(COMEU,'Comeu')}<span style="white-space:nowrap">Gastou:</span>${PARTES.map(([k,cor,n])=>legenda(cor,n)).join('')}</div>
+  ${l.slice(-7).reverse().map(x=>`<div class="list"><div class="grow"><b>${br(x.d)}: gastou ${fmt(x.gasto)}</b><div class="mut" style="display:flex;flex-wrap:wrap;gap:0 10px">${PARTES.filter(([k])=>x[k]).map(([k,cor,n])=>legenda(cor,n.toLowerCase()+' '+fmt(x[k]))).join('')}</div><div class="mut">${x.come?'comeu '+fmt(x.come):'sem comida registrada'}</div></div><span class="mut">${x.come?(x.come>x.gasto?'+':'')+fmt(x.come-x.gasto):''}</span></div>`).join('')}
   <p class="mut">É uma estimativa, não uma medida: ${fmt(b.v)} kcal do corpo parado (${b.de}), mais 20% da rotina, mais os treinos. O saldo não conta o dia de hoje.</p>${fim}`;
 }
 V.kcal=()=>{
