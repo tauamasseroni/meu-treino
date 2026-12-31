@@ -115,6 +115,7 @@ svg{display:block;width:100%;height:auto}
 #fase{text-align:center;font-weight:600;min-height:1.5em;margin:6px 0 0}
 .corpos.anim.zoom{display:flex;flex-wrap:wrap}.corpos.anim.zoom figure{flex:1 1 150px}.anim figure[hidden]{display:none}
 @media (max-width:600px){.corpos.anim.zoom figure{grid-column:auto}}
+.anim .vidro .pele,.anim .vidro .musc{opacity:.22}.anim .vidro .musc.usa{opacity:.45}
 .anim figure{margin:0;text-align:center;border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}.anim small{color:var(--mut)}
 .corpos.anim svg{width:100%;height:clamp(240px,calc(100vh - 390px),440px);max-height:none}
 .corpos.anim.deitado{grid-template-columns:3fr 2fr}
@@ -3944,6 +3945,55 @@ function focar(figs,m){
     f.el.setAttribute('viewBox',[(x1+x2)/2-w/2,(y1+y2)/2-h/2,w,h].map(Math.round).join(' '));
   }
 }
+/* o contorno do braço e da perna muda junto: incha no meio quando o músculo contrai e afina quando estica.
+   De lado incha mais para o lado onde o músculo fica */
+const PAR=/(-?[\d.]+) (-?[\d.]+)/g;
+function preparaContorno(g,lado){
+  const parte=g.dataset.m.slice(0,-1),o=OSSO[parte],pele=g.querySelector('path.pele');
+  const ms=[...g.querySelectorAll('path[data-g]')],guias=[...ms.filter(e=>e.hasAttribute('data-pri')),...ms.filter(e=>!e.hasAttribute('data-pri'))];
+  if(parte==='tronco')return preparaTronco(g,lado);
+  if(parte==='pe'||!o||!pele||!guias.length)return null;
+  const J=lado?JUNTAS_L:JUNTAS_F,A=J[o[0]],B=J[o[1]],n=Math.hypot(B[0]-A[0],B[1]-A[1]),u=[(B[0]-A[0])/n,(B[1]-A[1])/n],v=[-u[1],u[0]];
+  const pontos=el=>[...el.getAttribute('d').matchAll(PAR)].map(x=>[+x[1],+x[2]]);
+  const P=pontos(pele),c=[0,1].map(i=>P.reduce((a,p)=>a+p[i],0)/P.length),ao=(p,e)=>(p[0]-c[0])*e[0]+(p[1]-c[1])*e[1];
+  const ts=P.map(p=>ao(p,u)),min=Math.min(...ts),max=Math.max(...ts);
+  const M=pontos(guias[0]),desvio=M.reduce((a,p)=>a+ao(p,v),0)/M.length;
+  return {guias:guias.map(e=>e.dataset.g),L:parte&&g.dataset.m.endsWith('D')?-1:1,lado,c,u,v,min,max,lad:lado?Math.sign(desvio):0,
+    ps:[...g.querySelectorAll('path')].map(el=>({el,d:el.getAttribute('d')}))};
+}
+/* no tronco (peito, costas, barriga, bumbum) o contorno estufa na altura de cada músculo que contrai */
+function preparaTronco(g,lado){
+  const ms=[...g.querySelectorAll('path[data-g]')],peles=[...g.querySelectorAll('path.pele')];
+  if(!ms.length||!peles.length)return null;
+  const nums=el=>[...el.getAttribute('d').matchAll(PAR)].map(x=>[+x[1],+x[2]]),media=(P,i)=>P.reduce((a,p)=>a+p[i],0)/P.length;
+  const cx=lado?media(nums(peles[0]),0):100,vistos=new Set();
+  const alvos=ms.filter(e=>!vistos.has(e.dataset.g)&&vistos.add(e.dataset.g)).map(e=>{
+    const P=nums(e),ys=P.map(p=>p[1]);
+    return {g:e.dataset.g,y:media(P,1),h:Math.max(16,(Math.max(...ys)-Math.min(...ys))*.7),s:Math.sign(media(P,0)-cx)||1};
+  });
+  return {tronco:true,lado,cx,alvos,ps:peles.map(el=>({el,d:el.getAttribute('d')}))};
+}
+function inchaContorno(o,m,k){
+  if(o.tronco){
+    const fortes=o.alvos.map(a=>({...a,c:contracao(a.g,m,k,1)})).filter(a=>a.c!==null);
+    for(const p of o.ps){
+      /* no encolhimento o desenho já foi mexido neste quadro: parte dele */
+      const base=m.ombros&&!o.lado?p.el.getAttribute('d'):p.d;
+      p.el.setAttribute('d',base.replace(PAR,(_,x,y)=>{
+        const dx=x-o.cx,s=Math.sign(dx);let push=0;
+        for(const a of fortes){if(s!==a.s)continue;const e=(a.c*(o.lado?14:10)-3)*Math.exp(-(((y-a.y)/a.h)**2));if(Math.abs(e)>Math.abs(push))push=e}
+        return (+x+s*push*Math.min(1,Math.abs(dx)/18)).toFixed(1)+' '+y}));
+    }
+    return;
+  }
+  let c=null;for(const g of o.guias){c=contracao(g,m,k,o.L);if(c!==null)break}
+  if(c===null)return;
+  const amp=c*(o.lado?.8:.45)-.12;
+  for(const {el,d} of o.ps)el.setAttribute('d',d.replace(PAR,(_,x,y)=>{
+    const dx=x-o.c[0],dy=y-o.c[1],t=Math.max(0,Math.min(1,(dx*o.u[0]+dy*o.u[1]-o.min)/(o.max-o.min))),h=dx*o.v[0]+dy*o.v[1];
+    const extra=h*amp*Math.sin(Math.PI*t)*(o.lad&&Math.sign(h)!==o.lad?.3:1);
+    return (+x+o.v[0]*extra).toFixed(1)+' '+(+y+o.v[1]*extra).toFixed(1)}));
+}
 let quadroAnim=0;
 function animar(){
   cancelAnimationFrame(quadroAnim);
@@ -3957,7 +4007,11 @@ function animar(){
   caixa.innerHTML=vistas.map((v,i)=>`<figure><svg viewBox="${quadros[i].join(' ')}" role="img" aria-label="${esc(nome)}, visto ${rotulo(v)}">${cenarioM(m,v,quadros[i])}${bonecoMusculos(v,pri,aj)}<g data-carga></g></svg><small>${rotulo(v)}</small></figure>`).join('');
   const figs=[...caixa.querySelectorAll('svg')].map((el,i)=>({el,v:vistas[i],cx:quadros[i],partes:[...el.querySelectorAll('g[data-m]')],carga:el.querySelector('g[data-carga]')}));
   const usados=figs.flatMap(f=>[...f.el.querySelectorAll('path[data-g]')].map(el=>({el,g:el.dataset.g,L:el.closest('g[data-m]').dataset.m.endsWith('D')?-1:1,pri:el.hasAttribute('data-pri')}))),guia=usados.find(o=>o.pri&&contracao(o.g,m,0,o.L)!==null)||usados.find(o=>o.pri)||usados[0];
+  const inchados=figs.flatMap(f=>f.partes.map(g=>preparaContorno(g,f.v==='lado')).filter(Boolean));
   const fase_=document.getElementById('fase');let cAntes=null;
+  // de lado, o braço que passa na frente do músculo principal vira "vidro", para dar para ver o músculo
+  for(const f of figs)if(f.v==='lado')for(const g of f.el.querySelectorAll('g[data-m="bracoD"],g[data-m="anteD"]'))
+    if(f.el.querySelector('path[data-pri]')&&!g.querySelector('path[data-pri]'))g.classList.add('vidro');
   if(ui.animaZoom)focar(figs,m);
   caixa.classList.toggle('zoom',!!ui.animaZoom);
   let t=0,antes=0,visto=-1;
@@ -3971,6 +4025,7 @@ function animar(){
       f.carga.innerHTML=cargaEm(m,q,f.v,carga,f.cx)}
       for(const f of figs)if(f.v!=='lado'){const c=f.el.querySelector('g[data-m="tronco"] ellipse'),M=f.q.M.tronco;
         const alto=Math.hypot(M[2],M[3]);c.setAttribute('transform',`translate(100 58) scale(1 ${Math.min(2.2,1/(alto||1)).toFixed(3)}) translate(-100 -58)`)}
+      for(const o of inchados)inchaContorno(o,m,k);
       for(const o of usados)moldaMusculo(o,contracao(o.g,m,k,o.L));
       if(guia&&fase_){const c=contracao(guia.g,m,k,guia.L),txt=c===null?'🧱 O músculo fica firme, segurando':cAntes===null||Math.abs(c-cAntes)<.002?fase_.textContent:c>cAntes?'💪 Contraindo: o músculo encurta e faz força':'↔️ Esticando: volte devagar, segurando o peso';
         cAntes=c;if(fase_.textContent!==txt)fase_.textContent=txt}}
