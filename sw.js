@@ -8,7 +8,8 @@ self.addEventListener('fetch',e=>{
   const req=e.request,u=new URL(req.url);
   if(req.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('.mp4'))return;
   if(req.mode==='navigate'){  /* a página: internet primeiro, para pegar as novidades */
-    e.respondWith(fetch(req).then(r=>guardar('./',r)).catch(()=>caches.match('./')));return;
+    /* no-cache: confere com o site se mudou, em vez de usar a cópia de até 10 minutos */
+    e.respondWith(fetch(req.url,{cache:'no-cache'}).then(r=>guardar('./',r)).catch(()=>caches.match('./')));return;
   }
   e.respondWith(caches.match(req).then(achado=>{const rede=fetch(req).then(r=>guardar(req,r)).catch(()=>achado);return achado||rede}));
 });

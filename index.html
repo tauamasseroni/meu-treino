@@ -115,6 +115,12 @@ svg{display:block;width:100%;height:auto}
 #fordem .item.em-ss+.item.em-ss:not(.ss-ini){border-top:1px dashed var(--ss)}
 #fordem .item.em-ss.ss-ini{border-top-width:3px;border-radius:14px 14px 0 0;margin-top:18px}
 #fordem .item.em-ss.ss-fim{border-bottom-width:3px;border-radius:0 0 14px 14px;margin-bottom:18px}
+/* no treino, igual: um superset é uma caixa só */
+#main .card.em-ss{border:0 solid var(--ss);border-left-width:3px;border-right-width:3px;border-radius:0;margin:0;box-shadow:none;background:linear-gradient(color-mix(in srgb,var(--ss) 8%,transparent),color-mix(in srgb,var(--ss) 8%,transparent)),var(--card)}
+#main .card.em-ss::before,#main .card.em-ss::after{display:none}
+#main .card.em-ss:not(.ss-ini){border-top:1px dashed var(--ss)}
+#main .card.em-ss.ss-ini{border-top-width:3px;border-radius:16px 16px 0 0;margin-top:20px}
+#main .card.em-ss.ss-fim{border-bottom-width:3px;border-radius:0 0 16px 16px;margin-bottom:20px}
 .selo-ss{color:var(--ss);font-size:13px;font-weight:600;margin-bottom:6px}
 .selo-ss b{font-size:15px}
 #fordem .item{padding:8px 0;border-top:1px solid var(--line);-webkit-touch-callout:none}
