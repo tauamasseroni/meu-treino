@@ -62,8 +62,15 @@ Em cada exercício: "desc" é o descanso em segundos; "kg" é a carga total suge
     generationConfig: { responseMimeType: "application/json", responseSchema: ESQUEMA },
   });
 
+  // duas voltas pelos modelos: o pico do Google costuma passar em segundos. Nada começa depois de 75 s.
   let status = 0;
-  for (const modelo of MODELOS) {
+  const inicio = Date.now();
+  for (const [vez, modelo] of [...MODELOS, ...MODELOS].entries()) {
+    if (Date.now() - inicio > 75_000) break;
+    if (vez === MODELOS.length) {
+      if (status !== 503 && status !== 429) break;
+      await new Promise((ok) => setTimeout(ok, 6_000));
+    }
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
         method: "POST",

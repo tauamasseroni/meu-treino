@@ -1811,7 +1811,7 @@ function cartaoPrato(){
   ${f.itens&&!manual?perguntasPrato(f.itens):''}
   ${f.itens&&!manual?listaPrato(f.itens):''}
   ${auto&&f.img&&!f.lendo&&f.itens?`<label for="pr_obs" style="margin-top:12px">Quer contar mais alguma coisa?</label><input id="pr_obs" type="text" maxlength="200" value="${esc(f.obs||'')}" placeholder="ex.: pão com manteiga, era meia porção" style="width:100%">${bt('pratoLer','↻ Calcular de novo com isso','wide')}`:''}
-  ${f.erro?`<p style="color:var(--err)" role="alert">${esc(f.erro)}</p>${bt('pratoLer','Tentar de novo','ac wide')}<p class="mut" style="margin-top:12px">Ou use a sua IA:</p>`:''}
+  ${f.erro?`<p style="color:var(--err)" role="alert">${esc(f.erro)}</p>${bt('pratoLer','Tentar de novo','ac wide')}${manual?'<p class="mut" style="margin-top:12px">Ou use a sua IA:</p>':''}`:''}
   ${manual?`<p><b>${auto?1:2}.</b> Mande para a sua IA</p>${bt('pratoEnvia','Enviar foto e pedido','wide'+(!auto&&f.img&&!f.resp?' ac':''))}<p class="mut" id="pr_msg">${esc(f.msg)}</p>
   <p><b>${auto?2:3}.</b> Copie a resposta de lá e cole aqui</p>${bt('pratoCola','📋 Colar resposta','wide')}
   <textarea id="pr_resp" rows="4" aria-label="resposta da IA" placeholder="Arroz branco | 150 | 195 | 4 | 42 | 0" style="width:100%;margin-top:8px">${esc(f.resp)}</textarea>
