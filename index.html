@@ -3229,8 +3229,11 @@ const EXPORTA=[
   lin:exames().filter(x=>x.data>=desde).flatMap(x=>marcadores().filter(([k])=>x.vals?.[k]!==undefined&&x.vals[k]!=='').map(([k,nome,un])=>[x.data,x.lab||'',nome,x.vals[k],un||'']))})],
 ['treinos','Treinos',desde=>({col:['Data','Treino','Exercício','Série','Carga (kg)','Repetições','Distância (km)','Minutos'],
   lin:treinos().filter(t=>t.data>=desde).reverse().flatMap(t=>t.ex?t.ex.flatMap(e=>e.series.map((s,i)=>[t.data,t.nome,e.nome,i+1,num(s.kg),num(s.reps),'',t.dur||''])):[[t.data,t.nome,'','','','',t.km||'',t.seg?Math.round(t.seg/60):'']])})],
-['comida','Alimentação',desde=>({col:['Data','Refeição','Alimento','Porções','Calorias','Proteína (g)','Carboidrato (g)','Gordura (g)'],
-  lin:comidas().filter(x=>x.nome&&x.data>=desde).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id)).map(x=>[x.data,REFEICOES.find(r=>r[0]===x.ref)?.[1]||'',x.nome,x.qtd,x.kcal,d1(x.p),d1(x.c),d1(x.g)])})]];
+['comida','Alimentação',desde=>{
+  const dias={};for(const x of comidas())if(x.nome&&x.data>=desde)(dias[x.data]||=[]).push(x);
+  return {col:['Data','Calorias','Proteína (g)','Carboidrato (g)','Gordura (g)'],
+    lin:Object.keys(dias).sort().map(d=>{const t=totais(dias[d]);return [d,Math.round(t.kcal),d1(t.p),d1(t.c),d1(t.g)]})};
+}]];
 const semVazias=({col,lin})=>{const usa=col.map((_,j)=>lin.some(l=>(l[j]??'')!==''));return {col:col.filter((_,j)=>usa[j]),lin:lin.map(l=>l.filter((_,j)=>usa[j]))}};
 const expDesde=()=>ui.expPer?somaDias(hoje(),1-ui.expPer):'0000';
 const expMarcados=()=>EXPORTA.map(([k,titulo,f])=>({k,titulo,...semVazias(f(expDesde()))})).filter(t=>t.lin.length&&!ui.expFora.includes(t.k));
