@@ -984,10 +984,10 @@ function isoTexto(){
   const c=ui.iso,agora=Date.now();
   return agora<c.ini?{rotulo:'Prepare-se',tempo:String(Math.ceil((c.ini-agora)/1000))}:{rotulo:'Aguente!',tempo:relogio(Math.max(0,Math.ceil((c.ini+c.alvo*1000-agora)/1000)))};
 }
-/* com treino em andamento a tela não apaga sozinha; o celular solta a trava ao sair do app, então pede de novo */
+/* com treino ou pesagem em andamento a tela não apaga sozinha; o celular solta a trava ao sair do app, então pede de novo */
 let tela=null,telaPedida=0;
 function telaLigada(){
-  const quer=treinoSeg(S.draft)!==null&&!document.hidden;
+  const quer=(treinoSeg(S.draft)!==null||pesando())&&!document.hidden;
   if(!quer){tela?.release().catch(()=>{});tela=null;return}
   if((tela&&!tela.released)||Date.now()-telaPedida<3000)return;
   telaPedida=Date.now();
@@ -1628,13 +1628,13 @@ function idadeCorpo(idade,gord,sexo){
   return idade<10?idade:idade+(faixas.find(x=>gord<x[0])?.[1]??5);
 }
 const soma=q=>{let s=0;for(let i=3;i<=18;i++)s+=q[i];return s&0x1F};
-let ble={seq:0,buf:[],falta:0,escr:null,fila:Promise.resolve(),dev:null};
-function quadro(msg){
+let ble={seq:0,buf:[],falta:0,escr:null,fila:Promise.resolve(),dev:null,vez:0};
+function quadroBt(msg){
   const q=new Uint8Array(20);
   q[0]=ble.seq;ble.seq=(ble.seq+1)&0xFF;q[1]=(msg.length-1)&0xFF;
   q.set(msg.slice(0,16),3);q[19]=soma(q);return q;
 }
-const enviarBt=msg=>{const q=quadro(msg);ble.fila=ble.fila.then(()=>ble.escr.writeValueWithResponse(q)).catch(e=>anota('erro ao enviar: '+e.message));return ble.fila};
+const enviarBt=msg=>{const q=quadroBt(msg);ble.fila=ble.fila.then(()=>ble.escr.writeValueWithResponse(q)).catch(e=>anota('erro ao enviar: '+e.message));return ble.fila};
 const anota=t=>{ui.bal.log.push(t);if(ui.bal.log.length>80)ui.bal.log.shift()};
 const perfil=()=>({altura:'',idade:'',sexo:'M',...S.cfg.cfg?.perfil});
 function mensagemPerfil(agora=Date.now()){
@@ -1684,9 +1684,10 @@ const PASSOS={conectando:['Conectando…','Se a balança apagou, pise nela para 
   pesando:['Pesando…','Fique parado.'],
   analisando:['Analisando o corpo…','Não desça e não solte a barra.'],
   pronto:['Medição completa','Pode descer.'],
-  sopeso:['Só veio o peso','Para a gordura e o músculo, suba de novo descalço, segurando a barra até o fim.'],
+  sopeso:['Só veio o peso','Para a gordura e o músculo, tente de novo, descalço e segurando a barra até o fim.'],
   erro:['Não deu certo','Feche o Relax Fit, pise na balança para ligar e tente de novo.']};
-function fase(f){ui.bal.fase=f;mostraBal()}
+const pesando=()=>['conectando','suba','pesando','analisando'].includes(ui.bal.fase);
+function fase(f){ui.bal.fase=f;mostraBal();telaLigada()}
 function mostraBal(){
   const e=$('#bal_status');if(e)e.textContent=ui.bal.status;
   const o=$('#ovl'),f=ui.bal.fase;
@@ -1696,18 +1697,67 @@ function mostraBal(){
     <div class="big">${PASSOS[f][0]}</div>
     ${ui.bal.kg?`<div class="big" style="color:var(--act)">${fmt(ui.bal.kg)} kg</div>`:''}
     <div class="mut">${PASSOS[f][1]}</div>
-    ${bt('fecharBal',fim?'Ver resultado':'Cancelar','ac')}
+    ${f==='pronto'?bt('salvarBalanca','Salvar','ac')+bt('fecharBal','Ver detalhes','')+bt('descartarBalanca','Descartar','')
+      :f==='sopeso'?bt('lerBalanca','Tentar de novo','ac')+bt('salvarBalanca','Salvar só o peso','')+bt('descartarBalanca','Descartar','')
+      :f==='erro'?bt('lerBalanca','Tentar de novo','ac')+(lembrada()?bt('outraBalanca','Procurar a balança na lista',''):'')+bt('fecharBal','Fechar','')
+      :bt('fecharBal','Cancelar','ac')}
     ${bt('som',somLigado()?'🔔 Som ligado':'🔕 Som desligado','sm')}`;
 }
 /* toca quando a medição termina */
 function avisa(){if(somLigado())apito()}
-function soltar(){ble.fila.then(()=>ble.dev?.gatt.disconnect?.())}
-async function conectarBalanca(escolha){
+function soltar(){const d=ble.dev,v=ble.vez;ble.fila.then(()=>{if(v===ble.vez)d?.gatt.disconnect?.()})}
+/* a balança já usada fica guardada neste aparelho, para conectar sem escolher de novo */
+const BAL_MEM='meutreino_balanca';
+const lembrada=()=>{try{return JSON.parse(localStorage.getItem(BAL_MEM))}catch(e){return null}};
+function desligaBal(){
+  ble.vez++;
+  if(ble.dev){ble.dev.ongattserverdisconnected=null;ble.dev.gatt?.disconnect?.()}
+}
+const dorme=ms=>new Promise(ok=>setTimeout(ok,ms));
+/* o aparelho sem lista: o que já está na memória do app, ou o que o navegador deixa reabrir */
+async function balancaDireta(){
+  if(ble.dev)return ble.dev;
+  const m=lembrada();if(!m||!navigator.bluetooth.getDevices)return null;
+  try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===m.id)||null}catch(e){return null}
+}
+/* depois de reabrir o app, o Android precisa "ver" a balança antes de conectar */
+function esperaAnuncio(d){
+  if(!d.watchAdvertisements)return Promise.resolve();
+  return new Promise(ok=>{
+    const ac=new AbortController(),fim=()=>{clearTimeout(t);ac.abort();ok()},t=setTimeout(fim,6000);
+    d.addEventListener('advertisementreceived',fim,{once:true,signal:ac.signal});
+    d.watchAdvertisements({signal:ac.signal}).catch(fim);
+  });
+}
+async function conectarBalanca(lista){
+  const vez=ble.vez,vale=()=>vez===ble.vez&&ui.bal.fase==='conectando';
   try{
-    ble.dev=await escolha;
-    ble.dev.ongattserverdisconnected=()=>{if(['conectando','suba','pesando','analisando'].includes(ui.bal.fase)){ui.bal.status='A conexão caiu antes do fim. Tente de novo.';fase('erro');render()}};
-    ui.bal.status='Conectando a '+(ble.dev.name||'balança')+'…';anota('aparelho: '+ble.dev.name);mostraBal();
-    const serv=await (await ble.dev.gatt.connect()).getPrimaryService(BT_SERV);
+    let d=lista?null:await balancaDireta();
+    const direto=!!d;
+    if(!d){
+      const m=lembrada();
+      ui.bal.status='Escolha a balança na lista…';
+      d=await navigator.bluetooth.requestDevice(m?.nome&&!lista?{filters:[{name:m.nome}],optionalServices:[BT_SERV]}:{acceptAllDevices:true,optionalServices:[BT_SERV]});
+    }
+    if(!vale())return;
+    ble.dev=d;
+    ui.bal.status='Procurando '+(d.name||'a balança')+'… pise nela para ligar.';anota('aparelho: '+d.name+(direto?' (direto)':''));mostraBal();
+    /* a balança pode estar apagada: insiste até a pessoa pisar nela */
+    const limite=Date.now()+40000;let serv;
+    for(;;){
+      try{
+        if(direto&&!d.gatt.connected)await esperaAnuncio(d);
+        if(!vale())return;
+        serv=await (await d.gatt.connect()).getPrimaryService(BT_SERV);break;
+      }catch(e){
+        anota('tentativa: '+e.name+' '+e.message);
+        if(!vale())return;
+        if(Date.now()>limite)throw e;
+        await dorme(1500);
+      }
+    }
+    if(!vale()){d.gatt.disconnect();return}
+    d.ongattserverdisconnected=()=>{if(pesando()){ui.bal.status='A conexão caiu antes do fim. Tente de novo.';fase('erro');render()}};
     ble.seq=0;ble.buf=[];ble.fila=Promise.resolve();
     ble.escr=await serv.getCharacteristic(BT_ESCR);
     for(const id of [BT_VIVO,BT_RES]){
@@ -1716,13 +1766,24 @@ async function conectarBalanca(escolha){
       await c.startNotifications();
     }
     await enviarBt(mensagemPerfil());
+    localStorage.setItem(BAL_MEM,JSON.stringify({id:d.id,nome:d.name||''}));
     ui.bal.status='Conectado. Suba descalço, segurando a barra de mão.';if(ui.bal.fase==='conectando')fase('suba');
   }catch(e){
+    if(vez!==ble.vez)return;
     anota('falha: '+e.name+' '+e.message);
-    ui.bal.status=e.name==='NotFoundError'?'Nenhuma balança escolhida ou o serviço não foi encontrado nela.':'Não consegui conectar. Feche o Relax Fit, suba na balança para ligar e tente de novo.';
-    if(ui.bal.fase)fase(e.name==='NotFoundError'?'':'erro');
+    const desistiu=e.name==='NotFoundError'&&!ble.dev;
+    ui.bal.status=desistiu?'Nenhuma balança escolhida.':'Não consegui conectar. Feche o Relax Fit, suba na balança para ligar e tente de novo.';
+    if(ui.bal.fase)fase(desistiu?'':'erro');
   }
   render();
+}
+function comecaBal(lista){
+  const p=perfil();
+  if(!(num(p.altura)>90&&num(p.idade)>5)){ui.bal.status='Preencha altura e idade primeiro.';return}
+  desligaBal();if(lista)ble.dev=null;
+  try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+  ui.bal={status:'Conectando…',res:null,gramas:0,log:[],kg:0,iguais:0,fase:'conectando'};mostraBal();telaLigada();
+  conectarBalanca(lista);
 }
 function cartaoBalanca(){
   if(window.claude)return '<div class="card mut">A leitura da balança por Bluetooth só funciona na versão do app aberta fora do Claude.</div>';
@@ -1731,9 +1792,10 @@ function cartaoBalanca(){
   return `<div class="card"><h2>Balança Bluetooth</h2>
     <div class="grid3">${campo('p_altura','Altura (cm)',p.altura,'numeric')}${campo('p_idade','Idade',p.idade,'numeric')}<div><label for="p_sexo">Sexo</label><select id="p_sexo"><option value="M" ${p.sexo==='M'?'selected':''}>Masc.</option><option value="F" ${p.sexo==='F'?'selected':''}>Fem.</option></select></div></div>
     ${bt('lerBalanca','📶 Ler da balança','ac wide')}
+    ${lembrada()?`<div style="text-align:center;margin-top:6px">${bt('outraBalanca','Trocar de balança','sm')}</div>`:''}
     <div style="text-align:center;margin-top:6px">${bt('som',somLigado()?'🔔 Som ao terminar: ligado':'🔕 Som ao terminar: desligado','sm')}</div>
     <p class="mut" id="bal_status">${esc(ui.bal.status)}</p>
-    ${r?MED.filter(m=>r[m[0]]).map(m=>`<div class="list"><span>${m[1]}</span><b>${fmt(r[m[0]])}</b></div>`).join('')+bt('salvarBalanca','Salvar medição de hoje','ac wide'):''}
+    ${r?MED.filter(m=>r[m[0]]).map(m=>`<div class="list"><span>${m[1]}</span><b>${fmt(r[m[0]])}</b></div>`).join('')+bt('salvarBalanca',r.gord?'Salvar medição de hoje':'Salvar só o peso de hoje','ac wide')+bt('descartarBalanca','Descartar','wide'):''}
     ${ui.bal.log.length?`<div style="text-align:center;margin-top:6px">${bt('diag','Copiar diagnóstico','sm')}</div><textarea id="diag" hidden></textarea>`:''}</div>`;
 }
 
@@ -3178,17 +3240,12 @@ const A={
     if(!n){$('#m_erro').textContent='Preencha pelo menos um campo.';return false}
     put('corpo',d,o);
   },
-  lerBalanca:()=>{
-    const p=perfil();
-    if(!(num(p.altura)>90&&num(p.idade)>5)){ui.bal.status='Preencha altura e idade primeiro.';return}
-    ble.dev?.gatt.disconnect?.();
-    try{audio=audio||new AudioContext();audio.resume()}catch(e){}
-    ui.bal={status:'Escolha a balança na lista…',res:null,gramas:0,log:[],kg:0,iguais:0,fase:'conectando'};mostraBal();
-    conectarBalanca(navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[BT_SERV]}));
-  },
-  fecharBal:()=>{const andando=!['pronto','sopeso','erro'].includes(ui.bal.fase);ui.bal.fase='';if(andando){ble.dev?.gatt.disconnect?.();ui.bal.status='Medição cancelada.'}mostraBal()},
+  lerBalanca:()=>comecaBal(false),
+  outraBalanca:()=>{localStorage.removeItem(BAL_MEM);comecaBal(true)},
+  fecharBal:()=>{const andando=pesando();ui.bal.fase='';if(andando){desligaBal();ui.bal.status='Medição cancelada.'}mostraBal();telaLigada()},
+  descartarBalanca:()=>{desligaBal();ui.bal.res=null;ui.bal.kg=0;ui.bal.fase='';ui.bal.status='Medição descartada.';mostraBal()},
   som:()=>{put('cfg','cfg',{...S.cfg.cfg,som:!somLigado()});if(somLigado()){try{audio=audio||new AudioContext();audio.resume()}catch(e){}apito()}mostraBal()},
-  salvarBalanca:()=>{const d=hoje();put('corpo',d,{...S.corpo[d],...ui.bal.res,id:d});ui.bal.res=null;ui.bal.status='Salvo ✓'},
+  salvarBalanca:()=>{const d=hoje();put('corpo',d,{...S.corpo[d],...ui.bal.res,id:d});desligaBal();ui.bal.res=null;ui.bal.fase='';ui.bal.status='Salvo ✓';mostraBal()},
   diag:()=>{const t=ui.bal.log.join('\n'),a=$('#diag');const falhou=()=>{a.hidden=false;a.value=t;a.select()};try{navigator.clipboard.writeText(t).then(()=>{ui.bal.status='Diagnóstico copiado.';mostraBal()},falhou)}catch(e){falhou()}return false},
   conta:()=>{if(!nuvemLigada)return false;ui.form='conta'},
   trocaLogin:()=>{ui.email=$('#l_email').value.trim();ui.novo=!ui.novo;ui.erroLogin='';ui.okLogin=''},
