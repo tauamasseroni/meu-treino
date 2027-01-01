@@ -4507,19 +4507,40 @@ function corpoRegioes(f){
 document.addEventListener('change',e=>{if(e.target.id==='corpo_dia'){ui.corpoDia=e.target.value;render()}});
 
 /* comparar duas medições, com as datas que a pessoa escolher */
-function telaComparar(){
-  const l=medicoes(),a=S.corpo[ui.cmpA]?.peso?S.corpo[ui.cmpA]:l[0],b=S.corpo[ui.cmpB]?.peso?S.corpo[ui.cmpB]:l.at(-1),f=faixas();
-  const data=id=>br(id)+'/'+id.slice(2,4),sel=(id,rot,v)=>`<div><label for="${id}">${rot}</label><select id="${id}">${l.slice().reverse().map(y=>`<option value="${y.id}" ${y.id===v?'selected':''}>${data(y.id)}</option>`).join('')}</select></div>`;
-  /* sinal: 1 = subir é bom, -1 = descer é bom, 0 = só informa */
+/* sinal: 1 = subir é bom, -1 = descer é bom, 0 = só informa */
+const linhasCmp=()=>{
   const LINHAS=[['Pontuação',y=>y.score,'',1],['Peso',y=>y.peso,' kg',0],['Gordura corporal',y=>y.gord,' %',-1],['Gordura',y=>kgDe(y,'gkg'),' kg',-1],['Músculo',y=>kgDe(y,'musc'),' kg',1],['Músculo esquelético',y=>kgDe(y,'msk'),' kg',1],['Água',y=>kgDe(y,'agua'),' kg',0],['Proteína',y=>kgDe(y,'prot'),' kg',1],['Gordura visceral',y=>y.visc,'',-1],['Metabolismo basal',y=>y.tmb,' kcal',1],
     ...SEGS.map(([k,n])=>['Músculo: '+n.toLowerCase(),y=>y['sm_'+k],' kg',1]),...SEGS.map(([k,n])=>['Gordura: '+n.toLowerCase(),y=>y['sg_'+k],' kg',-1])];
-  const linhas=LINHAS.map(([n,fn,un,sinal])=>{const x=num(fn(a)),y=num(fn(b));if(!x||!y)return '';const d=Math.round((y-x)*10)/10,cor=!d||!sinal?'var(--mut)':d*sinal>0?CORES_REG.bom:CORES_REG.ruim;
+  return LINHAS;
+};
+function parCmp(){
+  const l=medicoes();
+  return [S.corpo[ui.cmpA]?.peso?S.corpo[ui.cmpA]:l[0],S.corpo[ui.cmpB]?.peso?S.corpo[ui.cmpB]:l.at(-1)];
+}
+/* o que vai para a planilha e para a mensagem: só o que as duas medições têm */
+function tabelaCmp(){
+  const [a,b]=parCmp(),data=x=>br(x.id)+'/'+x.id.slice(2,4);
+  const lin=linhasCmp().map(([n,fn,un])=>{const x=num(fn(a)),y=num(fn(b));return x&&y?[n+(un?' ('+un.trim()+')':''),d1(x),d1(y),d1(y-x)||0]:null}).filter(Boolean);
+  return {titulo:'Comparação '+data(a).replace(/\//g,'-')+' x '+data(b).replace(/\//g,'-'),col:['Indicador',data(a),data(b),'Diferença'],lin,a,b};
+}
+function textoCmp(){
+  const t=tabelaCmp(),[,da,db]=t.col;
+  /* as leituras cruas da balança ajudam a entender um salto de um dia para o outro */
+  const imp=x=>x.imp?.length?x.imp.map(v=>fmt(v)).join(' / '):'não guardadas';
+  return 'Comparação de bioimpedância: '+da+' → '+db+'\n\n'+t.lin.map(([n,x,y,d])=>n+': '+fmt(x)+' → '+fmt(y)+(d?' ('+(d>0?'+':'')+fmt(d)+')':'')).join('\n')
+    +'\n\nLeituras da balança (ohm)\n'+da+': '+imp(t.a)+'\n'+db+': '+imp(t.b);
+}
+function telaComparar(){
+  const l=medicoes(),[a,b]=parCmp(),f=faixas();
+  const data=id=>br(id)+'/'+id.slice(2,4),sel=(id,rot,v)=>`<div><label for="${id}">${rot}</label><select id="${id}">${l.slice().reverse().map(y=>`<option value="${y.id}" ${y.id===v?'selected':''}>${data(y.id)}</option>`).join('')}</select></div>`;
+  const linhas=linhasCmp().map(([n,fn,un,sinal])=>{const x=num(fn(a)),y=num(fn(b));if(!x||!y)return '';const d=Math.round((y-x)*10)/10,cor=!d||!sinal?'var(--mut)':d*sinal>0?CORES_REG.bom:CORES_REG.ruim;
     return `<div class="list"><span class="grow">${n}<div class="mut">${txt1(x)}${un} → ${txt1(y)}${un}</div></span><b style="color:${cor}">${d>0?'▲ +':d<0?'▼ ':''}${d?txt1(d):'igual'}</b></div>`}).join('');
   const figura=(x,pre)=>{const cores=Object.fromEntries(SEGS.map(([k])=>[k,CORES_REG[notaRegiao(pre,k,x[pre+k],f).n]]));
     return `<figure style="margin:0;flex:1;min-width:0;text-align:center"><svg viewBox="0 0 200 430" style="width:100%;max-width:170px;height:auto" role="img" aria-label="corpo em ${data(x.id)}">${bonecoRegioes(cores,false)}</svg><figcaption class="mut">${data(x.id)}</figcaption></figure>`};
   return `<div class="card"><h2>Comparar medições</h2><div class="grid2">${sel('cmp_a','Antes',a.id)}${sel('cmp_b','Depois',b.id)}</div></div>
   ${['sm_','sg_'].filter(p=>SEGS.some(s=>a[p+s[0]]||b[p+s[0]])).map(p=>`<div class="card"><h2>${SEG_TIT[p]}</h2><div style="display:flex;gap:10px">${figura(a,p)}${figura(b,p)}</div></div>`).join('')}
   <div class="card"><h2>O que mudou</h2>${a.id===b.id?'<div class="mut">Escolha duas datas diferentes.</div>':linhas}<p class="mut" style="margin-top:6px">Verde: mudou para melhor. Vermelho: para pior.</p></div>
+  ${a.id===b.id?'':`<div class="card"><h2>Exportar</h2>${bt('cmpEnviar','📤 Enviar comparação','ac wide')}${bt('cmpXlsx','💾 Baixar planilha do Excel','wide')}<p class="mut" id="cmp_msg"></p></div>`}
   ${bt('voltar','Fechar','ac wide')}`;
 }
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='cmp_a'||id==='cmp_b'){ui[id==='cmp_a'?'cmpA':'cmpB']=e.target.value;render()}});
@@ -5328,6 +5349,16 @@ V.exportar=()=>{
 const arquivoXlsx=()=>new File([planilha(expMarcados())],'meu-treino-'+hoje()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 Object.assign(ACOES,{
   expPer:v=>{ui.expPer=+v},
+  cmpEnviar:()=>{
+    const t=textoCmp(),aviso=m=>{$('#cmp_msg').textContent=m};
+    const copia=()=>navigator.clipboard.writeText(t).then(()=>aviso('Copiado. Agora é só colar na conversa.'),()=>aviso('Não consegui copiar. Baixe a planilha e anexe.'));
+    if(navigator.share)navigator.share({text:t}).catch(e=>{if(e.name!=='AbortError')copia()});else copia();
+    return false;
+  },
+  cmpXlsx:()=>{
+    const f=new File([planilha([tabelaCmp()])],'comparacao-'+hoje()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),l=document.createElement('a');
+    l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);$('#cmp_msg').textContent='Planilha baixada.';return false;
+  },
   expItem:v=>{ui.expFora=ui.expFora.includes(v)?ui.expFora.filter(x=>x!==v):[...ui.expFora,v]},
   expPdf:()=>{ui.form='papel';$('#main').scrollTop=0},
   expXlsx:()=>{const f=arquivoXlsx(),l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),4000);$('#exp_msg').textContent='Planilha baixada.';return false},
