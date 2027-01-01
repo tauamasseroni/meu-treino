@@ -4475,13 +4475,18 @@ function notaRegiao(pre,k,v,f){
   if(pre==='sm_'){const min=braco?80:90,max=braco?160:110;return {pct,n:pct>=min?'bom':pct>=min-5?'neutro':'ruim',txt:pct>max?'Alto':pct>=min?'Saudável':'Baixo'}}
   return {pct,n:pct>160?'ruim':pct<80?'neutro':'bom',txt:pct>160?'Alto':pct<80?'Baixo':'Saudável'};
 }
-const RECORTE={tr:'100,60 134,60 134,82 141,126 150,216 100,216',braco:'134,60 214,60 214,262 162,262 150,216 141,126 134,82',perna:'100,216 150,216 162,262 162,430 100,430'};
+/* os recortes passam das bordas de propósito: o desfoque só mistura as cores onde uma parte encontra a outra */
+const RECORTE={tr:'70,20 134,20 134,82 141,126 150,216 70,216',braco:'134,20 240,20 240,300 166,300 162,262 150,216 141,126 134,82',perna:'70,216 150,216 162,262 166,300 240,300 240,450 70,450'};
 let nRec=0;
 /* o desenho: braço e perna "e" à esquerda, como nos relatórios */
-function bonecoRegioes(cores,costas){
+/* as cores passam de uma parte para a outra em degradê. Na gordura, o tronco é mais forte na barriga e vai
+   sumindo até o peito: a balança mede o tronco inteiro, isso é só o lugar onde ela costuma se juntar. */
+function bonecoRegioes(cores,costas,gord){
   const t0=tipoFigura(),tipo=t0&&{...t0,estado:'medio'};
-  const lado=suf=>{const id='rg'+(++nRec);
-    return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}>${[['braco','b'+suf],['tr','tr'],['perna','p'+suf]].map(([r,k])=>`<clipPath id="${id}${r}"><polygon points="${RECORTE[r]}"/></clipPath><path d="${molda(SILHUETA,tipo)}" fill="${cores[k]}" clip-path="url(#${id}${r})"/>`).join('')}
+  const lado=suf=>{const id='rg'+(++nRec),area=(r,cor)=>`<polygon points="${RECORTE[r]}" fill="${cor}"/>`;
+    return `<g ${suf==='e'?'transform="matrix(-1 0 0 1 200 0)"':''}><clipPath id="${id}c"><path d="${molda(SILHUETA,tipo)}"/></clipPath><filter id="${id}f" filterUnits="userSpaceOnUse" x="40" y="0" width="220" height="460" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="8"/></filter>
+    ${gord?`<radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="100" cy="188" r="100"><stop offset=".28" stop-color="${cores.tr}"/><stop offset=".85" stop-color="${cores.tr}" stop-opacity=".22"/></radialGradient>`:''}
+    <g clip-path="url(#${id}c)"><g filter="url(#${id}f)">${area('braco',cores['b'+suf])}${area('perna',cores['p'+suf])}${gord?area('tr',CORES_REG.sem)+area('tr',`url(#${id}g)`):area('tr',cores.tr)}</g></g>
     ${(costas?COSTAS:FRENTE).map(([,d])=>`<path d="${molda(d,tipo)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`).join('')}</g>`};
   return `<ellipse cx="100" cy="34" rx="20" ry="26" fill="${CORES_REG.sem}"/>${tipo?.f?`<path d="${CABELO}" fill="${CORES_REG.sem}"/>`:''}${lado('e')}${lado('d')}`;
 }
@@ -4493,7 +4498,7 @@ function figuraSeg(x,pre,f){
     return `<path class="fio" d="M${tx} ${y+8}H${lado<0?8:192}L${xp} ${k==='tr'?165:py}"/><circle cx="${xp}" cy="${k==='tr'?165:py}" r="4" fill="#fff"/>
     <text x="${tx}" y="${y}" text-anchor="${a}" class="vl">${txt1(x[pre+k])} kg</text>${n.txt?`<text x="${tx}" y="${y+27}" text-anchor="${a}" class="rt">${fmt(Math.round(n.pct*10)/10)}%</text><text x="${tx}" y="${y+46}" text-anchor="${a}" class="rt" style="fill:${cores[k]};font-weight:700">${n.txt}</text>`:''}`}).join('');
   const selo=(cx,t)=>`<circle cx="${cx}" cy="34" r="17" fill="none" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="41" text-anchor="middle" class="rt">${t}</text>`;
-  return `<div class="card"><h2>${SEG_TIT[pre]}</h2>${chips('vista',[[0,'Frente'],[1,'Costas']],ui.costas?1:0)}<svg viewBox="-88 0 376 430" class="holo" style="max-width:100%" role="img" aria-label="${SEG_TIT[pre]}">${selo(40,'E')}${selo(160,'D')}${bonecoRegioes(cores,ui.costas)}${chama}</svg>
+  return `<div class="card"><h2>${SEG_TIT[pre]}</h2>${chips('vista',[[0,'Frente'],[1,'Costas']],ui.costas?1:0)}<svg viewBox="-88 0 376 430" class="holo" style="max-width:100%" role="img" aria-label="${SEG_TIT[pre]}">${selo(40,'E')}${selo(160,'D')}${bonecoRegioes(cores,ui.costas,pre==='sg_')}${chama}</svg>
     <div class="mut" style="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center">${[['bom','bom'],['neutro',pre==='sm_'?'quase lá':'baixa'],['ruim',pre==='sm_'?'abaixo':'alta']].map(([k,r])=>`<span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${CORES_REG[k]};margin-right:6px"></i>${r}</span>`).join('')}</div>
     <p class="mut" style="margin-top:6px">${f?'Os valores por parte e as porcentagens são estimativas do app, feitas com a leitura da balança e a sua altura e sexo.':'Preencha altura e sexo no perfil para as cores aparecerem.'}</p></div>`;
 }
@@ -4571,7 +4576,7 @@ function telaComparar(){
   const linhas=linhasCmp().map(([n,fn,un,sinal,k])=>{const x=num(fn(a)),y=num(fn(b));if(!x||!y)return '';const d=Math.round((y-x)*10)/10,normal=oscila(k,d,diasEntre(a.id,b.id)),cor=!d||!sinal||normal?'var(--mut)':d*sinal>0?CORES_REG.bom:CORES_REG.ruim;
     return `<div class="list"><span class="grow">${n}<div class="mut">${txt1(x)}${un} → ${txt1(y)}${un}</div></span><b style="color:${cor}">${d>0?'▲ +':d<0?'▼ ':''}${d?txt1(d):'igual'}${normal?'<div class="mut" style="font-weight:400;text-align:right">oscilação normal</div>':''}</b></div>`}).join('');
   const figura=(x,pre)=>{const cores=Object.fromEntries(SEGS.map(([k])=>[k,CORES_REG[notaRegiao(pre,k,x[pre+k],f).n]]));
-    return `<figure style="margin:0;flex:1;min-width:0;text-align:center"><svg viewBox="0 0 200 430" style="width:100%;max-width:170px;height:auto" role="img" aria-label="corpo em ${data(x.id)}">${bonecoRegioes(cores,false)}</svg><figcaption class="mut">${data(x.id)}</figcaption></figure>`};
+    return `<figure style="margin:0;flex:1;min-width:0;text-align:center"><svg viewBox="0 0 200 430" style="width:100%;max-width:170px;height:auto" role="img" aria-label="corpo em ${data(x.id)}">${bonecoRegioes(cores,false,pre==='sg_')}</svg><figcaption class="mut">${data(x.id)}</figcaption></figure>`};
   return `<div class="card"><h2>Comparar medições</h2><div class="grid2">${sel('cmp_a','Antes',a.id)}${sel('cmp_b','Depois',b.id)}</div></div>
   ${['sm_','sg_'].filter(p=>SEGS.some(s=>a[p+s[0]]||b[p+s[0]])).map(p=>`<div class="card"><h2>${SEG_TIT[p]}</h2><div style="display:flex;gap:10px">${figura(a,p)}${figura(b,p)}</div></div>`).join('')}
   <div class="card"><h2>O que mudou</h2>${a.id===b.id?'<div class="mut">Escolha duas datas diferentes.</div>':linhas}<p class="mut" style="margin-top:6px">Verde: mudou para melhor. Vermelho: para pior. Cinza: oscilação normal da balança.</p></div>
