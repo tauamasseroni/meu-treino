@@ -2312,6 +2312,7 @@ function telaAdicionar(){
     <p class="mut" style="margin:8px 0">${escuta?'Pode falar agora.':'Ex.: “200 gramas de picanha, 4 colheres de arroz e um suco de laranja”'}</p>
     <textarea id="al_texto" aria-label="o que você comeu" placeholder="o que você falar aparece aqui, ou digite">${esc(ui.texto)}</textarea>
     <p class="mut" id="al_msg">${esc(ui.voz||'')}</p><div id="al_prev">${previaComida()}</div></div>
+  ${lancadosComida()}
   ${ui.sel?cartaoPorcao():''}
   ${nivelComida()==='moderado'?cartaoPratos():''}
   <div class="card"><label for="al_busca">Buscar alimento</label><input id="al_busca" placeholder="arroz, frango, banana…" value="${esc(ui.busca)}" autocomplete="off"><div style="margin-top:8px">${filtrosComida()}</div><div id="al_lista">${listaAlimentos()}</div></div>
@@ -2358,7 +2359,8 @@ const UNID='(colher(?:es)?|fatias?|unidades?|conchas?|copos?|files?|pedacos?|dos
 const QTD=new RegExp('(\\d+(?:\\.\\d+)?|'+Object.keys(NUMS).join('|')+')\\s*(kg|quilos?|g\\b|gramas?|ml\\b)?\\s*(?:e meia?\\s*)?(?:'+UNID+')?(?:\\s+(?:de|do|da)\\b(?:\\s+(?:sopa|cha)\\b(?:\\s+de\\b)?)?)?\\s*$');
 const raiz=u=>u.startsWith('colher')?'colher':u.startsWith('porc')?'porc':u.replace(/s$/,'');
 function lerAlimentos(texto){
-  let t=' '+semAcento(texto).replace(/(\d),(\d)/g,'$1.$2').replace(/-/g,' ').replace(/meia duzia( de)?/g,'6').replace(/\s+/g,' ')+' ';
+  let t=' '+semAcento(texto).replace(/(\d),(\d)/g,'$1.$2').replace(/-/g,' ').replace(/meia duzia( de)?/g,'6')
+    .replace(/\bscoops?( de)? whey( protein)?\b/g,'doses de whey').replace(/\bscoops?\b(?!\s+de\b)/g,'doses de whey').replace(/\bscoops?\b/g,'doses').replace(/\s+/g,' ')+' ';
   let ref='';
   for(const [k,re] of [['cafe',/\b(no|de|para o|pro) cafe da manha\b|\bcafe da manha\b/],['almoco',/\b(no|de) almoco\b|\balmocei\b|\balmoco\b/],['lanche',/\b(no|de) lanche( da tarde)?\b|\blanchei\b/],['jantar',/\b(no|de) jantar\b|\bjantei\b|\bjanta\b|\bjantar\b/]])
     if(re.test(t)){ref=ref||k;t=t.replace(re,' , ')}
@@ -2571,12 +2573,26 @@ function ouvirComida(){
   try{r.start()}catch(e){escuta=null;ui.voz='Não consegui ligar o microfone.'}
 }
 function calarComida(){if(escuta){const r=escuta;escuta=null;r.onresult=null;r.abort()}}
+/* o que foi entendido do texto, com os ajustes feitos na prévia (quantidade, ou 0 para tirar) */
+function lidosComida(){
+  const {achados,perdidos}=lerAlimentos(ui.texto),soma=new Map();
+  achados.forEach(([a,q])=>soma.set(a.nome,[a,(soma.get(a.nome)?.[1]||0)+q]));
+  const itens=[...soma.values()].map(([a,q])=>[a,ui.aj?.[a.nome]??q]).filter(x=>x[1]>0);
+  return {itens,perdidos};
+}
 function previaComida(){
   if(!ui.texto.trim())return '';
-  const {achados,perdidos}=lerAlimentos(ui.texto);
-  return achados.map(([a,q])=>`<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${fmt(q)}× ${esc(a.porcao)}</div></div><span class="mut">${Math.round(a.kcal*q)} kcal</span></div>`).join('')
+  const {itens,perdidos}=lidosComida();
+  return itens.map(([a,q],i)=>`<div class="list"><div class="grow">${esc(a.nome)}<div class="mut">${fmt(q)}× ${esc(a.porcao)} · ${Math.round(a.kcal*q)} kcal</div></div>${bt('prevQtd','−','sm',i+'|-0.5')}${bt('prevQtd','+','sm',i+'|0.5')}${bt('prevTira','✕','sm danger',i)}</div>`).join('')
     +(perdidos.length?`<p class="mut" style="margin-top:6px">Não reconheci: ${esc(perdidos.join(', '))}</p>`:'')
-    +(achados.length?bt('lerComida','✓ Está certo, adicionar','ac wide'):'');
+    +(itens.length?bt('lerComida','✓ Adicionar '+Math.round(itens.reduce((t,[a,q])=>t+a.kcal*q,0))+' kcal','ac wide'):'');
+}
+/* o que já está nesta refeição, logo abaixo, para conferir e corrigir sem sair da tela */
+function lancadosComida(){
+  const l=doDia(ui.data).filter(x=>x.ref===ui.ref);
+  if(!l.length)return '';
+  const t=totais(l);
+  return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Já lançado</h2><span class="mut">${Math.round(t.kcal)} kcal · ${fmt(Math.round(t.p))} g prot.</span></div>${l.map(linhaComida).join('')}</div>`;
 }
 /* o que já foi lançado: tocar para corrigir a quantidade, a refeição ou os números */
 function linhaComida(x){
@@ -2810,7 +2826,7 @@ const ACOES={
   iniciar:v=>{S.tab='treinar';A.comecar(v)},
   mais:()=>{ui.mais=!ui.mais},
   maisComida:()=>{ui.data=hoje();A.novaComida?A.novaComida(refAgora()):ACOES.novaComida(refAgora())},
-  novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz=''},
+  novaComida:v=>{if(S.tab!=='comida')ui.data=hoje();S.tab='comida';ui.form='comida';ui.ref=v;ui.sel='';ui.busca='';ui.texto='';ui.voz='';ui.aj={};ui.com=null},
   fotoPrato:v=>{calarComida();ui.form='prato';ui.ref=v||refAgora();ui.prato={img:'',resp:'',msg:'',itens:null,lendo:false,erro:''}},
   pratoLer:()=>{lerFotoPrato();return false},
   fotoTira:v=>{trocarFotos((ui.prato.fotos||[]).filter((_,i)=>i!==+v));return false},
@@ -2848,13 +2864,14 @@ const ACOES={
   confirmar:()=>{const a=todosAlimentos().find(x=>x.nome===ui.sel),g=num($('#al_gramas')?.value||''),base=baseDe(a.nome);addComida(a,base&&g>0&&g<=5000?g/base:ui.qtd);ui.sel='';ui.busca='';aviso(a.nome+' adicionado')},
   lerComida:()=>{
     calarComida();
-    const {achados,perdidos}=lerAlimentos(ui.texto);
-    if(!achados.length){ui.voz='Não reconheci nenhum alimento. Tente a busca.';return}
-    achados.forEach(([x,q])=>addComida(x,q));
-    aviso(achados.length+(achados.length>1?' itens adicionados':' item adicionado'));
-    ui.texto=perdidos.join(', ');ui.voz=perdidos.length?'Não reconheci o que ficou no campo.':'';
-    if(!perdidos.length)ui.form=null;
+    const {itens,perdidos}=lidosComida();
+    if(!itens.length){ui.voz='Não reconheci nenhum alimento. Tente a busca.';return}
+    itens.forEach(([x,q])=>addComida(x,q));
+    aviso(itens.length+(itens.length>1?' itens adicionados':' item adicionado'));
+    ui.texto=perdidos.join(', ');ui.voz='';ui.aj={};
   },
+  prevQtd:v=>{const [i,d]=v.split('|'),[a,q]=lidosComida().itens[i];(ui.aj||={})[a.nome]=Math.max(.5,Math.round((q+ +d)*10)/10)},
+  prevTira:v=>{const [a]=lidosComida().itens[v];(ui.aj||={})[a.nome]=0},
   cat:v=>{ui.cat=v;ui.busca=''},
   favorito:v=>{const f=favoritos();put('cfg','cfg',{...S.cfg.cfg,favoritos:f.includes(v)?f.filter(x=>x!==v):[...f,v]})},
   pedeCombo:v=>{ui.salvando=v},
@@ -2919,7 +2936,7 @@ const ACOES={
 };
 document.addEventListener('input',e=>{
   if(e.target.id==='al_busca'){ui.busca=e.target.value;$('#al_lista').innerHTML=listaAlimentos()}
-  if(e.target.id==='al_texto'){ui.texto=e.target.value;const {ref}=lerAlimentos(ui.texto);
+  if(e.target.id==='al_texto'){ui.texto=e.target.value;if(!ui.texto.trim())ui.aj={};const {ref}=lerAlimentos(ui.texto);
     if(ref&&ref!==ui.ref){ui.ref=ref;document.querySelectorAll('[data-a="qualRef"]').forEach(b=>b.classList.toggle('ac',b.dataset.v===ref))}
     $('#al_prev').innerHTML=previaComida()}
 });
