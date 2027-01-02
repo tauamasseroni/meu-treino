@@ -13,9 +13,13 @@
 :root{--bg:#05080f;--card:#0c1422;--line:#1c2b42;--txt:#e8f2ff;--mut:#7f95b2;--ac:#22e4ff;--acx:#04222b;--err:#ff5f7a;--act:#22e4ff;--sec:#7c6cff;--secx:#06222c}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.dia-sel{flex:1;text-align:center;border-radius:12px;padding:6px 8px;background:var(--ac);color:var(--acx)}
-.dia-sel b{display:block;font-size:22px;line-height:1.15}.dia-sel small{font-size:13px;opacity:.85}
-.dia-sel.outro{background:#f59e0b;color:#1a1200}
+.dia-sel{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:12px}
+.dia-sel .cal-dia{width:58px;border-radius:10px;overflow:hidden;background:#fff;color:#111;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.35);border:1px solid var(--line)}
+.dia-sel .cal-dia small{display:block;background:#dc2626;color:#fff;font-size:12px;font-weight:700;padding:1px 0 2px}
+.dia-sel .cal-dia b{display:block;font-size:28px;line-height:1.25}
+.dia-sel .dt b{display:block;font-size:28px;line-height:1.1;color:var(--txt)}.dia-sel .dt small{display:block;font-size:14px;color:var(--mut)}
+.dia-sel.outro .cal-dia small{background:#f59e0b;color:#1a1200}.dia-sel.outro .cal-dia{outline:3px solid #f59e0b}.dia-sel.outro .dt b{color:#f59e0b}
+.btn.seta-dia{width:46px;flex:none;padding-left:0;padding-right:0}.btn.seta-dia:disabled{opacity:.25}
 .aviso-dia{display:flex;align-items:center;gap:10px;background:#f59e0b;color:#1a1200;border-radius:12px;padding:8px 10px;margin-bottom:10px}
 .aviso-dia span{flex:1;font-weight:700;line-height:1.25}.aviso-dia .btn{background:#1a1200;color:#fff;border-color:#1a1200;margin:0}
 #app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
@@ -3054,13 +3058,12 @@ function comidaSimples(d){
   return `<div class="inteiro"><p class="mut" style="margin:0 2px 10px">Normal é um prato ou lanche do seu costume, sem repetir.</p><div class="refs">`+REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+`</div><div class="tres">`+cartaoExtras(d)+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias, com ${Math.round(Array.from({length:7},(_,i)=>totalExtras(marcas(somaDias(hoje(),-i)).extras)).reduce((a,b)=>a+b,0))} kcal em extras.</div></div></div>`;
 }
 const nomeDia=d=>d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}).replace(/^./,c=>c.toUpperCase());
-const diaMes=d=>new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
 const avisoDia=()=>ui.data===hoje()?'':`<div class="aviso-dia"><span>⚠️ Você está em ${nomeDia(ui.data).toLowerCase()}, ${br(ui.data)}</span>${bt('diaHoje','Ir para hoje','sm')}</div>`;
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='prato')return cartaoPrato();
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
-  return `<div class="inteiro"><div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<div class="dia-sel${d===hoje()?'':' outro'}"><b>${nomeDia(d)}</b><small>${diaMes(d)}</small></div>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
+  return `<div class="inteiro"><div class="row" style="margin-bottom:10px">${bt('dia','‹','seta-dia',-1)}<div class="dia-sel${d===hoje()?'':' outro'}"><span class="cal-dia"><small>${new Date(d+'T12:00').toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small><b>${d.slice(8)}</b></span><span class="dt"><b>${nomeDia(d)}</b><small>${new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'})}</small></span></div><button class="btn seta-dia" data-a="dia" data-v="1" aria-label="dia seguinte" ${d<hoje()?'':'disabled'}>›</button></div>
   ${d===hoje()?'':`<div style="margin-bottom:10px">${bt('diaHoje','↩ Voltar para hoje','ac wide')}</div>`}<div style="margin-bottom:10px">${escolheComida()}</div></div>
   ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${macros(t,m)}${nivelComida()!=='avancado'?'':`
