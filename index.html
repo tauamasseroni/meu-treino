@@ -468,6 +468,13 @@ body:has(#mais .fab) main{padding-bottom:84px}
 .card.fechado h2.dobra::after{content:'▸'}
 .card.fechado>:not(:first-child){display:none!important}
 .card.fechado>h2:first-child{margin-bottom:0}
+.so-fechado{display:none}
+.card.fechado>.so-fechado{display:grid!important;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:10px;text-align:center}
+.so-fechado span{border:1px solid var(--line);border-radius:10px;padding:6px 2px}
+.so-fechado b{display:block;font-size:1.15em}.so-fechado small{color:var(--mut)}
+.ref-cab{cursor:pointer;gap:8px}
+.ref-cab:has(.dobra-btn) h2.dobra::after{display:none}
+.dobra-btn::after{content:'▴';font-size:1.5em;line-height:1}.card.fechado .dobra-btn::after{content:'▾'}
 @media print{.card.fechado>*{display:revert!important}}
 .item-com{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}.item-com span{display:block}
 </style>
@@ -1273,7 +1280,10 @@ function dobrar(h){
   localStorage.setItem('meutreino_fechados',JSON.stringify([...f]));
   h.closest('.card').classList.toggle('fechado',f.has(k));h.setAttribute('aria-expanded',!f.has(k));
 }
-document.addEventListener('click',e=>{const h=e.target.closest('h2.dobra');if(h&&!e.target.closest('button'))dobrar(h)});
+document.addEventListener('click',e=>{
+  const cab=e.target.closest('.ref-cab'),h=cab?cab.querySelector('h2.dobra'):e.target.closest('h2.dobra');
+  if(h&&(e.target.closest('.dobra-btn')||!e.target.closest('button')))dobrar(h);
+});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('h2.dobra')){e.preventDefault();dobrar(e.target)}});
 function render(){
   const y=$('#main').scrollTop;
@@ -3038,6 +3048,8 @@ function linhaComida(x){
     ${nivelComida()!=='avancado'?bt('comAbre','Pronto','ac wide',x.id):`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${campo('ed_kcal','Calorias',x.kcal,'numeric')}${campo('ed_p','Proteína (g)',x.p,'decimal')}${campo('ed_c','Carboidrato (g)',x.c,'decimal')}${campo('ed_g','Gordura (g)',x.g,'decimal')}</div>
     <div style="margin-top:8px">${bt('comSalva','Salvar','ac wide')}</div>`}</div>`;
 }
+/* refeição minimizada: só os totais */
+const totalRef=t=>`<div class="so-fechado">${[['Proteína',t.p],...(nivelComida()==='avancado'?[['Carbo',t.c],['Gordura',t.g]]:[])].map(([n,v])=>`<span><b>${Math.round(v)} g</b><small>${n}</small></span>`).join('')}</div>`;
 const NIVEIS_COMIDA=[['simples','Simples'],['moderado','Moderado'],['avancado','Avançado']];
 const COMIDA_DIZ={simples:'Um toque por refeição, sem anotar alimentos.',moderado:'Pratos e porções prontas, sem pesar nada.',avancado:'Registro exato: peso em gramas, carboidrato, gordura e metas.'};
 const escolheComida=()=>`${chips('nivelComida',NIVEIS_COMIDA,nivelComida())}<div class="mut">${COMIDA_DIZ[nivelComida()]} Vale só para a comida.</div>`;
@@ -3070,8 +3082,8 @@ V.comida=()=>{
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div>`}</div>
   <div class="card">${barra('Água',agua(d),m.agua,'ml')}<div class="grid3" style="margin-top:10px">${bt('agua','−250','',-250)}${bt('agua','+250 ml','ac',250)}${bt('agua','+500 ml','',500)}</div></div>
   ${REFEICOES.map(([k,r])=>{const l=itens.filter(x=>x.ref===k),ontem=doDia(somaDias(d,-1)).filter(x=>x.ref===k);
-    return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">${r}</h2><span class="mut">${l.length?Math.round(totais(l).kcal)+' kcal':''}</span>${bt('novaComida','+','ac sm',k)}</div>
-    ${l.map(linhaComida).join('')}
+    return `<div class="card"><div class="row ref-cab"><h2 class="grow" style="margin:0">${r}</h2><span class="mut">${l.length?Math.round(totais(l).kcal)+' kcal':''}</span>${l.length?`<button class="btn sm dobra-btn" aria-label="minimizar ou abrir ${r}"></button>`:''}${bt('novaComida','+','ac sm',k)}</div>
+    ${l.length?totalRef(totais(l)):''}${l.map(linhaComida).join('')}
     ${!l.length&&ontem.length?bt('repetir','↻ Repetir o de ontem','sm wide',k):''}${l.length>1&&nivelComida()==='avancado'?(ui.salvando===k?`<div style="margin-top:8px">${campo('cb_nome','Nome da refeição',r+' de sempre','text')}${bt('salvarCombo','Salvar','ac wide',k)}</div>`:bt('pedeCombo','💾 Salvar como minha refeição','sm wide',k)):''}</div>`}).join('')}`}`;
 };
 
