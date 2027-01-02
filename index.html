@@ -13,6 +13,11 @@
 :root{--bg:#05080f;--card:#0c1422;--line:#1c2b42;--txt:#e8f2ff;--mut:#7f95b2;--ac:#22e4ff;--acx:#04222b;--err:#ff5f7a;--act:#22e4ff;--sec:#7c6cff;--secx:#06222c}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.dia-sel{flex:1;text-align:center;border-radius:12px;padding:6px 8px;background:var(--ac);color:var(--acx)}
+.dia-sel b{display:block;font-size:22px;line-height:1.15}.dia-sel small{font-size:13px;opacity:.85}
+.dia-sel.outro{background:#f59e0b;color:#1a1200}
+.aviso-dia{display:flex;align-items:center;gap:10px;background:#f59e0b;color:#1a1200;border-radius:12px;padding:8px 10px;margin-bottom:10px}
+.aviso-dia span{flex:1;font-weight:700;line-height:1.25}.aviso-dia .btn{background:#1a1200;color:#fff;border-color:#1a1200;margin:0}
 #app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px 6px}
 h1{font-size:20px}
@@ -994,6 +999,15 @@ function telaLigada(){
   navigator.wakeLock?.request('screen').then(w=>tela=w).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{telaPedida=0;telaLigada()});
+/* o app fica na memória do celular: ao voltar para ele, a comida reabre em hoje (menos no meio de um lançamento) */
+let diaAberto='',saiu=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){saiu=Date.now();diaAberto=hoje();return}
+  const virou=diaAberto&&diaAberto!==hoje(),demorou=saiu&&Date.now()-saiu>60000;
+  if(!(virou||demorou&&!ui.texto?.trim())||ui.form==='prato'||ui.data===hoje())return;
+  ui.data=hoje();ui.com=null;
+  if(S.tab==='comida')render();
+});
 function isoFim(seg){
   const c=ui.iso;ui.iso=null;
   const e=S.draft?.ex[c.i],s=e?.series[c.j];
@@ -2723,7 +2737,7 @@ const quanto=x=>nivelComida()==='avancado'&&baseDe(x.nome)?Math.round(baseDe(x.n
 function telaAdicionar(){
   const r=REFEICOES.find(x=>x[0]===ui.ref);
   return `<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${r[1]}</h2>${bt('voltar','Pronto','ac sm')}</div>
-  ${chips('qualRef',REFEICOES,ui.ref)}
+  ${avisoDia()}${chips('qualRef',REFEICOES,ui.ref)}
   <div class="card">${bt('ouvir',escuta?'⏹ Ouvindo… toque para parar':'🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide',ui.ref)}
     <p class="mut" style="margin:8px 0">${escuta?'Pode falar agora.':'Ex.: “200 gramas de picanha, 4 colheres de arroz e um suco de laranja”'}</p>
     <textarea id="al_texto" aria-label="o que você comeu" placeholder="o que você falar aparece aqui, ou digite">${esc(ui.texto)}</textarea>
@@ -3039,12 +3053,15 @@ function comidaSimples(d){
   const semana=Array.from({length:7},(_,i)=>somaDias(hoje(),i-6)).filter(x=>Object.keys(marcas(x)).length).length;
   return `<div class="inteiro"><p class="mut" style="margin:0 2px 10px">Normal é um prato ou lanche do seu costume, sem repetir.</p><div class="refs">`+REFEICOES.map(([k,r])=>linha(k,r,['bem','mais','nao'])).join('')+`</div><div class="tres">`+cartaoExtras(d)+linha('agua','Água',['agua','pouca'])+`<div class="card mut">Você marcou ${semana} dos últimos 7 dias, com ${Math.round(Array.from({length:7},(_,i)=>totalExtras(marcas(somaDias(hoje(),-i)).extras)).reduce((a,b)=>a+b,0))} kcal em extras.</div></div></div>`;
 }
+const nomeDia=d=>d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}).replace(/^./,c=>c.toUpperCase());
+const diaMes=d=>new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+const avisoDia=()=>ui.data===hoje()?'':`<div class="aviso-dia"><span>⚠️ Você está em ${nomeDia(ui.data).toLowerCase()}, ${br(ui.data)}</span>${bt('diaHoje','Ir para hoje','sm')}</div>`;
 V.comida=()=>{
   if(ui.form==='comida')return telaAdicionar();
   if(ui.form==='prato')return cartaoPrato();
   const d=ui.data,itens=doDia(d),t=totais(itens),m=metas();
-  return `<div class="inteiro"><div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<h2 class="grow" style="margin:0;text-align:center">${d===hoje()?'Hoje':d===somaDias(hoje(),-1)?'Ontem':br(d)}</h2>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
-  <div style="margin-bottom:10px">${escolheComida()}</div></div>
+  return `<div class="inteiro"><div class="row" style="margin-bottom:8px">${bt('dia','‹','',-1)}<div class="dia-sel${d===hoje()?'':' outro'}"><b>${nomeDia(d)}</b><small>${diaMes(d)}</small></div>${d<hoje()?bt('dia','›','',1):'<span style="width:40px"></span>'}</div>
+  ${d===hoje()?'':`<div style="margin-bottom:10px">${bt('diaHoje','↩ Voltar para hoje','ac wide')}</div>`}<div style="margin-bottom:10px">${escolheComida()}</div></div>
   ${nivelComida()==='simples'?comidaSimples(d):`<div class="fala-comida" style="margin-bottom:10px">${bt('falaComida','🎤 Falar o que comi','ac wide')}${bt('fotoPrato','📷 Foto do prato','wide')}</div>
   <div class="card">${barra('Calorias',t.kcal,m.kcal,'kcal')}${barra('Proteína',t.p,m.p,'g')}${macros(t,m)}${nivelComida()!=='avancado'?'':`
     <div class="row" style="margin-top:6px"><span class="mut grow">${m.propria?'Metas definidas por você':m.estimada?'Metas sugeridas':'Metas padrão: pese-se e preencha o perfil'}</span>${bt('metas','Metas','sm')}</div>`}</div>
@@ -3310,7 +3327,8 @@ const ACOES={
   },
   repetir:v=>{doDia(somaDias(ui.data,-1)).filter(x=>x.ref===v).forEach(x=>{const id=uid();put('comida',id,{...x,id,data:ui.data})})},
   agua:v=>{const d=S.tab==='comida'?ui.data:hoje(),t=Math.max(0,agua(d)+ +v);put('comida','agua_'+d,{id:'agua_'+d,data:d,agua:t});if(S.tab==='inicio')aviso('Água: '+t+' ml')},
-  dia:v=>{ui.data=somaDias(ui.data,+v)},
+  dia:v=>{ui.data=somaDias(ui.data,+v);ui.com=null},
+  diaHoje:()=>{ui.data=hoje();ui.com=null},
   metas:()=>{ui.form='metas'},
   salvarMetas:()=>{const v=k=>num($('#g_'+k)?.value),peso=v('peso')>=30&&v('peso')<=300?v('peso'):0,gordura=v('gord')>=3&&v('gord')<=60?v('gord'):0,novas={...(peso&&{peso}),...(gordura&&{gordura})},sug=metas(novas);
     /* só guarda o que a pessoa mudou: o resto continua se recalculando sozinho */
@@ -3456,7 +3474,7 @@ function apito(){
 
 /* ---------- ações ---------- */
 const A={
-  aba:v=>{ui.marcar=false;calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
+  aba:v=>{if(v==='comida')ui.data=hoje();ui.marcar=false;calarComida();if(ouvindo)ditado.stop().catch(()=>{});S.tab=v;ui.form=null;ui.edit=null;local()},
   voltar:()=>{calarComida();ui.form=null;ui.edit=null;if(ouvindo)ditado.stop().catch(()=>{})},
   falar:()=>{ui.form='fala';ui.lido=null;ui.erro=''},
   mic:()=>{if(ouvindo)ditado.stop().catch(()=>{});else ditado.start().catch(e=>{ui.erro=e?.code==='not_granted'?'Microfone não liberado. Use o microfone do teclado.':'Não consegui ligar o microfone. Use o do teclado.';render()});return false},
