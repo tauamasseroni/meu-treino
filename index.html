@@ -211,6 +211,7 @@ svg{display:block;width:100%;height:auto}
 #aviso.on{display:flex}
 .seg button.on,.chips .btn.ac{background:var(--sec);color:var(--secx)}
 .trilho.s i{background:var(--sec)}
+.trilho.agua i{background:#2e9bff}
 h1{color:var(--act);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;flex:1}
 .cores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .cores button{height:44px;border-radius:10px;border:2px solid var(--line)}
@@ -2641,7 +2642,7 @@ function metas(troca){
 }
 const macros=(t,m)=>nivelComida()==='avancado'?barra('Carboidrato',t.c,m.c,'g')+barra('Gordura',t.g,m.g,'g'):'';
 const cg=(c,g)=>nivelComida()==='avancado'?` · ${fmt(c)} g carbo · ${fmt(g)} g gord.`:'';
-const barra=(rot,v,meta,un)=>`<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><span>${rot}</span><span class="mut">${fmt(Math.round(v))} / ${fmt(meta)} ${un}</span></div><div class="trilho${rot.includes('Calorias')?'':' s'}"><i style="width:${Math.min(100,meta?v/meta*100:0)}%${v>meta*1.1?';background:var(--err)':''}"></i></div></div>`;
+const barra=(rot,v,meta,un)=>`<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><span>${rot}</span><span class="mut">${fmt(Math.round(v))} / ${fmt(meta)} ${un}</span></div><div class="trilho${rot.includes('Calorias')?'':rot==='Água'?' agua':' s'}"><i style="width:${Math.min(100,meta?v/meta*100:0)}%${v>meta*1.1&&rot!=='Água'?';background:var(--err)':''}"></i></div></div>`;
 const chips=(acao,ops,atual)=>`<div class="chips">${ops.map(([v,r])=>bt(acao,r,'sm'+(String(v)===String(atual)?' ac':''),v)).join('')}</div>`;
 
 /* aviso com "desfazer" */
